@@ -5,7 +5,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { BALANCE } from '../config/balance';
-import type { HeroStats, ItemInstance, Slot, StatKey } from './types';
+import type { HeroStats, ItemInstance, ResistKind, Slot, StatKey } from './types';
+
+/** resistência máxima: nunca imune */
+export const RES_CAP = 0.75;
+export const RES_STAT: Record<ResistKind, StatKey> = {
+  poison: 'poisonRes', burn: 'burnRes', chill: 'chillRes', bleed: 'bleedRes', stun: 'stunRes',
+};
 
 /** XP necessário para sair do nível `level` pro seguinte. Crescimento exponencial suave. */
 export function xpToNext(level: number): number {
@@ -86,6 +92,7 @@ export function itemScore(statValues: { stat: string; value: number }[]): number
     damage: 4, hp: 0.5, armor: 1, critChance: 6, critMult: 4, dodge: 5,
     attackSpeed: 5, lifeSteal: 5, goldFind: 1.5, chestChance: 4, luck: 2,
     moveSpeed: 1, xpGain: 1,
+    poisonRes: 1.5, burnRes: 1.5, chillRes: 1.5, bleedRes: 1.5, stunRes: 1.5,
   };
   let score = 0;
   for (const { stat, value } of statValues) {
@@ -136,5 +143,7 @@ export function computeHeroStats(
     luck: attributes.sorte + (b.luck ?? 0),
     moveSpeed: h.moveSpeed * (1 + attributes.agilidade * 0.01 + (upgrades.speed ?? 0) * 0.02 + (b.moveSpeed ?? 0) / 100),
     xpGain: 1 + (b.xpGain ?? 0) / 100,
+    res: Object.fromEntries((Object.keys(RES_STAT) as ResistKind[]).map((k) =>
+      [k, Math.min(RES_CAP, (b[RES_STAT[k]] ?? 0) / 100)])) as Record<ResistKind, number>,
   };
 }

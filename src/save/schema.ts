@@ -11,6 +11,7 @@ import type { Slot as SlotT, Rarity as RarityT } from '../core/types';
 const StatKey = z.enum([
   'damage', 'hp', 'armor', 'critChance', 'critMult', 'dodge', 'attackSpeed',
   'lifeSteal', 'goldFind', 'chestChance', 'luck', 'moveSpeed', 'xpGain',
+  'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes',
 ]);
 
 // cast para tupla de literais: faz o z.enum inferir a união Slot/Rarity

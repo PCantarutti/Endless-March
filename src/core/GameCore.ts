@@ -21,7 +21,7 @@ import { biomeById } from '../data/biomes';
 import { enemyById } from '../data/enemies';
 import { ABILITIES } from '../data/abilities';
 import type { CoreEvent, DamageKind } from './events';
-import type { BossSpecial } from './types';
+import type { BossSpecial, ResistKind } from './types';
 import type {
   GameState, WorldState, WorldEnemy, HeroStats, StatusEffect, ChestInstance, Slot, ItemInstance,
 } from './types';
@@ -192,7 +192,7 @@ export class GameCore {
       ev.push({ type: 'hero.walk', dt });
     }
     if (target && inReach && this.world.abilityTimers.__basic <= 0 && !this.isHeroStunnedCheck()) {
-      this.world.abilityTimers.__basic = 1 / this.stats.attackSpeed;
+      this.world.abilityTimers.__basic = 1 / this.heroAttackRate();
       this.heroAttack(target, this.stats.damage, undefined, ev);
     }
 
@@ -472,13 +472,30 @@ export class GameCore {
       case 'poison': {
         ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: 'poison' });
         // veneno: 0.25x dano/s por 4s = ~1 golpe ao todo
-        this.applyStatus(this.heroStatuses, { type: 'poison', power: Math.max(1, Math.round(dmg * 0.25)), duration: 4, remaining: 4, tick: 1, timer: 0 }, 'hero', ev);
+        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.25)), 4, 1, ev);
         break;
       }
       case 'bleed': {
         ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: 'bleed' });
         // sangramento: 0.3x dano a cada 0.8s por 3.2s = ~1.2 golpe
-        this.applyStatus(this.heroStatuses, { type: 'bleed', power: Math.max(1, Math.round(dmg * 0.3)), duration: 3.2, remaining: 3.2, tick: 0.8, timer: 0 }, 'hero', ev);
+        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.3)), 3.2, 0.8, ev);
+        break;
+      }
+      case 'burn':
+      case 'chill': {
+        ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: attack });
+        const res = resolveDamage(this.rng, {
+          baseDamage: dmg, critChance: def.critChance, critMult: 1.8,
+          dodgeChance: this.stats.dodge, armor: this.stats.armor,
+        });
+        if (res.kind === 'dodge') {
+          ev.push({ type: 'damage.dealt', source: `enemy:${e.uid}`, target: 'hero', amount: 0, kind: 'dodge' });
+          break;
+        }
+        this.damageHero(res.amount, res.kind, ev);
+        // queimadura: 0.2x dano a cada 0.5s por 2s (~0.8 golpe); congelamento: -30% vel. de ataque por 3s
+        if (attack === 'burn') this.applyHeroStatus('burn', Math.max(1, Math.round(dmg * 0.2)), 2, 0.5, ev);
+        else this.applyHeroStatus('chill', 30, 3, 99, ev);
         break;
       }
       case 'stun': {
@@ -489,7 +506,7 @@ export class GameCore {
         });
         if (res.kind !== 'dodge') this.damageHero(res.amount, 'hit', ev);
         if (this.rng.chance(0.35)) {
-          this.applyStatus(this.heroStatuses, { type: 'stun', power: 0, duration: 1.2, remaining: 1.2, tick: 99, timer: 0 }, 'hero', ev);
+          this.applyHeroStatus('stun', 0, 1.2, 99, ev);
         }
         break;
       }
@@ -525,7 +542,7 @@ export class GameCore {
     const dmg = e.damage + buff;
     const names: Record<BossSpecial, string> = {
       slam: 'Golpe Esmagador', quake: 'Terremoto', summon: 'Invocação', drain: 'Dreno Vital',
-      plague: 'Praga', inferno: 'Chuva de Fogo', enrage: 'Fúria',
+      plague: 'Praga', inferno: 'Chuva de Fogo', frostNova: 'Nevasca', enrage: 'Fúria',
     };
     ev.push({ type: 'boss.special', uid: e.uid, name: names[kind] });
     ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: kind });
@@ -542,7 +559,7 @@ export class GameCore {
       case 'slam': hit(2.5, 0.3); break;
       case 'quake':
         hit(1.2, 0);
-        this.applyStatus(this.heroStatuses, { type: 'stun', power: 0, duration: 2, remaining: 2, tick: 99, timer: 0 }, 'hero', ev);
+        this.applyHeroStatus('stun', 0, 2, 99, ev);
         break;
       case 'summon': {
         const pool = biomeById(this.stageDef.biomeId).enemyPool;
@@ -557,11 +574,16 @@ export class GameCore {
       }
       case 'plague':
         // praga do chefão: veneno + sangramento fortes, mas com fim (~2.5 + 1.4 golpes)
-        this.applyStatus(this.heroStatuses, { type: 'poison', power: Math.max(1, Math.round(dmg * 0.5)), duration: 5, remaining: 5, tick: 1, timer: 0 }, 'hero', ev);
-        this.applyStatus(this.heroStatuses, { type: 'bleed', power: Math.max(1, Math.round(dmg * 0.35)), duration: 3.2, remaining: 3.2, tick: 0.8, timer: 0 }, 'hero', ev);
+        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.5)), 5, 1, ev);
+        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.35)), 3.2, 0.8, ev);
         break;
       case 'inferno':
         for (let i = 0; i < 3; i++) hit(0.9, 0.5);
+        this.applyHeroStatus('burn', Math.max(1, Math.round(dmg * 0.3)), 3, 0.5, ev);
+        break;
+      case 'frostNova':
+        hit(1.3, 0.3);
+        this.applyHeroStatus('chill', 50, 4, 99, ev);
         break;
       case 'enrage': break;
     }
@@ -570,7 +592,7 @@ export class GameCore {
   private tickEffects(target: { effects: StatusEffect[] }, dt: number, ev: CoreEvent[], label: string): void {
     for (const s of target.effects) {
       s.remaining -= dt;
-      if (s.type === 'poison' || s.type === 'bleed') {
+      if (s.type === 'poison' || s.type === 'bleed' || s.type === 'burn') {
         s.timer += dt;
         if (s.timer >= s.tick) {
           s.timer -= s.tick;
@@ -616,6 +638,29 @@ export class GameCore {
       list.push(s);
     }
     ev.push({ type: 'status.applied', target, effect: s.type });
+  }
+
+  /**
+   * Efeito negativo no herói, reduzido pela resistência do equipamento:
+   * DoT e congelamento perdem força; atordoamento e congelamento duram menos.
+   */
+  private applyHeroStatus(type: ResistKind, power: number, duration: number, tick: number, ev: CoreEvent[]): void {
+    const keep = 1 - this.stats.res[type];
+    const p = type === 'stun' ? 0 : Math.max(1, Math.round(power * keep));
+    const d = type === 'stun' || type === 'chill' ? duration * keep : duration;
+    if (d < 0.1) return;
+    this.applyStatus(this.heroStatuses, { type, power: p, duration: d, remaining: d, tick, timer: 0 }, 'hero', ev);
+  }
+
+  /** Ataques/s do herói agora (congelamento reduz em power%). */
+  heroAttackRate(): number {
+    const chill = this.heroStatuses.find((s) => s.type === 'chill')?.power ?? 0;
+    return this.stats.attackSpeed * (1 - Math.min(80, chill) / 100);
+  }
+
+  /** Efeitos ativos no herói (só leitura, p/ UI). */
+  heroEffects(): readonly StatusEffect[] {
+    return this.heroStatuses;
   }
 
   private tickHeroEffects(dt: number, ev: CoreEvent[]): void {

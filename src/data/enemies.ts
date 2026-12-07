@@ -42,7 +42,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   wolf_gray: {
     id: 'wolf_gray', name: 'Lobo Cinzento', spriteId: 'enemy.wolf_gray',
-    hp: 45, damage: 8, attackInterval: 1.2, attack: 'bleed', ranged: false,
+    hp: 45, damage: 8, attackInterval: 1.2, attack: 'melee', ranged: false,
     speed: 70, armor: 2, dodge: 0.08, critChance: 0.1, tint: '#9a9a9a', size: { w: 30, h: 20 },
   },
   bandit: {
@@ -52,7 +52,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   poison_mushroom: {
     id: 'poison_mushroom', name: 'Cogumelo Venenoso', spriteId: 'enemy.poison_mushroom',
-    hp: 40, damage: 4, attackInterval: 2.0, attack: 'poison', ranged: false,
+    hp: 40, damage: 4, attackInterval: 2.0, attack: 'melee', ranged: false,
     speed: 20, armor: 0, dodge: 0, critChance: 0, tint: '#b06ad4', size: { w: 20, h: 24 },
   },
   goblin_scout: {
@@ -74,7 +74,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   cave_spider: {
     id: 'cave_spider', name: 'Aranha da Caverna', spriteId: 'enemy.cave_spider',
-    hp: 45, damage: 7, attackInterval: 1.3, attack: 'poison', ranged: false,
+    hp: 45, damage: 7, attackInterval: 1.3, attack: 'melee', ranged: false,
     speed: 60, armor: 2, dodge: 0.1, critChance: 0.05, tint: '#3d2f4d', size: { w: 26, h: 16 },
   },
   rock_golem: {
@@ -91,12 +91,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // ── Deserto ───────────────────────────────────────────────────────────────
   sand_scorpion: {
     id: 'sand_scorpion', name: 'Escorpião da Areia', spriteId: 'enemy.sand_scorpion',
-    hp: 65, damage: 10, attackInterval: 1.3, attack: 'stun', ranged: false,
+    hp: 65, damage: 10, attackInterval: 1.3, attack: 'melee', ranged: false,
     speed: 55, armor: 5, dodge: 0.08, critChance: 0.08, tint: '#d4a24e', size: { w: 28, h: 16 },
   },
   mummy: {
     id: 'mummy', name: 'Múmia', spriteId: 'enemy.mummy',
-    hp: 110, damage: 13, attackInterval: 1.8, attack: 'bleed', ranged: false,
+    hp: 110, damage: 13, attackInterval: 1.8, attack: 'melee', ranged: false,
     speed: 30, armor: 8, dodge: 0, critChance: 0.04, tint: '#cfc39a', size: { w: 26, h: 36 },
   },
   dune_stalker: {
@@ -111,24 +111,24 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   cobra: {
     id: 'cobra', name: 'Cobra', spriteId: 'enemy.cobra',
-    hp: 40, damage: 8, attackInterval: 1.0, attack: 'poison', ranged: false,
+    hp: 40, damage: 8, attackInterval: 1.0, attack: 'melee', ranged: false,
     speed: 70, armor: 0, dodge: 0.14, critChance: 0.1, tint: '#4e8a3d', size: { w: 24, h: 14 },
   },
 
   // ── Gelo ──────────────────────────────────────────────────────────────────
   ice_wolf: {
     id: 'ice_wolf', name: 'Lobo do Gelo', spriteId: 'enemy.ice_wolf',
-    hp: 90, damage: 15, attackInterval: 1.2, attack: 'melee', ranged: false,
+    hp: 90, damage: 15, attackInterval: 1.2, attack: 'chill', ranged: false,
     speed: 75, armor: 6, dodge: 0.1, critChance: 0.1, tint: '#a8c8e0', size: { w: 30, h: 20 },
   },
   frost_shard: {
     id: 'frost_shard', name: 'Estilhaço de Gelo', spriteId: 'enemy.frost_shard',
-    hp: 50, damage: 12, attackInterval: 1.6, attack: 'ranged', ranged: true,
+    hp: 50, damage: 12, attackInterval: 1.6, attack: 'chill', ranged: true,
     speed: 40, armor: 2, dodge: 0.1, critChance: 0.08, tint: '#7ab8dc', size: { w: 18, h: 26 },
   },
   frost_mage: {
     id: 'frost_mage', name: 'Mago do Gelo', spriteId: 'enemy.frost_mage',
-    hp: 80, damage: 18, attackInterval: 2.2, attack: 'aoe', ranged: true,
+    hp: 80, damage: 18, attackInterval: 2.2, attack: 'chill', ranged: true,
     speed: 35, armor: 4, dodge: 0.06, critChance: 0.1, tint: '#5890c0', size: { w: 24, h: 34 },
   },
   snow_yeti: {
@@ -145,7 +145,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // ── Vulcão ────────────────────────────────────────────────────────────────
   imp: {
     id: 'imp', name: 'Imp', spriteId: 'enemy.imp',
-    hp: 70, damage: 16, attackInterval: 1.4, attack: 'ranged', ranged: true,
+    hp: 70, damage: 16, attackInterval: 1.4, attack: 'burn', ranged: true,
     speed: 60, armor: 2, dodge: 0.16, critChance: 0.1, tint: '#d4552e', size: { w: 20, h: 26 },
   },
   lava_slime: {
@@ -155,17 +155,17 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   flame_knight: {
     id: 'flame_knight', name: 'Cavaleiro Flamejante', spriteId: 'enemy.flame_knight',
-    hp: 160, damage: 24, attackInterval: 1.8, attack: 'aoe', ranged: false,
+    hp: 160, damage: 24, attackInterval: 1.8, attack: 'burn', ranged: false,
     speed: 45, armor: 12, dodge: 0.04, critChance: 0.1, tint: '#c03818', size: { w: 28, h: 38 },
   },
   magma_worm: {
     id: 'magma_worm', name: 'Verme de Magma', spriteId: 'enemy.magma_worm',
-    hp: 120, damage: 18, attackInterval: 1.6, attack: 'bleed', ranged: false,
+    hp: 120, damage: 18, attackInterval: 1.6, attack: 'burn', ranged: false,
     speed: 50, armor: 6, dodge: 0.06, critChance: 0.08, tint: '#a03010', size: { w: 32, h: 20 },
   },
   firebat: {
     id: 'firebat', name: 'Morcego de Fogo', spriteId: 'enemy.firebat',
-    hp: 60, damage: 14, attackInterval: 1.0, attack: 'melee', ranged: false,
+    hp: 60, damage: 14, attackInterval: 1.0, attack: 'burn', ranged: false,
     speed: 90, armor: 0, dodge: 0.2, critChance: 0.12, tint: '#f07830', size: { w: 20, h: 14 },
   },
 
@@ -204,12 +204,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   grave_bat: {
     id: 'grave_bat', name: 'Morcego Tumular', spriteId: 'enemy.grave_bat',
-    hp: 120, damage: 24, attackInterval: 1.0, attack: 'melee', ranged: false,
+    hp: 120, damage: 24, attackInterval: 1.0, attack: 'bleed', ranged: false,
     speed: 95, armor: 0, dodge: 0.22, critChance: 0.12, tint: '#5a4a6a', size: { w: 20, h: 14 },
   },
   bone_spider: {
     id: 'bone_spider', name: 'Aranha de Ossos', spriteId: 'enemy.bone_spider',
-    hp: 150, damage: 26, attackInterval: 1.3, attack: 'poison', ranged: false,
+    hp: 150, damage: 26, attackInterval: 1.3, attack: 'bleed', ranged: false,
     speed: 70, armor: 8, dodge: 0.1, critChance: 0.08, tint: '#d8d0b0', size: { w: 26, h: 16 },
   },
   crypt_worm: {
@@ -261,19 +261,19 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'boss_golem_ancient', name: 'Golem Ancião', spriteId: 'enemy.boss_golem_ancient',
     hp: 480, damage: 24, attackInterval: 2.4, attack: 'shield', ranged: false,
     speed: 25, armor: 18, dodge: 0, critChance: 0, tint: '#6a5f4a', size: { w: 52, h: 60 },
-    boss: true, specials: ['quake', 'slam', 'enrage'],
+    boss: true, specials: ['slam', 'summon', 'enrage'],
   },
   boss_sand_wraith: {
     id: 'boss_sand_wraith', name: 'Espectro da Areia', spriteId: 'enemy.boss_sand_wraith',
-    hp: 400, damage: 26, attackInterval: 1.8, attack: 'poison', ranged: true,
+    hp: 400, damage: 26, attackInterval: 1.8, attack: 'ranged', ranged: true,
     speed: 45, armor: 8, dodge: 0.12, critChance: 0.12, tint: '#c0a050', size: { w: 40, h: 52 },
-    boss: true, specials: ['plague', 'drain', 'summon'],
+    boss: true, specials: ['drain', 'summon', 'slam'],
   },
   boss_frost_titan: {
     id: 'boss_frost_titan', name: 'Titã do Gelo', spriteId: 'enemy.boss_frost_titan',
-    hp: 600, damage: 30, attackInterval: 2.0, attack: 'stun', ranged: false,
+    hp: 600, damage: 30, attackInterval: 2.0, attack: 'chill', ranged: false,
     speed: 30, armor: 14, dodge: 0.04, critChance: 0.08, tint: '#4878a0', size: { w: 56, h: 64 },
-    boss: true, specials: ['quake', 'slam', 'inferno'],
+    boss: true, specials: ['frostNova', 'slam', 'enrage'],
   },
   boss_demon_lord: {
     id: 'boss_demon_lord', name: 'Senhor Demônio', spriteId: 'enemy.boss_demon_lord',

@@ -74,9 +74,12 @@ const STAT_LABELS: Record<string, string> = {
   critMult: 'Dano crítico', dodge: 'Esquiva', attackSpeed: 'Vel. ataque',
   lifeSteal: 'Roubo de vida', goldFind: 'Ouro encontrado', chestChance: 'Chance de baú',
   luck: 'Sorte', moveSpeed: 'Vel. movimento', xpGain: 'XP ganho',
+  poisonRes: 'Resist. veneno', burnRes: 'Resist. fogo', chillRes: 'Resist. gelo',
+  bleedRes: 'Resist. sangramento', stunRes: 'Resist. atordoamento',
 };
 
-const PERCENT_STATS = new Set(['critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain']);
+const PERCENT_STATS = new Set(['critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain',
+  'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes']);
 
 function statText(stat: string, value: number): string {
   const v = PERCENT_STATS.has(stat) ? `${value}%` : String(value);
@@ -230,6 +233,11 @@ export class InventoryModal {
       ['Chance de baú', `+${st.chestChance.toFixed(1)}%`],
       ['Sorte', String(st.luck)],
       ['XP ganho', `+${Math.round((st.xpGain - 1) * 100)}%`],
+      ['Resist. veneno', `${Math.round(st.res.poison * 100)}%`],
+      ['Resist. fogo', `${Math.round(st.res.burn * 100)}%`],
+      ['Resist. gelo', `${Math.round(st.res.chill * 100)}%`],
+      ['Resist. sangramento', `${Math.round(st.res.bleed * 100)}%`],
+      ['Resist. atordoamento', `${Math.round(st.res.stun * 100)}%`],
     ];
 
     return `

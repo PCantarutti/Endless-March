@@ -39,7 +39,12 @@ function affixesFor(def: AffixDef): boolean {
 }
 
 /** Sorteia os afixos de um item (sem stat repetido; respeita slots da base). */
-export function rollAffixes(rng: Rng, base: ItemBaseDef, ilvl: number, count: number): { stat: StatKey; value: number }[] {
+/** quanto um afixo "favorecido" (resistência do bioma) pesa a mais no sorteio */
+export const FAVORED_WEIGHT = 6;
+
+export function rollAffixes(
+  rng: Rng, base: ItemBaseDef, ilvl: number, count: number, favored: ReadonlySet<StatKey> = new Set(),
+): { stat: StatKey; value: number }[] {
   const slotKey: Slot | 'ring' = base.slot;
   const pool = AFFIXES.filter((a) => {
     if (!affixesFor(a)) return false;
@@ -51,7 +56,7 @@ export function rollAffixes(rng: Rng, base: ItemBaseDef, ilvl: number, count: nu
   let guard = 0;
   while (out.length < count && guard < 100) {
     guard++;
-    const def = rng.weighted(pool, pool.map((a) => a.weight));
+    const def = rng.weighted(pool, pool.map((a) => a.weight * (favored.has(a.stat) ? FAVORED_WEIGHT : 1)));
     if (usedStats.has(def.stat)) continue;
     usedStats.add(def.stat);
     out.push({ stat: def.stat, value: rollAffixValue(def, ilvl, rng) });
@@ -66,6 +71,8 @@ export interface GenerateOpts {
   slot?: Slot | null;
   /** afixos extras além do padrão da raridade (bônus de baú raro) */
   affixBonus?: number;
+  /** stats com mais chance de sair como afixo (resistências do bioma) */
+  favored?: ReadonlySet<StatKey>;
 }
 
 export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
@@ -80,7 +87,7 @@ export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
       : Math.round(base.base + base.perIlvl * opts.ilvl);
 
   const affixCount = Math.min(4, LOOT.affixesByRarity[opts.rarity] + (opts.affixBonus ?? 0));
-  const affixes = rollAffixes(rng, base, opts.ilvl, affixCount);
+  const affixes = rollAffixes(rng, base, opts.ilvl, affixCount, opts.favored);
 
   // id derivado do próprio rng (determinístico por baú/sessão, sem contador global)
   const id = `itm_${Math.floor(rng.next() * 1e9).toString(36)}${Math.floor(rng.next() * 1e9).toString(36)}`;

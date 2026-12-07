@@ -215,6 +215,7 @@ export class BattleScene extends Phaser.Scene {
         case 'status.applied': {
           const map: Record<string, string> = {
             poison: 'vfx.poison', bleed: 'vfx.bleed', stun: 'vfx.stun', shield: 'vfx.shield',
+            burn: 'vfx.explode', chill: 'vfx.shield', // fogo laranja / gelo azul
           };
           const v = map[ev.effect];
           if (v) {

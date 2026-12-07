@@ -4,20 +4,46 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Rng } from './rng';
-import type { ItemInstance } from './types';
+import type { BossSpecial, ItemInstance, ResistKind, StatKey } from './types';
 import { LOOT } from '../config/loot';
 import { generateItem, rollRarity } from './items';
+import { RES_STAT } from './formulas';
+import { getStageDef } from './stageGen';
+import { biomeById } from '../data/biomes';
+import { enemyById } from '../data/enemies';
+
+/** efeito negativo de cada ataque/especial (o que dá pra resistir) */
+const ATTACK_EFFECT: Partial<Record<string, ResistKind[]>> = {
+  poison: ['poison'], bleed: ['bleed'], stun: ['stun'], burn: ['burn'], chill: ['chill'],
+};
+const SPECIAL_EFFECT: Partial<Record<BossSpecial, ResistKind[]>> = {
+  plague: ['poison', 'bleed'], quake: ['stun'], inferno: ['burn'], frostNova: ['chill'],
+};
+
+/** Resistências contra os efeitos que os inimigos do bioma da fase aplicam. */
+export function resistsForStage(stage: number): Set<StatKey> {
+  const biome = biomeById(getStageDef(stage).biomeId);
+  const out = new Set<StatKey>();
+  for (const id of [...biome.enemyPool, biome.bossId]) {
+    const def = enemyById(id);
+    const kinds = [...(ATTACK_EFFECT[def.attack] ?? []), ...(def.specials ?? []).flatMap((s) => SPECIAL_EFFECT[s] ?? [])];
+    for (const k of kinds) out.add(RES_STAT[k]);
+  }
+  return out;
+}
 
 export function rollChestLoot(rng: Rng, kind: 'common' | 'rare', stage: number): ItemInstance[] {
   const table = LOOT.chest[kind];
   const ilvlBase = stage + rng.int(0, LOOT.ilvlBonusMax);
   const items: ItemInstance[] = [];
+  const favored = resistsForStage(stage);
   for (let i = 0; i < table.items; i++) {
     const rarity = rollRarity(rng, table.rarityWeights as never, table.minRarity);
     items.push(generateItem(rng, {
       ilvl: ilvlBase,
       rarity,
       affixBonus: table.affixBonus,
+      favored,
     }));
   }
   return items;

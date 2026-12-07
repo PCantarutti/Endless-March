@@ -11,17 +11,24 @@ export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'le
 export type StatKey =
   | 'damage' | 'hp' | 'armor' | 'critChance' | 'critMult'
   | 'dodge' | 'attackSpeed' | 'lifeSteal' | 'goldFind' | 'chestChance'
-  | 'luck' | 'moveSpeed' | 'xpGain';
+  | 'luck' | 'moveSpeed' | 'xpGain'
+  // resistências (%): reduzem efeitos negativos dos inimigos
+  | 'poisonRes' | 'burnRes' | 'chillRes' | 'bleedRes' | 'stunRes';
+
+/** Efeitos negativos que o herói pode resistir. */
+export type ResistKind = 'poison' | 'burn' | 'chill' | 'bleed' | 'stun';
 
 export type AttributeKey = 'forca' | 'agilidade' | 'vitalidade' | 'sorte';
 
-export type AttackKind = 'melee' | 'ranged' | 'aoe' | 'buff' | 'poison' | 'bleed' | 'stun' | 'shield' | 'deathExplode';
+export type AttackKind = 'melee' | 'ranged' | 'aoe' | 'buff' | 'poison' | 'bleed' | 'stun' | 'shield' | 'deathExplode'
+  | 'burn' | 'chill';
 
 /** Ataques especiais dos chefões (fase 15 de cada bioma). 'enrage' é passivo:
  *  dispara sozinho quando o chefão cai abaixo de 50% de HP. */
-export type BossSpecial = 'slam' | 'quake' | 'summon' | 'drain' | 'plague' | 'inferno' | 'enrage';
+export type BossSpecial = 'slam' | 'quake' | 'summon' | 'drain' | 'plague' | 'inferno' | 'frostNova' | 'enrage';
 
-export type StatusEffectType = 'poison' | 'bleed' | 'stun' | 'shield' | 'buffDamage';
+/** burn = queimadura (dano de fogo rápido); chill = congelamento (power = % a menos de vel. de ataque) */
+export type StatusEffectType = 'poison' | 'bleed' | 'burn' | 'chill' | 'stun' | 'shield' | 'buffDamage';
 
 export interface StatusEffect {
   type: StatusEffectType;
@@ -79,6 +86,8 @@ export interface HeroStats {
   luck: number;
   moveSpeed: number;
   xpGain: number;
+  /** resistências 0..0.75 (fração que o efeito perde) */
+  res: Record<ResistKind, number>;
 }
 
 export interface ProgressState {

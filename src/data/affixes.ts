@@ -37,6 +37,13 @@ export const AFFIXES: AffixDef[] = [
   { id: 'luck', name: 'Sorte', stat: 'luck', min: 1, max: 4, perIlvl: 0.2, weight: 6, suffix: true },
   { id: 'moveSpeed', name: 'Velocidade de Movimento', stat: 'moveSpeed', min: 1, max: 4, perIlvl: 0.1, weight: 4, suffix: true },
   { id: 'xpGain', name: 'XP Ganho', stat: 'xpGain', min: 2, max: 6, perIlvl: 0.2, weight: 4, suffix: true },
+  // resistências: mais comuns nos baús dos biomas cujos inimigos aplicam o efeito
+  // (ver resistsForStage em core/loot.ts)
+  { id: 'poisonRes', name: 'Resistência a Veneno', stat: 'poisonRes', min: 4, max: 6, perIlvl: 0.25, weight: 3, suffix: true },
+  { id: 'burnRes', name: 'Resistência a Fogo', stat: 'burnRes', min: 4, max: 6, perIlvl: 0.25, weight: 3, suffix: true },
+  { id: 'chillRes', name: 'Resistência a Gelo', stat: 'chillRes', min: 4, max: 6, perIlvl: 0.25, weight: 3, suffix: true },
+  { id: 'bleedRes', name: 'Resistência a Sangramento', stat: 'bleedRes', min: 4, max: 6, perIlvl: 0.25, weight: 3, suffix: true },
+  { id: 'stunRes', name: 'Resistência a Atordoamento', stat: 'stunRes', min: 4, max: 6, perIlvl: 0.25, weight: 3, suffix: true },
   // afixos exclusivos de slots específicos (variedade)
   { id: 'weapon_damage', name: 'Brutal', stat: 'damage', min: 2, max: 6, perIlvl: 0.7, weight: 4, slots: ['weapon'], suffix: false },
   { id: 'ring_crit', name: 'Preciso', stat: 'critChance', min: 1, max: 2.5, perIlvl: 0.1, weight: 4, slots: ['ring'], suffix: false },
