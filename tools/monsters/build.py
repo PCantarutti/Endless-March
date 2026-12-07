@@ -4,10 +4,11 @@ de IA (fundo magenta, 4 frames 516x512 lado a lado) baixadas em zips.
 
   python tools/monsters/build.py [zip ...]     (precisa de Pillow, numpy e scipy)
 
-Sem argumentos procura em ~/Downloads: download.zip, "download (2).zip" (ataques)
-e "download (3).zip" (caminhadas). Cada sheet é achada pelo hash no nome do arquivo.
+Sem argumentos procura em ~/Downloads: "sprite sheet andando.zip", "sprite sheet
+atacando.zip" e "assets parados.zip" (1 pose 1024x1024; fundo magenta ou verde).
+Cada imagem é achada pelo hash no nome do arquivo.
 
-Por monstro: 8 frames FWxFH — 0-3 andando, 4-7 atacando. Arte olhando p/ DIREITA
+Por monstro: 9 frames FWxFH — 0-3 andando, 4-7 atacando, 8 parado. Arte olhando p/ DIREITA
 (a view espelha quem olha p/ esquerda); FLIP marca as sheets que vieram ao contrário.
 Altura do corpo na tela = 2x a caixa do inimigo em src/data/enemies.ts x SIZE (1.4, mínimo MIN_H;
 mesma regra de tools/enemies); o PNG sai 1/1.5 disso e o manifesto usa scale 1.5 (densidade do
@@ -22,55 +23,57 @@ here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.normpath(os.path.join(here, '..', '..'))
 OUT = os.path.join(root, 'public', 'assets', 'monsters')
 
-# id -> (hash da caminhada, hash do ataque). Conferido visualmente (review.png).
+# id -> (hash da caminhada, do ataque, do parado). Andar/atacar casados com o parado
+# (que tem o nome do monstro no arquivo) pela cor e conferidos a olho.
+# Versão anterior (download*.zip, sem parado): tools/monsters/v1/.
 SHEETS = {
-    'abyss_slime': ('7bacecec', '47041513'),
-    'bandit': ('473ab4ff', '6a35375a'),
-    'bog_slime': ('3ecdb927', '8680537d'),
-    'bone_spider': ('49f5a7ed', 'aac50d5f'),
-    'boss_bog_golem': ('15deb400', 'abbdf047'),
-    'boss_demon_lord': ('50774fb3', '2577a461'),
-    'boss_frost_titan': ('379e647d', '19c4f5cf'),
-    'boss_goblin_king': ('4019d6eb', 'b340c91a'),
-    'boss_golem_ancient': ('c4bd7901', '6d2f9527'),
-    'boss_lich': ('199b13e9', '1578c47e'),
-    'boss_sand_wraith': ('ad797c5f', 'd2ad2e86'),
-    'boss_void_demon': ('1abf0a34', '7a2ba069'),
-    'cave_bat': ('5287a7f1', 'd4147098'),
-    'cave_spider': ('75b3257f', 'a09c43d4'),
-    'cobra': ('e43d2fbf', '2b9f91d7'),
-    'crypt_worm': ('b162f84a', 'e6a7be1a'),
-    'dark_acolyte': ('018b5c57', '0007bf27'),
-    'dune_stalker': ('e3236a99', 'd296f8e6'),
-    'firebat': ('1b24473e', '71c15808'),
-    'flame_knight': ('9d3998d9', 'c5e5c150'),
-    'frost_mage': ('03ee902f', 'db277da5'),
-    'frost_shard': ('667234e9', 'c15891ba'),
-    'ghoul': ('89ca429e', '0186ffbe'),
-    'goblin_scout': ('12b727f7', '753a52d4'),
-    'grave_bat': ('9d913e88', 'bf61ce8c'),
-    'ice_elemental': ('766dd213', '2da3dc8d'),
-    'ice_wolf': ('dd074a6a', 'cbf0f8ce'),
-    'imp': ('317bc6e0', '4e8d63f2'),
-    'lava_slime': ('924d3913', '29ab41fa'),
-    'lizardman': ('15da2989', '876efd47'),
-    'magma_worm': ('8946a780', '68e779ee'),
-    'marsh_bat': ('5a619276', '3a4b9448'),
-    'mummy': ('cae5c49f', '2fbba453'),
-    'poison_mushroom': ('c0999870', 'e3aea172'),
-    'rot_mushroom': ('cef59980', '5419a659'),
-    'sand_scorpion': ('64bbc219', '598f76d7'),
-    'sand_wizard': ('a5445f67', 'a202ca23'),
-    'skeleton': ('2b080e58', 'e0ea2c53'),
-    'slime_green': ('033af09f', '9d18b900'),
-    'snow_yeti': ('0b89bdaf', 'b5fb8b2e'),
-    'star_elemental': ('d74160e1', '6805995d'),
-    'swamp_cobra': ('92b1f4a3', '153f9097'),
-    'void_shard': ('19258fef', '08fd1af4'),
-    'void_spider': ('e5ecfb23', 'd5f89fb9'),
-    'void_wolf': ('624b3580', '1a47fc47'),
-    'wolf_gray': ('278188b8', '71972fa4'),
-    'wraith_knight': ('3fa5efe9', 'f4b5b276'),
+    'abyss_slime': ('50f6af48', '79281cfb', '766fecfc'),
+    'bandit': ('ae1cf425', 'df1dfd89', '79fe318a'),
+    'bog_slime': ('0fef0e6d', '724a0f4d', '22cdd35b'),
+    'bone_spider': ('05d6b58b', '81396113', '25642a35'),
+    'boss_bog_golem': ('70f96a4a', '277155cd', '9a6e8591'),
+    'boss_demon_lord': ('109b0e76', '8be9a6fa', '5156d938'),
+    'boss_frost_titan': ('c08fd20e', 'aa1da8c3', '348f8ae3'),
+    'boss_goblin_king': ('732e5d73', 'e1910a88', '0894ba26'),
+    'boss_golem_ancient': ('21b94622', 'd666a7a0', '618e40df'),
+    'boss_lich': ('1e1bad9c', '9228150c', 'd782a540'),
+    'boss_sand_wraith': ('f2e8c456', '20296491', 'b9b67142'),
+    'boss_void_demon': ('97187b92', '81820870', '860950d2'),
+    'cave_bat': ('da0dcd54', '2c4ecc77', '97024d22'),
+    'cave_spider': ('1f59224b', '7e26de9a', '6877b97e'),
+    'cobra': ('7067ffcb', 'ead79b25', 'e3db6cc0'),
+    'crypt_worm': ('d025f8b2', '59c1b0ca', '020e7539'),
+    'dark_acolyte': ('b65abc8b', '96099063', 'fadd1f6c'),
+    'dune_stalker': ('2956353e', '7ff05738', '41caafe2'),
+    'firebat': ('d888b1e4', '2f22c8ba', '32956c03'),
+    'flame_knight': ('2749c6d3', '831a3ee7', '140c7b1d'),
+    'frost_mage': ('3907e7c7', '0979ffd0', '6c06c644'),
+    'frost_shard': ('2a395d8a', '69ea5dee', 'c299c7d2'),
+    'ghoul': ('f59864fd', '428f4d8a', '38f2e9c2'),
+    'goblin_scout': ('a515228f', 'a1e7b56d', 'f42debf6'),
+    'grave_bat': ('78d1ebac', '7cff8e72', '8fa2cdab'),
+    'ice_elemental': ('691b38bf', 'af025519', '14addbd8'),
+    'ice_wolf': ('9ddd58d9', 'e6386d28', '3af4c792'),
+    'imp': ('b76fdcc9', '0262f751', 'bd6672e8'),
+    'lava_slime': ('a03055e6', '68af6a72', '6e0e9b72'),
+    'lizardman': ('374d945f', 'b54e8293', 'a99cfd43'),
+    'magma_worm': ('f19b1837', '29163f4e', '15034570'),
+    'marsh_bat': ('0e6c7439', 'bf8d9d8e', '32c12b8a'),
+    'mummy': ('e7335b44', '650146cb', '89ebc889'),
+    'poison_mushroom': ('07dccb5a', '896a2044', '794d14a3'),
+    'rot_mushroom': ('9f754f66', 'e1dd9b3d', 'c831e67f'),
+    'sand_scorpion': ('0d170a0e', '93514bf8', 'dca14e9d'),
+    'sand_wizard': ('e569854c', 'c4298c84', '2b868523'),
+    'skeleton': ('7277b759', '4bea6f4d', 'ee9b9999'),
+    'slime_green': ('e58e7bdd', '88b13eaf', '9b9c8e1c'),
+    'snow_yeti': ('a97b55d1', '600bdf1a', 'a50b32ee'),
+    'star_elemental': ('2e358dbf', 'bb75f358', '9e35ca7d'),
+    'swamp_cobra': ('79ded444', 'b5e92d13', '4fec2a84'),
+    'void_shard': ('183ea953', '32820cc8', 'd92f292b'),
+    'void_spider': ('87144ecb', '8771c4da', '1ca45353'),
+    'void_wolf': ('deeadb98', 'fbd6ca16', '6e5f2ad1'),
+    'wolf_gray': ('e591e8fe', '1bbe2ae2', 'd0f515de'),
+    'wraith_knight': ('c591d812', 'e2534e57', 'dba42286'),
 }
 SIZE = 1.4   # 40% maior que a caixa do inimigo: mais pixels = arte mais nítida
 MIN_H = 36   # altura mínima (pixels de arte): bichos pequenos ficavam ilegíveis
@@ -96,38 +99,55 @@ def load_sheets(zips):
     return imgs
 
 
-def split(img):
-    """Separa os 4 frames: magenta -> transparente; cada pedaço solto vai p/ a coluna mais perto.
+def split(img, n_frames=4):
+    """Separa os frames (n_frames colunas): magenta -> transparente; cada pedaço solto vai p/ a coluna mais perto.
     Devolve [(rgba HxW na coordenada da coluna, com margem PAD)]."""
     a = np.asarray(img).astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    bg = (r > 170) & (b > 170) & (g < 120)
-    # franja rosada colada no fundo (antialias do JPG)
+    # cor do fundo = mediana da borda (magenta nas sheets; alguns parados vêm em verde)
+    bgc = np.median(np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]), 0)
+    d = np.sqrt(((a - bgc) ** 2).sum(-1))
+    bg = d < 110
     near = nd.binary_dilation(bg, iterations=2)
-    bg |= near & (r > 110) & (b > 110) & (g < r - 40) & (g < b - 40)
-    # sombra magenta escura no chão (perto do fundo; roxo dos monstros do vazio tem b >> r)
-    shadow = (r > 70) & (b > 70) & (abs(r - b) < 35) & (g < 0.3 * np.minimum(r, b))
-    bg |= shadow & nd.binary_dilation(bg, iterations=10)
-    # faixa de baixo (sombra no chão): aceita magenta mais saturado
-    ys = np.where((~bg).any(1))[0]
-    low = np.zeros_like(bg); low[int(ys.max() - 0.15 * (ys.max() - ys.min())):] = True
-    bg |= low & (r > 60) & (b > 60) & (abs(r - b) < 70) & (g < 0.35 * np.minimum(r, b))
+    if bgc[0] > 150 and bgc[2] > 150 and bgc[1] < 120:  # magenta
+        bg |= (r > 170) & (b > 170) & (g < 120)
+        # franja rosada colada no fundo (antialias do JPG)
+        bg |= near & (r > 110) & (b > 110) & (g < r - 40) & (g < b - 40)
+        # sombra magenta escura no chão (perto do fundo; roxo dos monstros do vazio tem b >> r)
+        shadow = (r > 70) & (b > 70) & (abs(r - b) < 35) & (g < 0.3 * np.minimum(r, b))
+        bg |= shadow & nd.binary_dilation(bg, iterations=10)
+        # faixa de baixo (sombra no chão): aceita magenta mais saturado
+        ys = np.where((~bg).any(1))[0]
+        low = np.zeros_like(bg); low[int(ys.max() - 0.15 * (ys.max() - ys.min())):] = True
+        bg |= low & (r > 60) & (b > 60) & (abs(r - b) < 70) & (g < 0.35 * np.minimum(r, b))
+    else:
+        bg |= near & (d < 170)  # franja do fundo verde
     mask = nd.binary_opening(~bg, iterations=1)
     lab, n = nd.label(nd.binary_dilation(mask, iterations=3))
     sizes = nd.sum(mask, lab, range(1, n + 1))
-    H, W = mask.shape; cw = W / 4; pad = int(cw / 2)
+    H, W = mask.shape; nf = n_frames; cw = W / nf; pad = int(cw / 2)
     owner = np.full(n + 1, -1)
     wide = np.zeros(n + 1, bool)
     for i, s in enumerate(nd.find_objects(lab)):
         if sizes[i] < 40: continue  # poeira de compressão
         cx = (s[1].start + s[1].stop) / 2
-        owner[i + 1] = min(3, int(cx // cw))
+        owner[i + 1] = min(nf - 1, int(cx // cw))
         wide[i + 1] = s[1].stop - s[1].start > cw * 1.15  # frames grudados: divide pela coluna
-    col = np.minimum(3, (np.arange(W) // cw).astype(int))[None, :].repeat(H, 0)
+    col = np.minimum(nf - 1, (np.arange(W) // cw).astype(int))[None, :].repeat(H, 0)
     own = np.where(wide[lab], col, owner[lab])
     frames = []
-    for k in range(4):
+    for k in range(nf):
         m = mask & (own == k) & (lab > 0)
+        if k > 0:
+            # sobra do efeito do frame anterior (os golpes vão p/ a direita): pedaço pequeno
+            # colado na borda esquerda da coluna
+            fl, fn = nd.label(m)
+            fs = nd.sum(m, fl, range(1, fn + 1))
+            for j, sl in enumerate(nd.find_objects(fl)):
+                if fs[j] == fs.max(): continue  # o corpo
+                cut = sl[1].start <= k * cw + 2  # cortado na divisa (efeito que atravessou)
+                if cut or (fs[j] < 0.08 * fs.max() and (sl[1].start + sl[1].stop) / 2 < k * cw + 0.18 * cw):
+                    m[fl == j + 1] = False
         x0 = int(k * cw) - pad
         out = np.zeros((H, int(cw) + 2 * pad, 4), np.uint8)
         xs = slice(max(0, x0), min(W, x0 + out.shape[1]))
@@ -171,18 +191,19 @@ def build(zips):
     src = load_sheets(zips)
     os.makedirs(OUT, exist_ok=True)
     meta = {}
-    for id_, (wh, ah) in SHEETS.items():
+    for id_, (wh, ah, ih) in SHEETS.items():
         interval, _, bh = data[id_]
         # scale 1.5 no manifesto; SIZE/MIN_H = mesma regra de tools/enemies/build.py
         # (com menos pixels a arte reduzida perde detalhe e fica feia)
         target_h = max(MIN_H, round(bh * 2 * SIZE / 1.5))
         walk, bw = normalize(split(src[wh]()), [0, 1, 2, 3], target_h, id_ in FLIP_WALK)
         att, _ = normalize(split(src[ah]()), [0, 3], target_h, id_ in FLIP_ATTACK)
-        frames = walk + att
+        idle, _ = normalize(split(src[ih](), 1), [0], target_h, False)
+        frames = walk + att + idle
         half = max(max(-ox, ox + im.width) for im, ox, _ in frames)
         FW = 2 * half + 2
         FH = max(-oy for _, _, oy in frames)
-        sheet = Image.new('RGBA', (FW * 8, FH))
+        sheet = Image.new('RGBA', (FW * len(frames), FH))
         for i, (im, ox, oy) in enumerate(frames):
             # abaixo do pé é cortado (o sprite fica com a última linha no chão)
             sheet.alpha_composite(im.crop((0, 0, im.width, min(im.height, -oy))), (i * FW + FW // 2 + ox, FH + oy))
@@ -197,5 +218,5 @@ def build(zips):
 
 if __name__ == '__main__':
     dl = os.path.join(os.path.expanduser('~'), 'Downloads')
-    zips = sys.argv[1:] or [os.path.join(dl, n) for n in ('download.zip', 'download (2).zip', 'download (3).zip')]
+    zips = sys.argv[1:] or [os.path.join(dl, n) for n in ('sprite sheet andando.zip', 'sprite sheet atacando.zip', 'assets parados.zip')]
     build(zips)

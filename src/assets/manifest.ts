@@ -170,8 +170,8 @@ function golemChar(scale: number): CharacterDef {
   };
 }
 
-// Monstros: public/assets/monsters/<id>.png, 8 frames (0-3 andando, 4-7 atacando:
-// prepara, golpe, impacto, volta), arte olhando p/ direita, pés na última linha.
+// Monstros: public/assets/monsters/<id>.png, 9 frames (0-3 andando, 4-7 atacando:
+// prepara, golpe, impacto, volta; 8 parado), arte olhando p/ direita, pés na última linha.
 // Gerados por tools/monsters/build.py, que também escreve monsters.json.
 interface MonsterMeta { fw: number; fh: number; hitbox: { w: number; h: number }; attackFps: number }
 
@@ -182,12 +182,12 @@ function monsterChar(id: string, m: MonsterMeta): CharacterDef {
     scale: 1.5, // mesma densidade de pixel do cavaleiro
     hitbox: m.hitbox,
     animations: {
-      idle: { frames: [7], fps: 4, loop: true },
+      idle: { frames: [8], fps: 4, loop: true },
       walk: { frames: [0, 1, 2, 3], fps: 7, loop: true },
       // frames repetidos seguram a pose; attackFps (do build) faz o golpe caber no intervalo de ataque
       attack: { frames: [4, 4, 5, 6, 6, 6, 7, 7], fps: m.attackFps, loop: false, hitFrame: 3, returnTo: 'idle' },
-      hit: { frames: [7], fps: 10, loop: false, returnTo: 'idle' },
-      death: { frames: [7], fps: 4, loop: false },
+      hit: { frames: [8], fps: 10, loop: false, returnTo: 'idle' },
+      death: { frames: [8], fps: 4, loop: false },
     },
   };
 }
