@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GameCore, createNewGame } from '../core/GameCore';
+import type { StatusEffect } from '../core/types';
 import { manifest, ENEMY_ART } from '../assets/manifest';
 import { ENEMIES } from '../data/enemies';
 import { BIOMES } from '../data/biomes';
@@ -188,6 +189,32 @@ describe('GameCore — simulação', () => {
     }
     expect(hits).toBe(0);
     expect(core.world.heroX).toBeGreaterThan(startX); // avançou em direção ao alvo
+  });
+
+  it('efeitos do herói não passam para a próxima fase', () => {
+    const core = new GameCore(createNewGame('efeitos-fase'));
+    const statuses = (): { type: string }[] => core['heroStatuses'];
+    let completed = false;
+    for (let i = 0; i < 60 * 60 * 10 && !completed; i++) {
+      core.state.hero.hp = core.getStats().maxHp; // não morre
+      if (!statuses().length) core['heroStatuses'] = [{ type: 'poison', power: 1, duration: 99, remaining: 99, tick: 1, timer: 0 }];
+      completed = core.tick(1 / 60).some((e) => e.type === 'stage.completed');
+    }
+    expect(completed).toBe(true);
+    expect(statuses()).toEqual([]);
+  });
+
+  it('reaplicar veneno não renova a duração; um mais forte substitui', () => {
+    const core = new GameCore(createNewGame('veneno'));
+    const list: StatusEffect[] = [];
+    const apply = (power: number): void => core['applyStatus'](list, { type: 'poison', power, duration: 4, remaining: 4, tick: 1, timer: 0 }, 'hero', []);
+    apply(5);
+    list[0].remaining = 1;           // passaram 3s
+    apply(5);                         // mesmo veneno de novo
+    expect(list).toHaveLength(1);
+    expect(list[0].remaining).toBe(1); // não renovou
+    apply(8);                         // mais forte
+    expect(list[0]).toMatchObject({ power: 8, remaining: 4 });
   });
 
   it('serialize/construct preserva progresso', () => {

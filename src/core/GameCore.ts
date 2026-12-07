@@ -236,6 +236,8 @@ export class GameCore {
 
   private completeStage(ev: CoreEvent[]): void {
     ev.push({ type: 'stage.completed', stage: this.state.progress.stage });
+    // nenhum efeito (veneno, sangramento, atordoamento, buffs) passa para a próxima fase
+    this.heroStatuses = [];
     // baú raro GARANTIDO no fim de cada fase
     this.dropChest('rare', ev);
     this.world.phase = 'stage_pause';
@@ -469,12 +471,14 @@ export class GameCore {
       }
       case 'poison': {
         ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: 'poison' });
-        this.applyStatus(this.heroStatuses, { type: 'poison', power: Math.max(1, Math.round(dmg * 0.3)), duration: 5, remaining: 5, tick: 1, timer: 0 }, 'hero', ev);
+        // veneno: 0.25x dano/s por 4s = ~1 golpe ao todo
+        this.applyStatus(this.heroStatuses, { type: 'poison', power: Math.max(1, Math.round(dmg * 0.25)), duration: 4, remaining: 4, tick: 1, timer: 0 }, 'hero', ev);
         break;
       }
       case 'bleed': {
         ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: 'bleed' });
-        this.applyStatus(this.heroStatuses, { type: 'bleed', power: Math.max(1, Math.round(dmg * 0.35)), duration: 4, remaining: 4, tick: 0.8, timer: 0 }, 'hero', ev);
+        // sangramento: 0.3x dano a cada 0.8s por 3.2s = ~1.2 golpe
+        this.applyStatus(this.heroStatuses, { type: 'bleed', power: Math.max(1, Math.round(dmg * 0.3)), duration: 3.2, remaining: 3.2, tick: 0.8, timer: 0 }, 'hero', ev);
         break;
       }
       case 'stun': {
@@ -552,8 +556,9 @@ export class GameCore {
         break;
       }
       case 'plague':
-        this.applyStatus(this.heroStatuses, { type: 'poison', power: Math.max(1, Math.round(dmg * 0.6)), duration: 6, remaining: 6, tick: 1, timer: 0 }, 'hero', ev);
-        this.applyStatus(this.heroStatuses, { type: 'bleed', power: Math.max(1, Math.round(dmg * 0.4)), duration: 4, remaining: 4, tick: 0.8, timer: 0 }, 'hero', ev);
+        // praga do chefão: veneno + sangramento fortes, mas com fim (~2.5 + 1.4 golpes)
+        this.applyStatus(this.heroStatuses, { type: 'poison', power: Math.max(1, Math.round(dmg * 0.5)), duration: 5, remaining: 5, tick: 1, timer: 0 }, 'hero', ev);
+        this.applyStatus(this.heroStatuses, { type: 'bleed', power: Math.max(1, Math.round(dmg * 0.35)), duration: 3.2, remaining: 3.2, tick: 0.8, timer: 0 }, 'hero', ev);
         break;
       case 'inferno':
         for (let i = 0; i < 3; i++) hit(0.9, 0.5);
@@ -602,11 +607,11 @@ export class GameCore {
   }
 
   private applyStatus(list: StatusEffect[], s: StatusEffect, target: string, ev: CoreEvent[]): void {
-    // empilha só o mais forte do mesmo tipo
+    // um efeito por tipo. Reaplicar NÃO renova a duração (senão vários inimigos
+    // de veneno o mantinham para sempre); só um efeito mais forte substitui o atual.
     const existing = list.find((x) => x.type === s.type);
     if (existing) {
-      existing.power = Math.max(existing.power, s.power);
-      existing.remaining = Math.max(existing.remaining, s.duration);
+      if (s.power > existing.power) Object.assign(existing, { power: s.power, remaining: s.duration, duration: s.duration });
     } else {
       list.push(s);
     }
