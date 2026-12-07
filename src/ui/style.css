@@ -729,3 +729,23 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 .mass-btn .mass-info { color: var(--text); display: inline-flex; align-items: center; gap: 3px; }
 .mass-btn.danger { --hi: #ff7a80; --sh: #6a1a22; background: #9e2835; }
 .mass-btn.danger span { color: #fff; }
+
+/* cartões recolhíveis: cabeçalho clicável com resumo do estado */
+.inv-card > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.inv-card > summary::-webkit-details-marker { display: none; }
+.inv-card > summary h3 { margin: 0; display: flex; align-items: center; gap: 6px; }
+.inv-card > summary h3::before { content: '+'; color: var(--gold); font-size: 10px; }
+.inv-card[open] > summary h3::before { content: '-'; }
+.inv-card > summary:hover h3 { filter: brightness(1.25); }
+.card-summary { font-size: 16px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.inv-card[open] > summary { margin-bottom: 8px; }
+.inv-card[open] .card-summary { display: none; }
+
+/* painel Herói no centro: espaço vazio à direita com a largura do painel Status */
+.panel-row::after { content: ''; flex: 0 0 294px; } /* 270px + 12px de moldura de cada lado */
+@media (max-width: 1000px) { .panel-row::after { display: none; } }
+
+/* inventário sem barras de rolagem: rola pela roda/toque; a barra vertical
+   empurrava a grade (7x54px) e criava scroll horizontal */
+.inv-grid, .panel-row .modal-panel { overflow-x: hidden; scrollbar-width: none; }
+.inv-grid::-webkit-scrollbar, .panel-row .modal-panel::-webkit-scrollbar { display: none; }

@@ -188,6 +188,36 @@ describe('Inventário e equipamento no GameCore', () => {
     }
   });
 
+  it('auto-equipar tem prioridade sobre auto-vender (e o item trocado é vendido)', () => {
+    const chest = { id: 'chest_prio_1_rare', kind: 'rare' as const, stage: 5 };
+    const setup = (): GameCore => {
+      const core = new GameCore(createNewGame('prioridade'));
+      core.setAutoEquip(true);
+      core.setAutoSellBelow('legendary'); // vende tudo que não é lendário
+      core.state.closedChests.push({ ...chest });
+      return core;
+    };
+    // sonda: o loot do baú é determinístico (seed + id)
+    const probe = setup();
+    const res = probe.openChest(chest.id);
+    if (!res.ok) throw new Error('baú deveria abrir');
+    const item = res.items.find((i) => i.rarity !== 'legendary')!;
+    expect(item, 'o baú precisa ter um item vendável').toBeDefined();
+    // corpo vazio: o item é equipado, não vendido
+    expect(Object.values(probe.state.equipment).some((e) => e?.id === item.id)).toBe(true);
+
+    // com uma peça fraca comum no slot: o item novo entra e a fraca vira ouro
+    const core = setup();
+    const slot = (Object.entries(probe.state.equipment).find(([, e]) => e?.id === item.id)![0]) as keyof typeof core.state.equipment;
+    const weak = { ...item, id: 'fraca', rarity: 'common' as const, ilvl: 1, mainStat: { ...item.mainStat, value: 0.1 }, affixes: [] };
+    core.state.equipment[slot] = weak;
+    const gold = core.state.economy.gold;
+    core.openChest(chest.id);
+    expect(core.state.equipment[slot]?.id).toBe(item.id);
+    expect(core.state.inventory.items.some((i) => i.id === 'fraca')).toBe(false);
+    expect(core.state.economy.gold).toBeGreaterThanOrEqual(gold + sellValue(weak.ilvl, weak.rarity));
+  });
+
   it('vender em massa respeita itens travados', () => {
     const core = new GameCore(createNewGame('mass-sell'));
     const rng = new Rng('mass');

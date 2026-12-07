@@ -103,6 +103,17 @@ const AUTO_SELL: { value: Rarity | 'none'; label: string }[] = [
 const CONFIRM_SELL = new Set<Rarity>(['epic', 'legendary']);
 const ON_OFF = [{ value: 'off', label: 'Desligado' }, { value: 'on', label: 'Ligado' }];
 
+/** cartões recolhíveis (Automação / Vender agora): aberto ou fechado fica no navegador */
+type CardId = 'auto' | 'sell';
+const CARDS_KEY = 'th_ui_inv_cards';
+function loadCards(): Record<CardId, boolean> {
+  try {
+    return { auto: false, sell: false, ...JSON.parse(localStorage.getItem(CARDS_KEY) ?? '{}') };
+  } catch {
+    return { auto: false, sell: false };
+  }
+}
+
 export class InventoryModal {
   private overlay: HTMLElement;
   private tooltip: HTMLElement;
@@ -117,6 +128,7 @@ export class InventoryModal {
   private confirmSell: Rarity | null = null;
   /** evento chegou com um dropdown aberto: redesenha quando ele fechar */
   private pendingRender = false;
+  private cardsOpen = loadCards();
 
   constructor(private core: GameCore) {
     this.overlay = document.createElement('div');
@@ -322,10 +334,14 @@ export class InventoryModal {
     const sold = below === 'none' ? [] : RARITY_ORDER.filter((r) => RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(below));
     const sellHelp = sold.length
       ? `Itens ${sold.map((r) => `<b class="t-${r}">${RARITY_NAMES[r]}</b>`).join(', ')} viram ouro na hora, sem ocupar espaço.`
+        + (auto.autoEquip ? ' Antes, o que for melhor que o seu equipamento é equipado.' : '')
       : 'Todo item novo vai para o inventário.';
+    const sellLabel = AUTO_SELL.find((o) => o.value === below)?.label ?? '';
+    const summary = `Equipar: ${auto.autoEquip ? 'Ligado' : 'Desligado'} · Vender: ${sellLabel} · Baús: ${auto.autoOpenChests ? 'Ligado' : 'Desligado'}`;
     return `
-      <section class="inv-card">
-        <h3>Automação <span class="dim">· ao abrir baús</span></h3>
+      <details class="inv-card" ${this.cardsOpen.auto ? 'open' : ''}>
+        <summary data-act="toggle-card" data-card="auto"><h3>Automação <span class="dim">· ao abrir baús</span></h3>
+          <span class="card-summary">${summary}</span></summary>
         <div class="opt">
           <div class="opt-name">Equipar o que for melhor</div>
           ${this.seg('autoequip', ON_OFF, auto.autoEquip ? 'on' : 'off')}
@@ -340,7 +356,7 @@ export class InventoryModal {
           <div class="opt-name">Abrir baús sozinho</div>
           ${this.seg('autoopen', ON_OFF, auto.autoOpenChests ? 'on' : 'off')}
         </div>
-      </section>`;
+      </details>`;
   }
 
   /** Cartão "vender agora": um botão por raridade com quantidade e ouro. */
@@ -354,12 +370,15 @@ export class InventoryModal {
         <span class="t-${r}">${confirm ? 'Confirmar?' : RARITY_NAMES[r]}</span>
         <span class="mass-info">${list.length}x · ${coin()} ${gold}</span></button>`;
     }).join('');
+    const sellable = items.filter((i) => !i.locked);
+    const total = sellable.reduce((t, i) => t + sellValue(i.ilvl, i.rarity), 0);
     return `
-      <section class="inv-card">
-        <h3>Vender agora</h3>
+      <details class="inv-card" ${this.cardsOpen.sell ? 'open' : ''}>
+        <summary data-act="toggle-card" data-card="sell"><h3>Vender agora</h3>
+          <span class="card-summary">${sellable.length} itens à venda · ${coin()} ${total}</span></summary>
         <div class="mass-grid">${rows}</div>
         <div class="opt-help">Vende de uma vez todos os itens daquela raridade. Itens travados (${icon('lock', 12)}) ficam.</div>
-      </section>`;
+      </details>`;
   }
 
   private renderDetail(): string {
@@ -478,6 +497,14 @@ export class InventoryModal {
         this.confirmSell = null;
         const total = this.core.sellByRarity(r);
         this.toast(total > 0 ? `Vendido por ${total} ouro` : 'Nada para vender');
+        this.render();
+        break;
+      }
+      case 'toggle-card': {
+        e.preventDefault();
+        const card = actEl.dataset.card as CardId;
+        this.cardsOpen[card] = !this.cardsOpen[card];
+        try { localStorage.setItem(CARDS_KEY, JSON.stringify(this.cardsOpen)); } catch { /* sem storage: só nesta sessão */ }
         this.render();
         break;
       }

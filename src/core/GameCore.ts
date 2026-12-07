@@ -685,6 +685,11 @@ export class GameCore {
     return RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf(threshold);
   }
 
+  /** Peça trocada pelo auto-equipar vai pra auto-venda? (travada nunca é vendida) */
+  private autoSellsOld(old: ItemInstance): boolean {
+    return !old.locked && this.autoSellRarity(old.rarity);
+  }
+
   /** Melhor slot para o item considering automation, ou null se não equiparia. */
   private autoEquipSlot(item: ItemInstance): Slot | null {
     if (!this.state.automation.autoEquip) return null;
@@ -712,13 +717,16 @@ export class GameCore {
     const items = rollChestLoot(lootRng, chest.kind, chest.stage);
 
     // simula a colocação antes de aplicar (transacional)
+    // auto-equipar tem prioridade: item melhor que o equipado é equipado mesmo
+    // que a raridade dele esteja na auto-venda (o antigo segue a regra normal)
     let free = this.freeSlots();
     for (const item of items) {
-      if (this.autoSellRarity(item.rarity)) continue; // não ocupa slot
       const slot = this.autoEquipSlot(item);
+      if (!slot && this.autoSellRarity(item.rarity)) continue; // vendido: não ocupa slot
       if (slot) {
-        // o item antigo (se existia) vai pro inventário
-        if (this.state.equipment[slot]) {
+        // o item antigo (se existia) vai pro inventário — ou é vendido, se cair na auto-venda
+        const old = this.state.equipment[slot];
+        if (old && !this.autoSellsOld(old)) {
           free -= 1;
           if (free < 0) return { ok: false, reason: 'full' };
         }
@@ -732,19 +740,25 @@ export class GameCore {
     this.state.closedChests.splice(idx, 1);
     const ev: CoreEvent[] = [];
     for (const item of items) {
-      if (this.autoSellRarity(item.rarity)) {
+      const slot = this.autoEquipSlot(item);
+      if (!slot && this.autoSellRarity(item.rarity)) {
         const gold = sellValue(item.ilvl, item.rarity);
         this.state.economy.gold += gold;
         ev.push({ type: 'item.sold', item, gold, reason: 'auto' });
         continue;
       }
-      const slot = this.autoEquipSlot(item);
       if (slot) {
         const old = this.state.equipment[slot];
         this.state.equipment[slot] = item;
         if (old) {
-          this.state.inventory.items.push(old);
           ev.push({ type: 'item.unequipped', item: old, slot });
+          if (this.autoSellsOld(old)) {
+            const gold = sellValue(old.ilvl, old.rarity);
+            this.state.economy.gold += gold;
+            ev.push({ type: 'item.sold', item: old, gold, reason: 'auto' });
+          } else {
+            this.state.inventory.items.push(old);
+          }
         }
         ev.push({ type: 'item.equipped', item, slot });
       } else {
