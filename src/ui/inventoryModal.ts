@@ -34,12 +34,12 @@ const ATTRS: { key: AttributeKey; name: string; icon: string; hint: string }[] =
 const coin = (): string => icon('coin', 12);
 
 /**
- * Retrato do herói: frame 0 (idle) da spritesheet do cavaleiro, recortado no
- * corpo (58x72 a partir de x=19, y=40 do frame 96x112) e ampliado 1,5x.
+ * Retrato do herói: frame 0 (parado) do cavaleiro, recortado no corpo
+ * (public/assets/hero_portrait.png, gerado por tools/knight/build_v2.py).
  */
 function heroPortrait(): string {
   return '<div class="portrait-img knight" role="img" aria-label="Herói"'
-    + ' style="background-image:url(assets/hero_knight.png)"></div>';
+    + ' style="background-image:url(assets/hero_portrait.png)"></div>';
 }
 
 /** Boneco: 2 colunas de slots de cada lado do retrato (coluna 3). */

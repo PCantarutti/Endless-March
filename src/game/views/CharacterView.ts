@@ -56,6 +56,7 @@ export class CharacterView {
   private destroyed = false;
   private impactFired = false;
   private hitTintOnly: boolean;
+  private attackCount = 0;
   private hitTimer?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -103,7 +104,10 @@ export class CharacterView {
   /** Toca a animação da spritesheet (com fallback do manifesto: attack2→attack…). */
   private playAnim(name: ViewState, restart: boolean): { frames: number; fps: number; hitFrame?: number } | null {
     const def = manifest.characters[this.spriteId];
-    const r = resolveAnim(def, name as AnimName);
+    // quem tem attack2 alterna os dois golpes a cada ataque
+    let anim = name as AnimName;
+    if (name === 'attack' && def?.animations.attack2) anim = (this.attackCount++ % 2) ? 'attack2' : 'attack';
+    const r = resolveAnim(def, anim);
     if (!r?.frame) return null;
     const key = `${this.spriteId}:${r.anim}`;
     if (!this.scene.anims.exists(key)) return null;

@@ -198,25 +198,24 @@ export const manifest: AssetManifest = {
   version: 1,
 
   characters: {
-    // Cavaleiro: arte do autor (public/assets/hero_knight.png), 33 frames de
-    // 96x112 com o corpo (58x72) centrado e os pés na última linha (o alto é
-    // espaço p/ a espada erguida no ataque, quando o braço gira no ombro).
-    // Gerada por tools/knight/build.py a partir da arte original (tools/knight/src.webp).
+    // Cavaleiro v2: public/assets/hero_knight_v2.png, 20 frames 94x73, pés na última
+    // linha. Gerada por tools/knight/build_v2.py (parado C, andar B, ataques A/B, morte B).
+    // A versão anterior (hero_knight.png, 33 frames 96x112, tools/knight/build.py) fica no repo.
     'hero.knight': {
-      source: { kind: 'spritesheet', file: 'assets/hero_knight.png', frameWidth: 96, frameHeight: 112 },
+      source: { kind: 'spritesheet', file: 'assets/hero_knight_v2.png', frameWidth: 94, frameHeight: 73 },
       anchor: { x: 0.5, y: 1 },
       scale: 1.5,
       // largura/altura do CORPO (não do frame): usada p/ barra de HP e distância de combate
       hitbox: { w: 56, h: 72 },
       animations: {
-        idle: { frames: [0, 1, 2, 3, 4, 5], fps: 6, loop: true },
-        // contato → desce → passagem → sobe (perna esq.), idem (perna dir.)
-        walk: { frames: [6, 7, 8, 9, 10, 11, 12, 13], fps: 12, loop: true },
-        // prepara, ergue, topo, desce, IMPACTO (hitFrame 4), segue, volta, repouso
-        attack: { frames: [14, 15, 16, 17, 18, 19, 20, 21], fps: 18, loop: false, hitFrame: 4, returnTo: 'idle' },
-        hit: { frames: [22, 23, 24], fps: 14, loop: false, returnTo: 'idle' },
-        // cambaleia, joelhos cedem, ajoelha na espada, fica, tomba 25°, 60°, deitado
-        death: { frames: [25, 26, 27, 28, 29, 30, 31, 32], fps: 9, loop: false },
+        idle: { frames: [0, 1, 2, 3], fps: 5, loop: true },
+        walk: { frames: [4, 5, 6, 7], fps: 6, loop: true },
+        // ergue, desce, IMPACTO (hitFrame 3), volta — attack e attack2 se alternam (CharacterView)
+        attack: { frames: [8, 8, 9, 10, 10, 10, 11, 11], fps: 18, loop: false, hitFrame: 3, returnTo: 'idle' },
+        attack2: { frames: [12, 12, 13, 14, 14, 14, 15, 15], fps: 18, loop: false, hitFrame: 3, returnTo: 'idle' },
+        hit: { frames: [0], fps: 10, loop: false, returnTo: 'idle' },
+        // golpe, cambaleia, cai soltando espada e escudo, deitado
+        death: { frames: [16, 17, 18, 19], fps: 6, loop: false },
       },
     },
     // Inimigos: as cores/tamanhos reais vêm de data/enemies.ts via

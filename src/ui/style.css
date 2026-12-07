@@ -645,10 +645,10 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 
 /* retrato = recorte do frame 0 da spritesheet do cavaleiro (1,5x) */
 .portrait-img.knight {
-  width: 87px; height: 108px;
+  width: 102px; height: 108px;
   background-repeat: no-repeat;
-  background-size: 1152px 840px;      /* folha 768x560 x1,5 */
-  background-position: -28.5px -60px; /* corpo começa em x=19, y=40 do frame 96x112 */
+  background-size: 102px 108px;       /* hero_portrait.png 68x72 x1,5 */
+  background-position: center bottom;
   image-rendering: pixelated;
 }
 
