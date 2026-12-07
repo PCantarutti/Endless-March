@@ -1,0 +1,153 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// HUD em DOM (fora do canvas): fase + ondas, barras de vida/XP, ouro, nível
+// (com aviso de pontos de atributo), inventário/config, velocidade e toasts.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { GameCore } from '../core/GameCore';
+import type { CoreEvent } from '../core/events';
+import { BALANCE } from '../config/balance';
+import { xpToNext } from '../core/formulas';
+import { stageBiomeName, stageLabel } from '../core/stageGen';
+import { RARITY_ORDER } from '../core/types';
+import { icon, itemIcon, chestIcon } from './pixelIcons';
+import { itemName } from '../core/items';
+
+export class Hud {
+  private q = <T extends HTMLElement>(sel: string): T => this.root.querySelector(sel) as T;
+  private speedButtons: HTMLElement[] = [];
+  private elToasts: HTMLElement;
+  private lastKey = '';
+
+  constructor(private root: HTMLElement, private core: GameCore, onToggleInventory?: () => void, onToggleSettings?: () => void, onToggleMap?: () => void) {
+    root.innerHTML = `
+      <div class="hud">
+        <div class="hud-left">
+          ${icon('flag', 36)}
+          <div class="hud-stage-box">
+            <span class="hud-stage"></span>
+            <span class="hud-biome"></span>
+            <div class="hud-waves"></div>
+          </div>
+        </div>
+        <div class="hud-center">
+          <div class="bar-row">${icon('heart', 24)}<div class="bar hp"><div class="bar-fill"></div><span class="bar-text"></span></div></div>
+          <div class="bar-row">${icon('star', 24)}<div class="bar xp"><div class="bar-fill"></div><span class="bar-text"></span></div></div>
+        </div>
+        <div class="hud-right">
+          <span class="hud-gold">${icon('coin', 24)}<span></span></span>
+          <button class="hud-level" data-act="inv" title="Herói / atributos (I)">NV <span></span><span class="badge pulse"></span></button>
+          <button class="hud-btn icon-btn" data-act="inv" title="Inventário (I)">${icon('bag', 24)}<span class="badge hud-chests"></span></button>
+          <button class="hud-btn icon-btn" data-act="map" title="Mapa das fases (M)">${icon('map', 24)}</button>
+          <button class="hud-btn icon-btn" data-act="settings" title="Configurações">${icon('gear', 24)}</button>
+          <div class="hud-speed"></div>
+        </div>
+      </div>
+      <div class="hud-toasts"></div>
+    `;
+    this.elToasts = this.q('.hud-toasts');
+    root.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
+      const act = btn.dataset.act;
+      btn.addEventListener('click', () => (act === 'settings' ? onToggleSettings?.() : act === 'map' ? onToggleMap?.() : onToggleInventory?.()));
+    });
+
+    const speedBox = this.q('.hud-speed');
+    for (const s of BALANCE.speeds) {
+      const btn = document.createElement('button');
+      btn.textContent = `${s}x`;
+      btn.title = `Velocidade ${s}x (tecla ${s})`;
+      btn.addEventListener('click', () => { core.state.settings.speed = s; this.refresh(); });
+      speedBox.appendChild(btn);
+      this.speedButtons.push(btn);
+    }
+    this.refresh();
+  }
+
+  /** Atualiza os números (chamado a cada ~250ms e em eventos). */
+  refresh(): void {
+    const { hero, economy, progress, settings } = this.core.state;
+    const world = this.core.world;
+    const maxHp = this.core.getStats().maxHp;
+
+    this.q('.hud-stage').textContent = `FASE ${stageLabel(progress.stage)}`;
+    this.q('.hud-biome').textContent = stageBiomeName(progress.stage) + (this.core.getStageDef().isBoss ? ' · Chefão' : '');
+    this.q('.hud-gold span').textContent = formatNum(economy.gold);
+    this.q('.hud-level span').textContent = String(hero.level);
+    this.q('.hud-level .badge').textContent = hero.statPoints > 0 ? `+${hero.statPoints}` : '';
+    const chests = this.core.state.closedChests.length;
+    this.q('.hud-chests').textContent = chests > 0 ? String(chests) : '';
+
+    const hpPct = Math.max(0, Math.min(100, (hero.hp / maxHp) * 100));
+    this.q('.bar.hp .bar-fill').style.transform = `scaleX(${hpPct / 100})`;
+    this.q('.bar.hp').classList.toggle('low', hpPct < 30 && hpPct > 0);
+    this.q('.bar.hp .bar-text').textContent = `${Math.ceil(hero.hp)}/${maxHp}`;
+    const need = xpToNext(hero.level);
+    this.q('.bar.xp .bar-fill').style.transform = `scaleX(${Math.min(1, hero.xp / need)})`;
+    this.q('.bar.xp .bar-text').textContent = `${formatNum(hero.xp)}/${formatNum(need)}`;
+
+    // bolinhas de onda: só re-renderiza quando muda
+    const key = `${world.wave}/${world.totalWaves}/${world.phase === 'stage_pause'}`;
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      const cleared = world.phase === 'stage_pause';
+      this.q('.hud-waves').innerHTML = Array.from({ length: world.totalWaves }, (_, i) =>
+        `<i class="${cleared || i < world.wave ? 'done' : i === world.wave ? 'now' : ''}"></i>`).join('');
+    }
+
+    this.speedButtons.forEach((btn, i) => btn.classList.toggle('active', BALANCE.speeds[i] === settings.speed));
+  }
+
+  toast(html: string, kind: 'gold' | 'chest' | 'level' | 'death' | 'info' | 'loot' = 'info'): void {
+    const el = document.createElement('div');
+    el.className = `toast toast-${kind}`;
+    el.innerHTML = html;
+    this.elToasts.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('fade');
+      setTimeout(() => el.remove(), 300);
+    }, 2400);
+    while (this.elToasts.children.length > 5) this.elToasts.firstChild?.remove();
+  }
+
+  /** Converte eventos do core em toasts + refresh. */
+  onEvents(events: CoreEvent[]): void {
+    let dirty = false;
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'chest.dropped':
+          this.toast(`${chestIcon(ev.kind, 24)} Baú ${ev.kind === 'rare' ? 'RARO' : 'comum'}!`, 'chest');
+          dirty = true;
+          break;
+        case 'hero.leveledUp':
+          this.toast(`${icon('up', 24)} Nível ${ev.level}! +${ev.pointsGained} pontos`, 'level');
+          dirty = true;
+          break;
+        case 'hero.died':
+          this.toast(`${icon('skull', 24)} Você morreu — recomeçando a fase`, 'death');
+          dirty = true;
+          break;
+        case 'chest.opened':
+          // só anuncia o que vale a pena (épico+)
+          for (const it of ev.items) {
+            if (RARITY_ORDER.indexOf(it.rarity) >= RARITY_ORDER.indexOf('epic')) {
+              this.toast(`${itemIcon(it.base, 32, it.id)} <span class="t-${it.rarity}">${itemName(it)}</span>`, 'loot');
+            }
+          }
+          dirty = true;
+          break;
+        case 'stage.completed':
+        case 'stage.started':
+          dirty = true;
+          break;
+        default:
+          break;
+      }
+    }
+    if (dirty) this.refresh();
+  }
+}
+
+export function formatNum(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 10_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(Math.floor(n));
+}

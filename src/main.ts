@@ -1,0 +1,146 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Bootstrap: carrega o save (ou começa do zero), roda a simulação offline no
+// Web Worker se a aba ficou fechada muito tempo, cria o jogo Phaser, o HUD,
+// os modais e o autosave (10s, eventos importantes, unload e visibilidade).
+// ─────────────────────────────────────────────────────────────────────────────
+
+import './ui/style.css';
+import { GameCore, createNewGame } from './core/GameCore';
+import { createGame } from './game/Game';
+import { Hud } from './ui/hud';
+import { InventoryModal } from './ui/inventoryModal';
+import { SettingsModal } from './ui/settingsModal';
+import { StageMapModal } from './ui/stageMapModal';
+import { showWelcomeModal } from './ui/offlineModal';
+import { SaveManager } from './save/save';
+import { runOfflineSim } from './save/offlineClient';
+import type { OfflineSummary } from './core/offline';
+import type { SaveData } from './save/schema';
+
+// o build não aceita top-level await: o boot inteiro vive numa função async
+async function boot(): Promise<void> {
+// ── boot: save + progresso offline ──────────────────────────────────────────
+const saveManager = new SaveManager();
+const load = saveManager.load();
+let corruptMsg: string | null = null;
+let offlineSummary: OfflineSummary | null = null;
+let core: GameCore;
+
+const elapsedSec = load.ok ? (Date.now() - load.data.savedAt) / 1000 : 0;
+const capSec = (load.ok ? load.data.state.settings.offlineCapHours : 12) * 3600;
+
+if (load.ok) {
+  if (elapsedSec > 90) {
+    // a aba ficou fechada/pausada muito tempo: simula offline no Worker
+    const res = await runOfflineSim(load.data, Math.min(elapsedSec, capSec));
+    offlineSummary = res.summary;
+    core = new GameCore(res.state);
+  } else {
+    core = new GameCore(load.data.state);
+  }
+} else {
+  if (load.reason === 'corrupt') corruptMsg = load.error ?? 'o save estava corrompido';
+  core = new GameCore();
+}
+
+// ── views ────────────────────────────────────────────────────────────────────
+const inv = new InventoryModal(core);
+const settings = new SettingsModal(core, saveManager, {
+  onImport: (data: SaveData) => {
+    core.replaceState(data.state);
+    saveManager.save(core);
+  },
+  onReset: () => {
+    saveManager.save(core); // preserva como backup antes de apagar
+    saveManager.clear();
+    core.replaceState(createNewGame());
+    saveManager.save(core);
+  },
+});
+const hudRoot = document.getElementById('hud-root')!;
+const map = new StageMapModal(core);
+const hud = new Hud(hudRoot, core, () => inv.toggle(), () => settings.toggle(), () => map.toggle());
+
+// fonte pixel precisa estar carregada antes do Phaser desenhar texto no canvas
+await Promise.all([
+  document.fonts.load('10px "Press Start 2P"'),
+  document.fonts.load('20px "VT323"'),
+]).catch(() => undefined);
+createGame('game-container', core);
+
+if (corruptMsg || offlineSummary) {
+  showWelcomeModal({ corruptMsg, offline: offlineSummary });
+}
+
+// ── autosave ─────────────────────────────────────────────────────────────────
+let lastSaveAt = 0;
+const doSave = (): void => {
+  lastSaveAt = Date.now();
+  saveManager.save(core);
+};
+setInterval(doSave, 10_000);
+window.addEventListener('beforeunload', () => saveManager.save(core));
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    saveManager.save(core);
+    return;
+  }
+  // voltou a ficar visível: se passou muito tempo, simula o intervalo
+  const last = saveManager.lastSavedAt();
+  const elapsed = last ? (Date.now() - last) / 1000 : 0;
+  if (elapsed <= 120) return;
+  void (async () => {
+    const res = await runOfflineSim(
+      { version: 1, savedAt: Date.now() - elapsed * 1000, state: core.serialize() },
+      Math.min(elapsed, capSec),
+    );
+    // opções mexidas enquanto a simulação rodava (alguns segundos) não se perdem
+    res.state.automation = { ...core.state.automation };
+    core.replaceState(res.state);
+    showWelcomeModal({ offline: res.summary, title: 'Enquanto você esteve fora' });
+    doSave();
+  })();
+});
+
+// refresh do HUD a cada ~250ms (barra de XP, ouro...)
+setInterval(() => hud.refresh(), 250);
+
+// teclas: 1/2/4 velocidade; I abre/fecha o inventário; M o mapa — o jogo continua rodando
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target as HTMLElement)?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.key === '1' || e.key === '2' || e.key === '4') {
+    core.state.settings.speed = Number(e.key) as 1 | 2 | 4;
+    hud.refresh();
+  } else if (e.key === 'i' || e.key === 'I') {
+    inv.toggle();
+  } else if (e.key === 'm' || e.key === 'M') {
+    map.toggle();
+  } else if (e.key === 'Escape') {
+    inv.close();
+    settings.close();
+    map.close();
+  }
+});
+
+// expõe pro console em dev (debug/balanceamento)
+if (import.meta.env.DEV) {
+  (window as unknown as Record<string, unknown>).core = core;
+}
+
+// eventos do core → HUD/modais: a cena consome no update(); aqui plugamos o
+// wrapper no core.tick para os toasts e para o autosave por evento importante.
+const originalTick = core.tick.bind(core);
+core.tick = (dt: number) => {
+  const events = originalTick(dt);
+  hud.onEvents(events);
+  inv.onEvents(events);
+  if (events.some((e) => e.type === 'state.dirty') && Date.now() - lastSaveAt > 3000) {
+    doSave();
+  }
+  return events;
+};
+}
+
+void boot();

@@ -1,0 +1,97 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Constantes globais de balanceamento.
+// As FÓRMULAS (como os números derivam) ficam em src/core/formulas.ts.
+// Aqui ficam só os "botões" que dá pra girar pra balancear o jogo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const BALANCE = {
+  /** Chance de cada inimigo morto dropar um baú comum. */
+  chestDropChance: 0.03,
+
+  /** Velocidades de jogo disponíveis (multiplicadores de dt). */
+  speeds: [1, 2, 4] as const,
+
+  /** Herói */
+  hero: {
+    baseHp: 100,
+    baseDamage: 8,
+    baseArmor: 0,
+    baseCritChance: 0.05,
+    baseCritMult: 2.0,
+    baseDodge: 0.02,
+    /** Intervalo base entre ataques, em segundos. */
+    baseAttackInterval: 1.1,
+    /** Pixels por segundo que o herói anda (velocidade base; +agilidade melhora). */
+    moveSpeed: 70,
+    /** Distância em px em que o herói para pra lutar. */
+    attackRange: 26,
+    /** Alcançe dos inimigos à distância. */
+    enemyRangedRange: 170,
+    /** Regen fora de combate: fração do HP máximo por segundo. */
+    outOfCombatRegen: 0.08,
+    /** Segundos sem levar dano até a regen voltar. */
+    regenDelay: 2.5,
+    /** Pausa entre ondas, em segundos. */
+    wavePause: 1.2,
+    /** Pausa ao completar uma fase, em segundos. */
+    stagePause: 2.0,
+    /** Pausa ao renascer após morrer, em segundos. */
+    respawnPause: 1.5,
+    /** Pausa ao dropar um baú, em segundos. */
+    chestPause: 1.2,
+    /** Distância que o herói percorre por fase (px). */
+    stageWalkDistance: 1400,
+    /** Distância entre spawns de inimigos (px). */
+    enemySpacing: 130,
+    /** Distância à frente do herói onde o próximo inimigo aparece (px).
+     *  Fora da tela: a câmera deixa o herói em 35% de 960px → borda direita a
+     *  ~624px; +margem p/ meia largura do maior sprite (chefe ~56px). */
+    spawnAhead: 700,
+  },
+
+  /** XP e ouro */
+  xp: {
+    /** XP necessário pro nível 2: base * growth^(level-1). */
+    base: 25,
+    growth: 1.32,
+  },
+
+  /** Escalonamento por fase (15 fases por bioma). */
+  procedural: {
+    /** HP do inimigo = base * hpGrowth^(fase-1). */
+    hpGrowth: 1.07,
+    /** Dano do inimigo = base * dmgGrowth^(fase-1). */
+    dmgGrowth: 1.05,
+  },
+
+  /** Estrutura das fases */
+  stages: {
+    /** ondas = baseWaves + ceil(faseNoBioma / 2) + volta do ciclo (até maxWaves) */
+    baseWaves: 2,
+    maxWaves: 12,
+    /** inimigos por onda = 2 + faseNoBioma/4 + volta (até maxPerWave) */
+    maxPerWave: 6,
+    /** multiplicadores do chefão (fase 15) e do mini-chefe (fim das outras) */
+    boss: { hp: 10, dmg: 2 },
+    elite: { hp: 4, dmg: 1.5 },
+    /** segundos entre ataques especiais do chefão */
+    specialEvery: 7,
+  },
+
+  /** Ouro */
+  gold: {
+    /** Ouro por kill = (base + porFase * fase) * variação. */
+    base: 3,
+    perStage: 1.5,
+    variance: 0.3,
+    /** Chance de dropar baú comum. */
+    chestDropChance: 0.03,
+  },
+
+  /** Save / offline (usado a partir da Etapa 3). */
+  save: {
+    autosaveMs: 10_000,
+    offlineCapHours: 12,
+    backups: 3,
+  },
+} as const;

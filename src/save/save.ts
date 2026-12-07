@@ -1,0 +1,90 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// SaveManager: grava/carrega o save no localStorage com backup rotativo.
+// Chaves: th_save (atual), th_save_b1..b3 (backups), th_save_corrupt (órfão).
+// O storage é injetável para os testes rodarem em node puro.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { GameCore } from '../core/GameCore';
+import { SAVE_VERSION, migrateSave } from './migrate';
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export function browserStorage(): StorageLike {
+  return window.localStorage;
+}
+
+export type LoadResult =
+  | { ok: true; data: import('./schema').SaveData }
+  | { ok: false; reason: 'empty' | 'corrupt'; error?: string };
+
+export class SaveManager {
+  constructor(
+    private storage: StorageLike = browserStorage(),
+    private key = 'th_save',
+    private backupCount = 3,
+  ) {}
+
+  /** Serializa o estado do core no formato de save. */
+  static serialize(core: GameCore) {
+    return {
+      version: SAVE_VERSION,
+      savedAt: Date.now(),
+      state: core.serialize(),
+    };
+  }
+
+  /** Grava o save atual, girando o anterior para o backup rotativo
+   *  (novo b1 ← atual; b2 ← b1; b3 ← b2). */
+  save(core: GameCore): void {
+    const current = this.storage.getItem(this.key);
+    if (current) {
+      for (let i = this.backupCount; i >= 1; i--) {
+        const src = i === 1 ? current : this.storage.getItem(`${this.key}_b${i - 1}`);
+        if (src) this.storage.setItem(`${this.key}_b${i}`, src);
+        else this.storage.removeItem(`${this.key}_b${i}`);
+      }
+    }
+    this.storage.setItem(this.key, JSON.stringify(SaveManager.serialize(core)));
+  }
+
+  /** Carrega + migra + valida. Corrompido → órfão th_save_corrupt (não apaga). */
+  load(): LoadResult {
+    const raw = this.storage.getItem(this.key);
+    if (raw === null || raw === '') return { ok: false, reason: 'empty' };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return this.corrupt(raw, 'JSON inválido');
+    }
+    const res = migrateSave(parsed);
+    if (!res.ok) return this.corrupt(raw, res.error);
+    return { ok: true, data: res.data };
+  }
+
+  private corrupt(raw: string, error: string): LoadResult {
+    // preserva o conteúdo ruins num órfão nomeado, sem destruir o atual
+    this.storage.setItem(`${this.key}_corrupt`, raw);
+    return { ok: false, reason: 'corrupt', error };
+  }
+
+  /** Apaga o save atual (mantém backups). Usado no reset com confirmação. */
+  clear(): void {
+    this.storage.removeItem(this.key);
+  }
+
+  lastSavedAt(): number | null {
+    const raw = this.storage.getItem(this.key);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as { savedAt?: number };
+      return typeof parsed.savedAt === 'number' ? parsed.savedAt : null;
+    } catch {
+      return null;
+    }
+  }
+}

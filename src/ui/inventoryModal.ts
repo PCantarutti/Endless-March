@@ -1,0 +1,628 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Modal de Inventário / Equipamento (DOM, por cima do canvas — o jogo
+// continua rodando). Abre com o botão do HUD ou tecla I.
+//
+// Esquerda: boneco com os 8 slots + atributos totais.
+// Direita: grid do inventário com filtros/ordenação, tooltip comparativo,
+//         ações (equipar/vender/desmanchar/travar), venda em massa,
+//         expansão e opções de automação.
+// Aba de baús: lista + "abrir todos" + animação de abertura.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { GameCore } from '../core/GameCore';
+import type { CoreEvent } from '../core/events';
+import type { ItemInstance, Rarity, Slot } from '../core/types';
+import { RARITY_ORDER } from '../core/types';
+import { ITEM_BASES } from '../data/items';
+import { sellValue, dismantleValue, LOOT } from '../config/loot';
+import { itemPower, acceptableSlots, itemName } from '../core/items';
+import { icon, itemIcon, chestIcon } from './pixelIcons';
+import type { AttributeKey } from '../core/types';
+
+const SLOT_GHOST: Record<Slot, string> = {
+  weapon: 'i_sword', helm: 'i_helm', chest: 'i_vest', gloves: 'i_gloves',
+  boots: 'i_boots', ring1: 'i_ring', ring2: 'i_ring', amulet: 'i_eye',
+};
+
+const ATTRS: { key: AttributeKey; name: string; icon: string; hint: string }[] = [
+  { key: 'forca', name: 'Força', icon: 'sword', hint: '+2 dano' },
+  { key: 'agilidade', name: 'Agilidade', icon: 'bolt', hint: '+esquiva, +vel. ataque/mov.' },
+  { key: 'vitalidade', name: 'Vitalidade', icon: 'heart', hint: '+12 vida, +1 armadura' },
+  { key: 'sorte', name: 'Sorte', icon: 'clover', hint: '+crítico, +sorte no loot' },
+];
+
+const coin = (): string => icon('coin', 12);
+
+/**
+ * Retrato do herói: frame 0 (idle) da spritesheet do cavaleiro, recortado no
+ * corpo (58x72 a partir de x=19, y=40 do frame 96x112) e ampliado 1,5x.
+ */
+function heroPortrait(): string {
+  return '<div class="portrait-img knight" role="img" aria-label="Herói"'
+    + ' style="background-image:url(assets/hero_knight.png)"></div>';
+}
+
+/** Boneco: 2 colunas de slots de cada lado do retrato (coluna 3). */
+const DOLL_POS: [Slot, number, number][] = [
+  ['weapon', 1, 1], ['helm', 2, 1], ['chest', 1, 2], ['gloves', 2, 2],
+  ['amulet', 4, 1], ['ring1', 5, 1], ['ring2', 4, 2], ['boots', 5, 2],
+];
+
+export const RARITY_COLORS: Record<Rarity, string> = {
+  common: '#9e9e9e',
+  uncommon: '#4caf50',
+  rare: '#4da3ff',
+  epic: '#b06ad4',
+  legendary: '#ff9a3d',
+};
+
+export const RARITY_NAMES: Record<Rarity, string> = {
+  common: 'Comum',
+  uncommon: 'Incomum',
+  rare: 'Raro',
+  epic: 'Épico',
+  legendary: 'Lendário',
+};
+
+const SLOT_NAMES: Record<Slot, string> = {
+  weapon: 'Arma', helm: 'Elmo', chest: 'Peitoral', gloves: 'Luvas',
+  boots: 'Botas', ring1: 'Anel 1', ring2: 'Anel 2', amulet: 'Amuleto',
+};
+
+const STAT_LABELS: Record<string, string> = {
+  damage: 'Dano', hp: 'Vida', armor: 'Armadura', critChance: 'Crítico',
+  critMult: 'Dano crítico', dodge: 'Esquiva', attackSpeed: 'Vel. ataque',
+  lifeSteal: 'Roubo de vida', goldFind: 'Ouro encontrado', chestChance: 'Chance de baú',
+  luck: 'Sorte', moveSpeed: 'Vel. movimento', xpGain: 'XP ganho',
+};
+
+const PERCENT_STATS = new Set(['critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain']);
+
+function statText(stat: string, value: number): string {
+  const v = PERCENT_STATS.has(stat) ? `${value}%` : String(value);
+  return `${STAT_LABELS[stat] ?? stat} +${v}`;
+}
+
+function glyphOf(item: ItemInstance, size = 48): string {
+  return itemIcon(item.base, size, item.id);
+}
+void ITEM_BASES;
+
+type SortMode = 'rarity' | 'ilvl' | 'power' | 'recent';
+
+/** Níveis de auto-venda. O core guarda "vende abaixo de X" (autoSellBelow);
+ *  a UI mostra o que de fato é vendido. */
+const AUTO_SELL: { value: Rarity | 'none'; label: string }[] = [
+  { value: 'none', label: 'Nunca' },
+  { value: 'uncommon', label: 'Comuns' },
+  { value: 'rare', label: 'Até Incomuns' },
+  { value: 'epic', label: 'Até Raros' },
+  { value: 'legendary', label: 'Até Épicos' },
+];
+/** raridades que pedem 2 cliques no "vender agora" */
+const CONFIRM_SELL = new Set<Rarity>(['epic', 'legendary']);
+const ON_OFF = [{ value: 'off', label: 'Desligado' }, { value: 'on', label: 'Ligado' }];
+
+export class InventoryModal {
+  private overlay: HTMLElement;
+  private tooltip: HTMLElement;
+  private open = false;
+  private tab: 'equip' | 'chests' = 'equip';
+  private selectedId: string | null = null;
+  private filterSlot = 'all';
+  private filterRarity = 'all';
+  private sortMode: SortMode = 'rarity';
+  private opening = false;
+  /** raridade aguardando o 2º clique de confirmação no "vender agora" */
+  private confirmSell: Rarity | null = null;
+  /** evento chegou com um dropdown aberto: redesenha quando ele fechar */
+  private pendingRender = false;
+
+  constructor(private core: GameCore) {
+    this.overlay = document.createElement('div');
+    this.overlay.className = 'modal-overlay';
+    this.overlay.hidden = true;
+    this.overlay.innerHTML = `<div class="panel-row"><section class="modal-panel side-panel"></section><section class="modal-panel inv"></section></div>`;
+    this.tooltip = document.createElement('div');
+    this.tooltip.className = 'inv-tooltip';
+    this.tooltip.hidden = true;
+    document.body.appendChild(this.overlay);
+    document.body.appendChild(this.tooltip);
+
+    this.overlay.addEventListener('click', (e) => this.onClick(e));
+    this.overlay.addEventListener('dblclick', (e) => this.onDblClick(e));
+    this.overlay.addEventListener('change', (e) => this.onChange(e));
+    this.overlay.addEventListener('mousemove', (e) => this.onMouseMove(e));
+    this.overlay.addEventListener('mouseleave', () => this.hideTooltip());
+    // dropdown fechou sem mudar nada: aplica o redesenho que ficou pendente
+    this.overlay.addEventListener('focusout', () => {
+      if (!this.pendingRender) return;
+      setTimeout(() => { if (this.pendingRender && this.canRender()) this.render(); });
+    });
+  }
+
+  /** Redesenhar troca o HTML inteiro: com um dropdown aberto ele fecharia e
+   *  a escolha se perderia. Nesse caso o redesenho espera. */
+  private canRender(): boolean {
+    const a = document.activeElement;
+    return !(a instanceof HTMLSelectElement && this.overlay.contains(a));
+  }
+
+  toggle(): void {
+    if (this.open) this.close();
+    else this.show();
+  }
+
+  show(): void {
+    this.open = true;
+    this.overlay.hidden = false;
+    this.render();
+  }
+
+  close(): void {
+    this.open = false;
+    this.overlay.hidden = true;
+    this.hideTooltip();
+  }
+
+  isOpen(): boolean {
+    return this.open;
+  }
+
+  /** Re-renderiza quando chegam eventos do core (item.*, chest.*, gold...). */
+  onEvents(events: CoreEvent[]): void {
+    if (!this.open || this.opening) return;
+    const interesting = events.some((e) =>
+      e.type.startsWith('item.') || e.type === 'chest.opened' || e.type === 'inventory.expanded' || e.type === 'gold.gained');
+    if (!interesting) return;
+    if (this.canRender()) this.render();
+    else this.pendingRender = true;
+  }
+
+  // ── render ────────────────────────────────────────────────────────────────
+
+  private render(): void {
+    this.pendingRender = false;
+    const gridScroll = this.overlay.querySelector('.inv-grid')?.scrollTop ?? 0;
+    this.overlay.querySelector('.side-panel')!.innerHTML = this.renderStatus();
+    const panel = this.overlay.querySelector('.modal-panel.inv')!;
+    const chests = this.core.state.closedChests.length;
+    panel.innerHTML = `
+      <header class="inv-head">
+        <h2>${icon('bag', 24)} Herói</h2>
+        <div class="inv-tabs">
+          <button data-act="tab-equip" class="${this.tab === 'equip' ? 'active' : ''}">${icon('sword', 12)} Equipamento</button>
+          <button data-act="tab-chests" class="${this.tab === 'chests' ? 'active' : ''}">${icon('chest', 12)} Baús (${chests})</button>
+        </div>
+        <button data-act="close" class="inv-close" title="Fechar (I / Esc)">X</button>
+      </header>
+      ${this.tab === 'equip' ? this.renderEquip() : this.renderChests()}
+    `;
+    const grid = panel.querySelector('.inv-grid');
+    if (grid) grid.scrollTop = gridScroll;
+  }
+
+  /** Painel lateral: ficha do herói (pergaminho), atributos e status. */
+  private renderStatus(): string {
+    const st = this.core.getStats();
+    const hero = this.core.state.hero;
+    const statRows: [string, string][] = [
+      ['Dano', String(st.damage)],
+      ['Vida', `${Math.ceil(this.core.state.hero.hp)}/${st.maxHp}`],
+      ['Armadura', String(st.armor)],
+      ['Crítico', `${(st.critChance * 100).toFixed(1)}% x${st.critMult.toFixed(1)}`],
+      ['Esquiva', `${(st.dodge * 100).toFixed(1)}%`],
+      ['Vel. ataque', `${st.attackSpeed.toFixed(2)}/s`],
+      ['Roubo de vida', `${st.lifeSteal}%`],
+      ['Ouro extra', `+${st.goldFind}%`],
+      ['Chance de baú', `+${st.chestChance.toFixed(1)}%`],
+      ['Sorte', String(st.luck)],
+      ['XP ganho', `+${Math.round((st.xpGain - 1) * 100)}%`],
+    ];
+
+    return `
+      <header class="inv-head center"><h2>${icon('star', 24)} Status</h2></header>
+      <div class="hero-plate">
+        <div class="plate-name">Cavaleiro</div>
+        <div class="stat-grid one">
+          <div><span>Nível</span><b>${hero.level}</b></div>
+          ${statRows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}
+        </div>
+      </div>
+      <div class="attr-box">
+        <div class="attr-head"><h3>Atributos</h3>
+          <span class="attr-points ${hero.statPoints > 0 ? 'has' : ''}">${hero.statPoints} pts</span></div>
+        ${ATTRS.map((a) => `
+          <div class="attr-row">${icon(a.icon, 24)}<span>${a.name}</span>
+            <span class="val">${hero.attributes[a.key]}</span>
+            <button data-act="attr" data-attr="${a.key}" ${hero.statPoints > 0 ? '' : 'disabled'} title="Gastar 1 ponto">+</button>
+            <span class="hint">${a.hint}</span></div>`).join('')}
+      </div>`;
+  }
+
+  private renderEquip(): string {
+    const inv = this.core.state.inventory;
+    const hero = this.core.state.hero;
+    const slotOrder: Slot[] = ['weapon', 'helm', 'chest', 'amulet', 'gloves', 'boots', 'ring1', 'ring2'];
+    const slotHtml = (slot: Slot, col: number, row: number): string => {
+      const item = this.core.state.equipment[slot];
+      const r = item ? item.rarity : null;
+      return `<div class="doll-slot ${r ? 'r-' + r : ''} ${item ? 'filled' : ''}" data-slot="${slot}"
+                title="${SLOT_NAMES[slot]}" style="grid-column:${col};grid-row:${row}">
+        ${item ? glyphOf(item) : icon(SLOT_GHOST[slot], 48, undefined, 'ghost')}
+      </div>`;
+    };
+    // boneco: 4 slots de cada lado do retrato
+    const doll = [
+      ...DOLL_POS.map(([sl, c, r]) => slotHtml(sl, c, r)),
+      `<div class="portrait">${heroPortrait()}<div class="portrait-lv">Nv ${hero.level}</div></div>`,
+    ].join('');
+
+    const filtered = this.filteredItems();
+    const cells = filtered.map((item) => {
+      const sel = item.id === this.selectedId ? ' sel' : '';
+      return `<div class="item-cell r-${item.rarity}${sel}${item.locked ? ' locked' : ''}" data-id="${item.id}">
+        ${glyphOf(item)}
+        <span class="ilvl">${item.ilvl}</span>
+        ${item.locked ? `<span class="lock">${icon('lock', 12)}</span>` : ''}
+        ${this.isUpgrade(item) ? `<span class="new-up" title="Melhor que o equipado">${icon('up', 12)}</span>` : ''}
+      </div>`;
+    }).join('');
+    // espaços vazios até a capacidade (só sem filtro, senão a contagem engana)
+    const unfiltered = this.filterSlot === 'all' && this.filterRarity === 'all';
+    const empties = unfiltered ? '<div class="item-cell empty"></div>'.repeat(Math.max(0, inv.capacity - inv.items.length)) : '';
+
+    const expandCost = this.core.expandInventoryCost();
+    const full = inv.items.length >= inv.capacity;
+
+    return `
+    <div class="inv-body">
+      <div class="doll">${doll}</div>
+      <div class="inv-right">
+        <div class="inv-toolbar">
+          <h3 class="inv-title">${icon('bag', 12)} Inventário <span class="inv-cap ${full ? 'full' : ''}">${inv.items.length}/${inv.capacity}</span></h3>
+          <button data-act="expand" class="gold" title="Comprar +${LOOT.inventory.perPurchase} espaços" ${this.core.state.economy.gold < expandCost ? 'disabled' : ''}>+${LOOT.inventory.perPurchase} espaços · ${coin()} ${expandCost}</button>
+        </div>
+        <div class="inv-toolbar filters">
+          <select data-act="filter-slot" title="Filtrar por slot">
+            <option value="all">Todos os slots</option>
+            ${slotOrder.map((s) => `<option value="${s}" ${this.filterSlot === s ? 'selected' : ''}>${SLOT_NAMES[s]}</option>`).join('')}
+          </select>
+          <select data-act="filter-rarity" title="Filtrar por raridade">
+            <option value="all">Todas as raridades</option>
+            ${RARITY_ORDER.map((r) => `<option value="${r}" ${this.filterRarity === r ? 'selected' : ''}>${RARITY_NAMES[r]}</option>`).join('')}
+          </select>
+          <select data-act="sort" title="Ordenar">
+            <option value="rarity" ${this.sortMode === 'rarity' ? 'selected' : ''}>Ordem: raridade</option>
+            <option value="ilvl" ${this.sortMode === 'ilvl' ? 'selected' : ''}>Ordem: iLvl</option>
+            <option value="power" ${this.sortMode === 'power' ? 'selected' : ''}>Ordem: poder</option>
+            <option value="recent" ${this.sortMode === 'recent' ? 'selected' : ''}>Ordem: mais novos</option>
+          </select>
+        </div>
+        <div class="inv-grid">${cells + empties || '<div class="inv-empty">Nada com esse filtro</div>'}</div>
+        <div class="inv-detail">${this.renderDetail()}</div>
+        <div class="inv-cards">
+          ${this.renderAutomation()}
+          ${this.renderMassSell()}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /** Botões de escolha (Ligado/Desligado ou vários níveis) — sem dropdown. */
+  private seg(act: string, options: { value: string; label: string }[], current: string): string {
+    return `<div class="seg">${options.map((o) =>
+      `<button data-act="${act}" data-value="${o.value}" class="${o.value === current ? 'on' : ''}" aria-pressed="${o.value === current}">${o.label}</button>`).join('')}</div>`;
+  }
+
+  /** Cartão de automação: o que acontece sozinho quando um baú é aberto. */
+  private renderAutomation(): string {
+    const auto = this.core.state.automation;
+    const below = auto.autoSellBelow;
+    const sold = below === 'none' ? [] : RARITY_ORDER.filter((r) => RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(below));
+    const sellHelp = sold.length
+      ? `Itens ${sold.map((r) => `<b class="t-${r}">${RARITY_NAMES[r]}</b>`).join(', ')} viram ouro na hora, sem ocupar espaço.`
+      : 'Todo item novo vai para o inventário.';
+    return `
+      <section class="inv-card">
+        <h3>Automação <span class="dim">· ao abrir baús</span></h3>
+        <div class="opt">
+          <div class="opt-name">Equipar o que for melhor</div>
+          ${this.seg('autoequip', ON_OFF, auto.autoEquip ? 'on' : 'off')}
+          <div class="opt-help">Se o item novo tiver mais poder, ele substitui o equipado.</div>
+        </div>
+        <div class="opt">
+          <div class="opt-name">Vender automaticamente</div>
+          ${this.seg('autosell', AUTO_SELL, below)}
+          <div class="opt-help">${sellHelp}</div>
+        </div>
+        <div class="opt">
+          <div class="opt-name">Abrir baús sozinho</div>
+          ${this.seg('autoopen', ON_OFF, auto.autoOpenChests ? 'on' : 'off')}
+        </div>
+      </section>`;
+  }
+
+  /** Cartão "vender agora": um botão por raridade com quantidade e ouro. */
+  private renderMassSell(): string {
+    const items = this.core.state.inventory.items;
+    const rows = RARITY_ORDER.map((r) => {
+      const list = items.filter((i) => i.rarity === r && !i.locked);
+      const gold = list.reduce((t, i) => t + sellValue(i.ilvl, i.rarity), 0);
+      const confirm = this.confirmSell === r;
+      return `<button data-act="mass-sell" data-rarity="${r}" class="mass-btn${confirm ? ' danger' : ''}" ${list.length ? '' : 'disabled'}>
+        <span class="t-${r}">${confirm ? 'Confirmar?' : RARITY_NAMES[r]}</span>
+        <span class="mass-info">${list.length}x · ${coin()} ${gold}</span></button>`;
+    }).join('');
+    return `
+      <section class="inv-card">
+        <h3>Vender agora</h3>
+        <div class="mass-grid">${rows}</div>
+        <div class="opt-help">Vende de uma vez todos os itens daquela raridade. Itens travados (${icon('lock', 12)}) ficam.</div>
+      </section>`;
+  }
+
+  private renderDetail(): string {
+    const item = this.core.state.inventory.items.find((i) => i.id === this.selectedId);
+    if (!item) return '<span class="dim">Clique num item para ver ações · duplo clique equipa · clique no equipado para tirar.</span>';
+    const power = itemPower(item);
+    return `
+      <div class="detail-item r-${item.rarity}">
+        ${glyphOf(item)}
+        <div class="detail-info">
+          <div class="detail-name t-${item.rarity}">${itemName(item)}</div>
+          <div class="detail-sub">${RARITY_NAMES[item.rarity]} · iLvl ${item.ilvl} · poder ${power}</div>
+          <div class="detail-stats">${statText(item.mainStat.stat, item.mainStat.value)}
+            ${item.affixes.map((a) => ` · ${statText(a.stat, a.value)}`).join('')}</div>
+        </div>
+        <div class="detail-actions">
+          <button data-act="equip" data-id="${item.id}" class="primary">Equipar</button>
+          <button data-act="lock" data-id="${item.id}">${icon('lock', 12)} ${item.locked ? 'Soltar' : 'Travar'}</button>
+          <button data-act="sell" data-id="${item.id}" ${item.locked ? 'disabled' : ''}>Vender ${coin()}${sellValue(item.ilvl, item.rarity)}</button>
+          <button data-act="dismantle" data-id="${item.id}" ${item.locked ? 'disabled' : ''}>${icon('hammer', 12)} ${coin()}${dismantleValue(item.ilvl, item.rarity)}</button>
+        </div>
+      </div>`;
+  }
+
+  private renderChests(): string {
+    const chests = this.core.state.closedChests;
+    const cards = chests.map((c) => `
+      <div class="chest-card ${c.kind}">
+        ${chestIcon(c.kind, 36)}
+        <div>
+          <div class="chest-name">Baú ${c.kind === 'rare' ? 'Raro' : 'Comum'}</div>
+          <div class="chest-stage">Fase ${c.stage}</div>
+        </div>
+        <button data-act="open-chest" data-id="${c.id}" class="primary">Abrir</button>
+      </div>`).join('');
+    return `
+      <div class="inv-chests">
+        <div class="chests-bar">
+          <button data-act="open-all" class="gold" ${chests.length === 0 ? 'disabled' : ''}>${icon('chest', 12)} Abrir todos (${chests.length})</button>
+          <div class="opt inline"><span class="opt-name">Abrir sozinho</span>${this.seg('autoopen', ON_OFF, this.core.state.automation.autoOpenChests ? 'on' : 'off')}</div>
+        </div>
+        <div class="chests-list">${cards || '<div class="inv-empty">Nenhum baú fechado. Mate inimigos (3%) e complete fases (raro garantido).</div>'}</div>
+        <div class="set-note">Os itens seguem a Automação da aba Equipamento (equipar o melhor / vender automaticamente).</div>
+      </div>`;
+  }
+
+  /** Item é melhor (poder) que o equipado no slot que ele ocuparia? */
+  private isUpgrade(item: ItemInstance): boolean {
+    const slots = acceptableSlots(item);
+    if (!slots.length) return false;
+    const slot = slots.length > 1 ? this.core.ringSlotFor() : slots[0];
+    const eq = this.core.state.equipment[slot];
+    return !eq || itemPower(item) > itemPower(eq);
+  }
+
+  private filteredItems(): ItemInstance[] {
+    let items = [...this.core.state.inventory.items];
+    if (this.filterSlot !== 'all') {
+      items = items.filter((i) => acceptableSlots(i).includes(this.filterSlot as Slot));
+    }
+    if (this.filterRarity !== 'all') {
+      items = items.filter((i) => i.rarity === this.filterRarity);
+    }
+    const byRarity = (i: ItemInstance) => RARITY_ORDER.indexOf(i.rarity);
+    switch (this.sortMode) {
+      case 'rarity': items.sort((a, b) => byRarity(b) - byRarity(a) || b.ilvl - a.ilvl); break;
+      case 'ilvl': items.sort((a, b) => b.ilvl - a.ilvl || byRarity(b) - byRarity(a)); break;
+      case 'power': items.sort((a, b) => itemPower(b) - itemPower(a)); break;
+      case 'recent': items.reverse(); break;
+    }
+    return items;
+  }
+
+  // ── interações ────────────────────────────────────────────────────────────
+
+  private onClick(e: Event): void {
+    const target = e.target as HTMLElement;
+    const actEl = target.closest('[data-act]') as HTMLElement | null;
+    const cell = target.closest('.item-cell') as HTMLElement | null;
+    const dollSlot = target.closest('.doll-slot') as HTMLElement | null;
+
+    if (cell) {
+      this.selectedId = cell.dataset.id ?? null;
+      this.render();
+      return;
+    }
+    if (dollSlot) {
+      const slot = dollSlot.dataset.slot as Slot;
+      if (this.core.state.equipment[slot]) {
+        if (!this.core.unequipItem(slot)) this.toast('Inventário cheio!');
+        this.render();
+      }
+      return;
+    }
+    if (!actEl) return;
+    const act = actEl.dataset.act!;
+    const id = actEl.dataset.id;
+    if (act !== 'mass-sell' && this.confirmSell) this.confirmSell = null;
+
+    switch (act) {
+      case 'close': this.close(); break;
+      case 'attr': this.core.spendStatPoint(actEl.dataset.attr as AttributeKey); this.render(); break;
+      case 'tab-equip': this.tab = 'equip'; this.render(); break;
+      case 'tab-chests': this.tab = 'chests'; this.render(); break;
+      case 'equip': if (id) { this.core.equipItem(id); this.selectedId = null; this.render(); } break;
+      case 'lock': if (id) { this.core.toggleLock(id); this.render(); } break;
+      case 'sell': if (id) { this.core.sellItem(id); this.selectedId = null; this.render(); } break;
+      case 'dismantle': if (id) { this.core.dismantleItem(id); this.selectedId = null; this.render(); } break;
+      case 'expand':
+        if (!this.core.expandInventory()) this.toast('Ouro insuficiente');
+        this.render();
+        break;
+      case 'mass-sell': {
+        const r = actEl.dataset.rarity as Rarity;
+        if (CONFIRM_SELL.has(r) && this.confirmSell !== r) { this.confirmSell = r; this.render(); break; }
+        this.confirmSell = null;
+        const total = this.core.sellByRarity(r);
+        this.toast(total > 0 ? `Vendido por ${total} ouro` : 'Nada para vender');
+        this.render();
+        break;
+      }
+      case 'autoequip': this.core.setAutoEquip(actEl.dataset.value === 'on'); this.render(); break;
+      case 'autoopen': this.core.setAutoOpenChests(actEl.dataset.value === 'on'); this.render(); break;
+      case 'autosell': this.core.setAutoSellBelow(actEl.dataset.value as Rarity | 'none'); this.render(); break;
+      case 'open-chest': if (id) void this.openChests([id]); break;
+      case 'open-all': void this.openChests(this.core.state.closedChests.map((c) => c.id)); break;
+      default: break;
+    }
+  }
+
+  private onDblClick(e: Event): void {
+    const cell = (e.target as HTMLElement).closest('.item-cell') as HTMLElement | null;
+    if (!cell) return;
+    const id = cell.dataset.id!;
+    this.core.equipItem(id);
+    this.selectedId = null;
+    this.render();
+  }
+
+  private onChange(e: Event): void {
+    const target = e.target as HTMLElement;
+    const act = target.dataset.act;
+    if (act === 'filter-slot') { this.filterSlot = (target as HTMLSelectElement).value; this.render(); }
+    else if (act === 'filter-rarity') { this.filterRarity = (target as HTMLSelectElement).value; this.render(); }
+    else if (act === 'sort') { this.sortMode = (target as HTMLSelectElement).value as SortMode; this.render(); }
+  }
+
+  // ── tooltip comparativo ───────────────────────────────────────────────────
+
+  private onMouseMove(e: Event): void {
+    const cell = (e.target as HTMLElement).closest('.item-cell, .doll-slot.filled') as HTMLElement | null;
+    if (!cell) { this.hideTooltip(); return; }
+    const item = cell.classList.contains('item-cell')
+      ? this.core.state.inventory.items.find((i) => i.id === cell.dataset.id)
+      : this.core.state.equipment[cell.dataset.slot as Slot];
+    if (!item) { this.hideTooltip(); return; }
+
+    // compara com o que está equipado no slot alvo
+    const slots = acceptableSlots(item);
+    const targetSlot = slots.length > 1 ? this.core.ringSlotFor() : slots[0];
+    const equipped = cell.classList.contains('item-cell') ? this.core.state.equipment[targetSlot] : null;
+
+    const lines: string[] = [
+      `<div class="tt-name t-${item.rarity}">${itemName(item)}</div>`,
+      `<div class="tt-sub">${RARITY_NAMES[item.rarity]} · iLvl ${item.ilvl} · ${SLOT_NAMES[targetSlot]}</div>`,
+      `<div class="tt-stat">${statText(item.mainStat.stat, item.mainStat.value)}`,
+    ];
+    for (const a of item.affixes) lines.push(`<div class="tt-stat">${statText(a.stat, a.value)}`);
+    lines.push('</div>');
+
+    if (equipped && equipped.id !== item.id) {
+      lines.push(`<div class="tt-compare">vs <b>${itemName(equipped)}</b> (iLvl ${equipped.ilvl}):</div>`);
+      const stats = new Map<string, number>();
+      stats.set(item.mainStat.stat, item.mainStat.value);
+      for (const a of item.affixes) stats.set(a.stat, a.value);
+      stats.set(equipped.mainStat.stat, -(equipped.mainStat.value));
+      for (const a of equipped.affixes) stats.set(a.stat, -(a.value));
+      for (const [stat, delta] of stats) {
+        if (Math.abs(delta) < 0.05) continue;
+        const cls = delta > 0 ? 'up' : 'down';
+        lines.push(`<div class="tt-stat ${cls}">${delta > 0 ? '+' : ''}${statText(stat, delta).replace('+', '')} ${delta > 0 ? '▲' : '▼'}</div>`);
+      }
+    }
+    lines.push(`<div class="tt-power">poder ${itemPower(item)}${equipped ? ` vs ${itemPower(equipped)}` : ''}</div>`);
+
+    this.tooltip.innerHTML = lines.join('');
+    this.tooltip.hidden = false;
+    const x = Math.min((e as MouseEvent).clientX + 14, window.innerWidth - 260);
+    const y = Math.min((e as MouseEvent).clientY + 10, window.innerHeight - this.tooltip.offsetHeight - 10);
+    this.tooltip.style.left = `${x}px`;
+    this.tooltip.style.top = `${y}px`;
+  }
+
+  private hideTooltip(): void {
+    this.tooltip.hidden = true;
+  }
+
+  // ── abrir baús (com animação) ─────────────────────────────────────────────
+
+  private async openChests(ids: string[]): Promise<void> {
+    if (this.opening || ids.length === 0) return;
+    this.opening = true;
+    this.tab = 'chests';
+
+    let bestRarity: Rarity | null = null;
+    const allItems: ItemInstance[] = [];
+    for (const id of ids) {
+      const res = this.core.openChest(id);
+    if (!res.ok) {
+      this.toast(res.reason === 'full' ? 'Inventário cheio — baú não abriu' : 'Baú não encontrado');
+      continue;
+    }
+      allItems.push(...res.items);
+      for (const it of res.items) {
+        if (!bestRarity || RARITY_ORDER.indexOf(it.rarity) > RARITY_ORDER.indexOf(bestRarity)) bestRarity = it.rarity;
+      }
+      await this.playChestAnim(ids.length > 1, bestRarity);
+    }
+
+    this.opening = false;
+    if (allItems.length) this.showResults(allItems, bestRarity);
+    this.render();
+  }
+
+  /** Animação curta: baú treme, brilha na cor da raridade e estoura. */
+  private playChestAnim(fast: boolean, best: Rarity | null = null): Promise<void> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'chest-anim';
+      el.innerHTML = `<div class="chest-anim-glow"></div><div class="chest-anim-box">${chestIcon('common', 96)}</div>`;
+      if (best) el.style.setProperty('--glow', RARITY_COLORS[best]);
+      this.overlay.appendChild(el);
+      const glow = el.querySelector('.chest-anim-glow') as HTMLElement;
+      const dur = fast ? 260 : 420;
+      setTimeout(() => {
+        glow.classList.add('burst');
+        setTimeout(() => { el.remove(); resolve(); }, dur);
+      }, dur);
+    });
+  }
+
+  private showResults(items: ItemInstance[], best: Rarity | null): void {
+    const el = document.createElement('div');
+    el.className = 'loot-results';
+    if (best) el.style.setProperty('--glow', RARITY_COLORS[best]);
+    el.innerHTML = `
+      <div class="loot-title">Você recebeu!</div>
+      <div class="loot-cards">${items.map((it) => `
+        <div class="loot-card r-${it.rarity}">
+          ${glyphOf(it, 64)}
+          <div class="loot-name t-${it.rarity}">${itemName(it)}</div>
+          <div class="loot-sub">${RARITY_NAMES[it.rarity]} · iLvl ${it.ilvl}</div>
+        </div>`).join('')}
+      </div>`;
+    this.overlay.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  private toast(msg: string): void {
+    const el = document.createElement('div');
+    el.className = 'toast toast-info inv-toast';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2000);
+  }
+}

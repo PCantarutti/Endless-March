@@ -1,0 +1,172 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Tipos compartilhados do core. Nada aqui importa DOM/Phaser.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type Slot = 'weapon' | 'helm' | 'chest' | 'gloves' | 'boots' | 'ring1' | 'ring2' | 'amulet';
+export const SLOTS: Slot[] = ['weapon', 'helm', 'chest', 'gloves', 'boots', 'ring1', 'ring2', 'amulet'];
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+export type StatKey =
+  | 'damage' | 'hp' | 'armor' | 'critChance' | 'critMult'
+  | 'dodge' | 'attackSpeed' | 'lifeSteal' | 'goldFind' | 'chestChance'
+  | 'luck' | 'moveSpeed' | 'xpGain';
+
+export type AttributeKey = 'forca' | 'agilidade' | 'vitalidade' | 'sorte';
+
+export type AttackKind = 'melee' | 'ranged' | 'aoe' | 'buff' | 'poison' | 'bleed' | 'stun' | 'shield' | 'deathExplode';
+
+/** Ataques especiais dos chefões (fase 15 de cada bioma). 'enrage' é passivo:
+ *  dispara sozinho quando o chefão cai abaixo de 50% de HP. */
+export type BossSpecial = 'slam' | 'quake' | 'summon' | 'drain' | 'plague' | 'inferno' | 'enrage';
+
+export type StatusEffectType = 'poison' | 'bleed' | 'stun' | 'shield' | 'buffDamage';
+
+export interface StatusEffect {
+  type: StatusEffectType;
+  /** Dano (ou valor do buff/escudo) por tick. */
+  power: number;
+  /** Duração total em segundos. */
+  duration: number;
+  /** Tempo restante. */
+  remaining: number;
+  /** Intervalo entre ticks de dano. */
+  tick: number;
+  timer: number;
+}
+
+export interface ItemInstance {
+  id: string;
+  /** id da base em data/items.ts */
+  base: string;
+  slot: Slot;
+  ilvl: number;
+  rarity: Rarity;
+  mainStat: { stat: StatKey; value: number };
+  affixes: { stat: StatKey; value: number }[];
+  locked: boolean;
+}
+
+export interface ChestInstance {
+  id: string;
+  kind: 'common' | 'rare';
+  stage: number;
+}
+
+export interface HeroState {
+  level: number;
+  xp: number;
+  hp: number;
+  attributes: Record<AttributeKey, number>;
+  statPoints: number;
+  /** ids de data/abilities.ts */
+  abilities: string[];
+}
+
+export interface HeroStats {
+  maxHp: number;
+  damage: number;
+  armor: number;
+  critChance: number;
+  critMult: number;
+  dodge: number;
+  /** ataques por segundo */
+  attackSpeed: number;
+  lifeSteal: number;
+  goldFind: number;
+  chestChance: number;
+  luck: number;
+  moveSpeed: number;
+  xpGain: number;
+}
+
+export interface ProgressState {
+  stage: number;
+  wave: number;
+  highestStage: number;
+  retryFromStart: boolean;
+}
+
+export interface EconomyState {
+  gold: number;
+  prestigeTokens: number;
+  prestigeLevel: number;
+}
+
+export interface AutomationState {
+  autoEquip: boolean;
+  autoSellBelow: Rarity | 'none';
+  autoOpenChests: boolean;
+}
+
+export interface SettingsState {
+  speed: 1 | 2 | 4;
+  muted: boolean;
+  compact: boolean;
+  offlineCapHours: number;
+}
+
+/** Estado completo do herói+mundo — é o que vira o save. */
+export interface GameState {
+  seed: string;
+  rngState: [number, number, number, number];
+  hero: HeroState;
+  progress: ProgressState;
+  economy: EconomyState;
+  equipment: Record<Slot, ItemInstance | null>;
+  inventory: { capacity: number; items: ItemInstance[] };
+  closedChests: ChestInstance[];
+  upgrades: Record<string, number>;
+  automation: AutomationState;
+  settings: SettingsState;
+  meta: { createdAt: number; totalKills: number; deaths: number };
+}
+
+/** Estado de runtime do combate (não vai no save; recriado ao carregar). */
+export interface WorldEnemy {
+  uid: number;
+  typeId: string;
+  x: number;
+  hp: number;
+  maxHp: number;
+  damage: number;
+  attackTimer: number;
+  attackInterval: number;
+  ranged: boolean;
+  isBoss: boolean;
+  /** mini-chefe do fim de fase */
+  isElite: boolean;
+  effects: StatusEffect[];
+  /** cooldown de habilidades especiais do chefe, se houver */
+  specialTimer: number;
+  /** chefão já entrou em fúria (abaixo de 50% de HP) */
+  enraged?: boolean;
+}
+
+export type WorldPhase = 'walking' | 'fighting' | 'wave_pause' | 'stage_pause' | 'respawning' | 'chest';
+
+export interface WorldState {
+  phase: WorldPhase;
+  /** segundos restantes da pausa atual */
+  phaseTimer: number;
+  heroX: number;
+  /** distância já percorrida na fase (pra parallax/HUD) */
+  walked: number;
+  wave: number;
+  totalWaves: number;
+  spawnQueue: { typeId: string; isBoss: boolean; isElite: boolean }[];
+  spawnTimer: number;
+  enemies: WorldEnemy[];
+  /** cooldowns das habilidades do herói */
+  abilityTimers: Record<string, number>;
+  /** tempo desde o último dano sofrido pelo herói (pra regen) */
+  sinceHit: number;
+  nextUid: number;
+}
+
+export interface SaveData {
+  version: number;
+  savedAt: number;
+  state: GameState;
+}
