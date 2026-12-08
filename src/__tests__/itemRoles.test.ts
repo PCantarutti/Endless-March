@@ -1,42 +1,44 @@
-// Cada tipo de item tem um papel: armas atacam, armaduras defendem/resistem,
-// amuletos dão movimento/crítico, anéis dão utilidade.
+// Papel dos itens: o atributo PRINCIPAL de cada tipo é escolhido na tela de dev
+// (data/itemData.json); os AFIXOS seguem o papel do slot (data/affixes.ts):
+// armas atacam, armaduras/arma secundária defendem/resistem, amuleto e
+// bracelete dão crítico, anéis dão utilidade.
 import { describe, it, expect } from 'vitest';
 import { Rng } from '../core/rng';
 import { generateItem } from '../core/items';
 import type { Slot, StatKey } from '../core/types';
 import { computeHeroStats } from '../core/formulas';
 import { BALANCE } from '../config/balance';
+import { baseById } from '../data/items';
+import { AFFIXES } from '../data/affixes';
 
-const ROLE: Record<string, StatKey[]> = {
-  weapon: ['damage', 'damagePct', 'attackSpeed', 'lifeSteal', 'critChance', 'critMult'],
-  armor: ['hp', 'armor', 'dodge', 'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes'],
-  amulet: ['moveSpeed', 'critChance', 'critMult', 'xpGain', 'lifeSteal'],
-  ring: ['goldFind', 'chestChance', 'luck', 'xpGain', 'moveSpeed'],
-  boots: ['hp', 'armor', 'dodge', 'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes', 'moveSpeed'],
-};
-const roleOf = (slot: Slot): string =>
-  slot === 'weapon' ? 'weapon' : slot === 'amulet' ? 'amulet' : slot.startsWith('ring') ? 'ring' : slot === 'boots' ? 'boots' : 'armor';
+/** stats que um afixo pode ter no slot da base ('ring' vale para os dois anéis) */
+const affixStatsFor = (slot: Slot | 'ring'): StatKey[] =>
+  AFFIXES.filter((a) => !a.slots || a.slots.includes(slot)).map((a) => a.stat);
+
+const DEFENSE: StatKey[] = ['hp', 'armor', 'dodge', 'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes'];
 
 describe('Papel de cada tipo de item', () => {
-  it('atributo principal e afixos respeitam o papel do slot', () => {
+  it('principal é o do tipo (dados) e afixos respeitam o papel do slot', () => {
     const rng = new Rng('roles');
-    for (const slot of ['weapon', 'helm', 'chest', 'gloves', 'boots', 'ring1', 'amulet'] as Slot[]) {
+    const slots: Slot[] = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring1', 'amulet', 'bracelet'];
+    for (const slot of slots) {
       for (let i = 0; i < 300; i++) {
         const item = generateItem(rng, { ilvl: 1 + (i % 100), rarity: 'legendary', slot });
-        const allowed = ROLE[roleOf(slot)];
-        for (const s of [item.mainStat, ...item.affixes]) expect(allowed, `${slot}: ${s.stat}`).toContain(s.stat);
+        const base = baseById(item.base);
+        expect(item.mainStat.stat).toBe(base.mainStat);
+        const allowed = affixStatsFor(base.slot);
+        for (const s of item.affixes) expect(allowed, `${slot}: ${s.stat}`).toContain(s.stat);
       }
     }
   });
 
-  it('só armaduras dão defesa e resistência; movimento só em amuleto, anéis e botas', () => {
+  it('afixos: defesa/resistência só em armaduras e arma secundária; movimento só em amuleto, anéis e botas', () => {
     const rng = new Rng('roles-2');
     for (let i = 0; i < 2000; i++) {
       const item = generateItem(rng, { ilvl: 50, rarity: 'legendary' });
-      const role = roleOf(item.slot);
-      for (const s of [item.mainStat, ...item.affixes]) {
-        if (ROLE.armor.includes(s.stat)) expect(['armor', 'boots']).toContain(role);
-        if (s.stat === 'moveSpeed') expect(['amulet', 'ring', 'boots']).toContain(role);
+      for (const s of item.affixes) {
+        if (DEFENSE.includes(s.stat)) expect(['helm', 'chest', 'gloves', 'boots', 'offhand']).toContain(item.slot);
+        if (s.stat === 'moveSpeed') expect(['amulet', 'ring1', 'boots']).toContain(item.slot);
       }
     }
   });
@@ -63,13 +65,14 @@ describe('Velocidade de movimento: teto e amuletos', () => {
     return max;
   };
 
-  it('lendário nível 100: amuleto 80 + botas 60 + 2 anéis 30 = no máximo 200%', () => {
+  it('lendário nível 100: movimento dos itens nunca passa de amuleto 80 + botas 60 + 2 anéis 30 = 200%', () => {
+    // teto de design; os valores exatos vêm da tela de dev (podem ficar abaixo)
     const am = best('legendary', 'amulet'), bo = best('legendary', 'boots'), ri = best('legendary', 'ring1');
     expect(am).toBeLessThanOrEqual(80);
     expect(bo).toBeLessThanOrEqual(60);
     expect(ri).toBeLessThanOrEqual(30);
     expect(am + bo + 2 * ri).toBeLessThanOrEqual(200);
-    expect(am + bo + 2 * ri).toBeGreaterThanOrEqual(194);
+    expect(am + bo + 2 * ri).toBeGreaterThan(0);
   });
 
   it('raridades menores ficam abaixo do lendário', () => {
