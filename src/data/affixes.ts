@@ -57,7 +57,7 @@ export const AFFIXES: AffixDef[] = [
   // velocidade de movimento (nível 100, sorteio máximo, lendário): afixo de 30% em
   // amuletos e anéis, 20% em botas. Como o item não repete atributo, o máximo por slot
   // é amuleto 80% (principal do Andarilho), botas 60% (principal das Botas de Couro) e
-  // anéis 30% → 200% somando os 4. Raridades menores escalam (MOVE_RARITY).
+  // anéis 30% → 200% somando os 4. Raridades menores escalam (RARITY_MULT).
   { id: 'moveSpeed', name: 'Velocidade de Movimento', stat: 'moveSpeed', min: 1, max: 6, perIlvl: 0.23, weight: 6, slots: [...AMULET, ...RING], suffix: true },
   { id: 'amulet_haste', name: 'Veloz', stat: 'moveSpeed', min: 2, max: 6, perIlvl: 0.22, weight: 3, slots: AMULET, suffix: false },
   { id: 'boots_haste', name: 'Ligeiro', stat: 'moveSpeed', min: 1, max: 4, perIlvl: 0.15, weight: 4, slots: ['boots'], suffix: false },

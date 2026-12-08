@@ -24,17 +24,21 @@ export function rollRarity(rng: Rng, weights: Record<Rarity, number>, minRarity:
   return picked;
 }
 
-/** Velocidade de movimento escala com a raridade: só lendários nível 100 com
- *  sorteio máximo somam +200% (amuleto 80% + botas 60% + anéis 30% + 30%). */
-export const MOVE_RARITY: Record<Rarity, number> = { common: 0.6, uncommon: 0.7, rare: 0.8, epic: 0.9, legendary: 1 };
+/** Todo atributo (principal e afixos) escala com a raridade: o lendário tem o
+ *  valor cheio (teto), as outras uma fração. Ex.: movimento só soma +200% com 4
+ *  lendários nível 100 no sorteio máximo (amuleto 80% + botas 60% + anéis 30% + 30%). */
+export const RARITY_MULT: Record<Rarity, number> = { common: 0.4, uncommon: 0.55, rare: 0.7, epic: 0.85, legendary: 1 };
+
+/** arredonda conforme a magnitude do stat (crítico 1 casa decimal, dano inteiro) */
+function roundStat(stat: StatKey, value: number): number {
+  return stat === 'critChance' || stat === 'dodge' || stat === 'lifeSteal' || stat === 'chestChance'
+    ? Math.round(value * 10) / 10
+    : Math.round(value);
+}
 
 function rollAffixValue(def: AffixDef, ilvl: number, rng: Rng, rarity: Rarity = 'legendary'): number {
   const base = def.min + def.perIlvl * ilvl;
-  const value = (base + rng.next() * def.max) * (def.stat === 'moveSpeed' ? MOVE_RARITY[rarity] : 1);
-  // arredonda conforme a magnitude do stat (crítico 1 casa decimal, dano inteiro)
-  return def.stat === 'critChance' || def.stat === 'dodge' || def.stat === 'lifeSteal' || def.stat === 'chestChance'
-    ? Math.round(value * 10) / 10
-    : Math.round(value);
+  return roundStat(def.stat, (base + rng.next() * def.max) * RARITY_MULT[rarity]);
 }
 
 function affixesFor(def: AffixDef): boolean {
@@ -87,10 +91,7 @@ export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
     : ITEM_BASES;
   const base = rng.pick(bases.length ? bases : ITEM_BASES);
 
-  const mainValue =
-    base.mainStat === 'critChance' || base.mainStat === 'dodge' || base.mainStat === 'lifeSteal' || base.mainStat === 'chestChance'
-      ? Math.round((base.base + base.perIlvl * opts.ilvl) * 10) / 10
-      : Math.round((base.base + base.perIlvl * opts.ilvl) * (base.mainStat === 'moveSpeed' ? MOVE_RARITY[opts.rarity] : 1));
+  const mainValue = roundStat(base.mainStat, (base.base + base.perIlvl * opts.ilvl) * RARITY_MULT[opts.rarity]);
 
   const affixCount = Math.min(4, LOOT.affixesByRarity[opts.rarity] + (opts.affixBonus ?? 0));
   const affixes = rollAffixes(rng, base, opts.ilvl, affixCount, opts.favored, opts.rarity);

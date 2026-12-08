@@ -27,7 +27,7 @@ export interface ItemBaseDef {
 //   anéis     → utilidade (ouro, baú, sorte, XP) + velocidade de movimento
 // Um item nunca repete atributo (principal ou afixo).
 // Velocidade de movimento: amuleto 80% + botas 60% + 2 anéis 30% = 200% no máximo
-// (lendário, nível 100, melhor sorteio; ver MOVE_RARITY em core/items.ts).
+// (lendário, nível 100, melhor sorteio; ver RARITY_MULT em core/items.ts).
 // Os afixos sorteados respeitam o mesmo papel (ver data/affixes.ts).
 // Ids antigos mantidos: itens já salvos continuam válidos (guardam os próprios stats).
 export const ITEM_BASES: ItemBaseDef[] = [
