@@ -655,36 +655,47 @@ export class InventoryModal {
     const targetSlot = slots.length > 1 ? this.core.ringSlotFor() : slots[0];
     const equipped = cell.classList.contains('item-cell') ? this.core.state.equipment[targetSlot] : null;
 
+    const main = item.mainStat;
+    const mainVal = PERCENT_STATS.has(main.stat) ? `+${main.value}%` : `+${main.value}`;
     const lines: string[] = [
-      `<div class="tt-name t-${item.rarity}">${itemName(item)}</div>`,
-      `<div class="tt-sub">${RARITY_NAMES[item.rarity]} · iLvl ${item.ilvl} · ${SLOT_NAMES[targetSlot]}</div>`,
-      // principal (fixo: base + nível × raridade) separado dos afixos sorteados
-      `<div class="tt-section">Atributo principal</div>`,
-      `<div class="tt-stat tt-main">${statText(item.mainStat.stat, item.mainStat.value)}</div>`,
-      `<div class="tt-section tt-div">Atributos aleatórios</div>`,
-      ...(item.affixes.length
-        ? item.affixes.map((a) => `<div class="tt-stat tt-affix">${statText(a.stat, a.value)}</div>`)
-        : ['<div class="tt-stat dim">nenhum</div>']),
+      // cabeçalho: nome na cor da raridade
+      `<div class="tt-head r-${item.rarity}"><span class="t-${item.rarity}">${itemName(item)}</span></div>`,
+      // ícone (moldura da raridade) + raridade/slot + atributo principal fixo
+      `<div class="tt-top">`
+        + `<div class="tt-icon r-${item.rarity}">${glyphOf(item, 40)}</div>`
+        + `<div class="tt-topinfo">`
+        + `<div class="tt-rarity t-${item.rarity}">${RARITY_NAMES[item.rarity]} · ${SLOT_NAMES[targetSlot]}</div>`
+        + `<div class="tt-mainrow"><span>${STAT_LABELS[main.stat] ?? main.stat}</span><b>${mainVal}</b></div>`
+        + `<div class="tt-power">Poder ${itemPower(item)}${equipped && equipped.id !== item.id ? ` <span class="dim">vs ${itemPower(equipped)}</span>` : ''}</div>`
+        + `</div></div>`,
+      // afixos sorteados
+      `<div class="tt-band">Atributos aleatórios</div>`,
+      `<div class="tt-body">${item.affixes.length
+        ? item.affixes.map((a) => `<div class="tt-affix">${statText(a.stat, a.value)}</div>`).join('')
+        : '<div class="dim">nenhum</div>'}`,
     ];
 
     if (equipped && equipped.id !== item.id) {
-      lines.push(`<div class="tt-compare">vs <b>${itemName(equipped)}</b> (iLvl ${equipped.ilvl}):</div>`);
+      lines.push(`<div class="tt-compare">vs <b>${itemName(equipped)}</b> (Nv ${equipped.ilvl}):</div>`);
       const stats = new Map<string, number>();
       stats.set(item.mainStat.stat, item.mainStat.value);
-      for (const a of item.affixes) stats.set(a.stat, a.value);
-      stats.set(equipped.mainStat.stat, -(equipped.mainStat.value));
-      for (const a of equipped.affixes) stats.set(a.stat, -(a.value));
-      for (const [stat, delta] of stats) {
+      for (const a of item.affixes) stats.set(a.stat, (stats.get(a.stat) ?? 0) + a.value);
+      stats.set(equipped.mainStat.stat, (stats.get(equipped.mainStat.stat) ?? 0) - equipped.mainStat.value);
+      for (const a of equipped.affixes) stats.set(a.stat, (stats.get(a.stat) ?? 0) - a.value);
+      for (const [stat, raw] of stats) {
+        const delta = Math.round(raw * 10) / 10; // soma de floats (3.3999…)
         if (Math.abs(delta) < 0.05) continue;
         const cls = delta > 0 ? 'up' : 'down';
         lines.push(`<div class="tt-stat ${cls}">${delta > 0 ? '+' : ''}${statText(stat, delta).replace('+', '')} ${delta > 0 ? '▲' : '▼'}</div>`);
       }
     }
-    lines.push(`<div class="tt-power">poder ${itemPower(item)}${equipped ? ` vs ${itemPower(equipped)}` : ''}</div>`);
+    lines.push('</div>');
+    // rodapé: valor de venda e nível do item
+    lines.push(`<div class="tt-foot"><span>${coin()} ${formatNum(sellValue(item.ilvl, item.rarity))}</span><span>Nv ${item.ilvl}</span></div>`);
 
     this.tooltip.innerHTML = lines.join('');
     this.tooltip.hidden = false;
-    const x = Math.min((e as MouseEvent).clientX + 14, window.innerWidth - 260);
+    const x = Math.min((e as MouseEvent).clientX + 14, window.innerWidth - this.tooltip.offsetWidth - 10);
     const y = Math.min((e as MouseEvent).clientY + 10, window.innerHeight - this.tooltip.offsetHeight - 10);
     this.tooltip.style.left = `${x}px`;
     this.tooltip.style.top = `${y}px`;
