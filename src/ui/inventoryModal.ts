@@ -880,17 +880,18 @@ export class InventoryModal {
     document.body.appendChild(ghost);
     p.el.classList.add('drag-src');
     this.drag = { item, fromSlot, src: p.el, ghost, over: null };
-    // cesta de venda fora do painel do Herói, no canto inferior direito
+    // cesta de venda logo abaixo do painel do Herói, alinhada à direita
     const sellable = !fromSlot && !item.locked;
     this.basket.className = `sell-basket${sellable ? '' : ' locked'}`;
-    this.basket.innerHTML = `${icon('basket', 36)}<span class="sb-label">${fromSlot ? 'Equipado' : item.locked ? 'Travado' : 'Vender'}</span>`
+    this.basket.innerHTML = `<span class="sb-icon">${icon('basket', 60)}</span><span class="sb-label">${fromSlot ? 'Equipado' : item.locked ? 'Travado' : 'Vender'}</span>`
       + (sellable ? `<span class="sb-price">${coin()} ${formatNum(sellValue(item.ilvl, item.rarity))}</span>` : '');
     const inv = this.overlay.querySelector('.modal-panel.inv')!.getBoundingClientRect();
     this.basket.hidden = false;
     const bw = this.basket.offsetWidth, bh = this.basket.offsetHeight;
     const GAP = 20; // moldura do painel (12px) + respiro
-    this.basket.style.left = `${Math.min(inv.right + GAP, window.innerWidth - bw - 12)}px`;
-    this.basket.style.top = `${Math.min(window.innerHeight - bh - 12, inv.bottom - bh)}px`;
+    // sem espaço embaixo: sobe até caber (fica por cima da borda do painel)
+    this.basket.style.left = `${Math.max(12, inv.right - bw)}px`;
+    this.basket.style.top = `${Math.min(window.innerHeight - bh - 12, inv.bottom + GAP)}px`;
     this.moveDrag(p.x, p.y);
   }
 

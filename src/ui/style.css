@@ -981,18 +981,31 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 .drop-ok { outline: 2px solid var(--ok); outline-offset: 2px; filter: brightness(1.25); }
 .drop-bad { outline: 2px solid var(--bad); outline-offset: 2px; }
 
-/* cesta de venda: aparece no canto do painel do Herói durante o arrasto */
+/* cesta de venda: aparece abaixo do painel do Herói durante o arrasto */
 .sell-basket {
-  position: fixed; z-index: 85; width: 92px; padding: 8px 6px 6px;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  background: #2a1f1a; color: var(--gold); font-size: 16px; line-height: 1;
-  box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px #8a5414, 0 6px 0 4px rgba(0, 0, 0, 0.45);
-  animation: pop 0.15s steps(3); transition: transform 0.08s;
+  position: fixed; z-index: 85; width: 136px; padding: 10px 8px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: #2a1f1a; color: var(--gold); font-size: 18px; line-height: 1;
+  box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px #8a5414, 0 8px 0 4px rgba(0, 0, 0, 0.45);
+  animation: basket-in 0.18s steps(3);
+  transition: transform 0.1s steps(2);
 }
+@keyframes basket-in { from { transform: translateY(16px) scale(0.8); opacity: 0; } }
 .sell-basket[hidden] { display: none; }
-.sell-basket .sb-label { font-family: var(--title); font-size: 8px; color: #fff3d6; }
-.sell-basket .sb-price { display: flex; align-items: center; gap: 3px; }
-.sell-basket.drop-ok { transform: scale(1.1); outline: none; box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px var(--ok), 0 6px 0 4px rgba(0, 0, 0, 0.45); }
+.sell-basket .sb-icon { display: block; animation: basket-bob 1s steps(2) infinite; }
+@keyframes basket-bob { 50% { transform: translateY(-3px); } }
+.sell-basket .sb-label { font-family: var(--title); font-size: 10px; color: #fff3d6; }
+.sell-basket .sb-price { display: flex; align-items: center; gap: 4px; }
+/* item por cima da cesta: cresce, balança e brilha */
+.sell-basket.drop-ok { transform: scale(1.15); outline: none;
+  box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px var(--ok), 0 0 18px 6px rgba(99, 199, 77, 0.45), 0 8px 0 4px rgba(0, 0, 0, 0.45); }
+.sell-basket.drop-ok .sb-icon { animation: basket-wiggle 0.36s steps(4) infinite; }
+@keyframes basket-wiggle {
+  0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-10deg) translateY(-4px); }
+  50% { transform: rotate(0) translateY(-6px); } 75% { transform: rotate(10deg) translateY(-4px); }
+}
+.sell-basket.drop-ok .sb-price { color: #fff3d6; }
 /* item travado / equipado: cesta acinzentada e translúcida, não aceita */
 .sell-basket.locked { filter: grayscale(1); opacity: 0.5; }
 .sell-basket.locked.drop-bad { outline: none; }
+.sell-basket.locked .sb-icon { animation: none; } /* travada fica parada */
