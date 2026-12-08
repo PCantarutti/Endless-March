@@ -19,6 +19,7 @@ import { itemPower, acceptableSlots, itemName } from '../core/items';
 import { icon, itemIcon, chestIcon } from './pixelIcons';
 import { formatNum } from './hud';
 import { BALANCE } from '../config/balance';
+import { StageMapModal } from './stageMapModal';
 import type { AttributeKey } from '../core/types';
 
 const SLOT_GHOST: Record<Slot, string> = {
@@ -123,7 +124,9 @@ export class InventoryModal {
   private overlay: HTMLElement;
   private tooltip: HTMLElement;
   private open = false;
-  private tab: 'equip' | 'chests' | 'upgrades' = 'equip';
+  /** painel à direita do equipamento (o equipamento fica sempre visível) */
+  private extra: 'chests' | 'upgrades' | 'map' | null = null;
+  private map!: StageMapModal;
   private selectedId: string | null = null;
   private filterSlot = 'all';
   private filterRarity = 'all';
@@ -139,7 +142,12 @@ export class InventoryModal {
     this.overlay = document.createElement('div');
     this.overlay.className = 'modal-overlay';
     this.overlay.hidden = true;
-    this.overlay.innerHTML = `<div class="panel-row"><section class="modal-panel side-panel"></section><section class="modal-panel inv"></section></div>`;
+    this.overlay.innerHTML = `<div class="panel-row"><section class="modal-panel side-panel"></section><section class="modal-panel inv"></section>`
+      + `<section class="modal-panel inv-extra" hidden></section><div class="map-host" hidden></div></div>`;
+    // mapa embutido: mesma tela do botão do HUD, mas no painel da direita
+    this.map = new StageMapModal(core, this.overlay.querySelector<HTMLElement>('.map-host')!, () => {
+      if (this.extra === 'map') { this.extra = null; this.render(); }
+    });
     this.tooltip = document.createElement('div');
     this.tooltip.className = 'inv-tooltip';
     this.tooltip.hidden = true;
@@ -209,16 +217,37 @@ export class InventoryModal {
       <header class="inv-head">
         <h2>${icon('bag', 24)} Herói</h2>
         <div class="inv-tabs">
-          <button data-act="tab-equip" class="tab-btn ${this.tab === 'equip' ? 'active' : ''}" data-tip="Equipamento" aria-label="Equipamento">${icon('sword', 20)}</button>
-          <button data-act="tab-chests" class="tab-btn ${this.tab === 'chests' ? 'active' : ''}" data-tip="Baús (${chests})" aria-label="Baús">${icon('chest', 20)}</button>
-          <button data-act="tab-upgrades" class="tab-btn ${this.tab === 'upgrades' ? 'active' : ''}" data-tip="Upgrades" aria-label="Upgrades">${icon('up', 20)}</button>
+          <button data-act="extra" data-value="chests" class="tab-btn ${this.extra === 'chests' ? 'active' : ''}" data-tip="Baús (${chests})" aria-label="Baús">${icon('chest', 20)}</button>
+          <button data-act="extra" data-value="upgrades" class="tab-btn ${this.extra === 'upgrades' ? 'active' : ''}" data-tip="Upgrades" aria-label="Upgrades">${icon('up', 20)}</button>
+          <button data-act="extra" data-value="map" class="tab-btn ${this.extra === 'map' ? 'active' : ''}" data-tip="Mapa das fases" aria-label="Mapa das fases">${icon('map', 20)}</button>
         </div>
         <button data-act="close" class="inv-close" data-tip="Fechar (I / Esc)" aria-label="Fechar">X</button>
       </header>
-      ${this.tab === 'equip' ? this.renderEquip() : this.tab === 'chests' ? this.renderChests() : this.renderUpgrades()}
+      ${this.renderEquip()}
     `;
+    this.renderExtra();
     const grid = panel.querySelector('.inv-grid');
     if (grid) grid.scrollTop = gridScroll;
+  }
+
+  /** Painel da direita: baús, upgrades ou o mapa (StageMapModal embutido). */
+  private renderExtra(): void {
+    const extra = this.overlay.querySelector<HTMLElement>('.inv-extra')!;
+    const mapHost = this.overlay.querySelector<HTMLElement>('.map-host')!;
+    this.overlay.querySelector('.panel-row')!.classList.toggle('has-extra', this.extra !== null);
+    extra.hidden = this.extra !== 'chests' && this.extra !== 'upgrades';
+    if (!extra.hidden) {
+      const scroll = extra.scrollTop;
+      extra.innerHTML = `
+        <header class="inv-head">
+          <h2>${this.extra === 'chests' ? `${icon('chest', 24)} Baús` : `${icon('up', 24)} Upgrades`}</h2>
+          <button data-act="extra" data-value="${this.extra}" class="inv-close" data-tip="Fechar" aria-label="Fechar">X</button>
+        </header>
+        ${this.extra === 'chests' ? this.renderChests() : this.renderUpgrades()}`;
+      extra.scrollTop = scroll;
+    }
+    if (this.extra === 'map' && mapHost.hidden) this.map.show();
+    else if (this.extra !== 'map' && !mapHost.hidden) this.map.close();
   }
 
   /** Painel lateral: ficha do herói (pergaminho), atributos e status. */
@@ -501,6 +530,7 @@ export class InventoryModal {
 
   private onClick(e: Event): void {
     const target = e.target as HTMLElement;
+    if (target.closest('.map-host')) return; // o mapa embutido trata os próprios cliques
     const actEl = target.closest('[data-act]') as HTMLElement | null;
     const cell = target.closest('.item-cell') as HTMLElement | null;
     const dollSlot = target.closest('.doll-slot') as HTMLElement | null;
@@ -526,9 +556,12 @@ export class InventoryModal {
     switch (act) {
       case 'close': this.close(); break;
       case 'attr': this.core.spendStatPoint(actEl.dataset.attr as AttributeKey); this.render(); break;
-      case 'tab-equip': this.tab = 'equip'; this.render(); break;
-      case 'tab-chests': this.tab = 'chests'; this.render(); break;
-      case 'tab-upgrades': this.tab = 'upgrades'; this.render(); break;
+      case 'extra': {
+        const v = actEl.dataset.value as 'chests' | 'upgrades' | 'map';
+        this.extra = this.extra === v ? null : v;
+        this.render();
+        break;
+      }
       case 'buy-upgrade':
         if (!this.core.buyUpgrade(actEl.dataset.id ?? '')) this.toast('Ouro insuficiente');
         this.render();
@@ -639,7 +672,7 @@ export class InventoryModal {
   private async openChests(ids: string[]): Promise<void> {
     if (this.opening || ids.length === 0) return;
     this.opening = true;
-    this.tab = 'chests';
+    this.extra = 'chests';
 
     let bestRarity: Rarity | null = null;
     const allItems: ItemInstance[] = [];

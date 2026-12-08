@@ -906,3 +906,11 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 .devlab-specials summary { cursor: pointer; font: 10px var(--title); margin-bottom: 4px; }
 .devlab-specials button { font-size: 14px; }
 .devlab-msg { font-size: 14px; color: var(--muted); }
+
+/* inventário: baús / upgrades / mapa abrem num painel à direita do equipamento */
+.panel-row.has-extra::after { display: none; }
+.panel-row .inv-extra { flex: 0 1 452px; min-width: 0; }
+.inv-extra .inv-close { margin-left: auto; }
+.map-host { flex: 0 1 600px; min-width: 0; display: flex; }
+.map-host[hidden] { display: none; }
+.map-host .modal-panel.map-panel { width: auto; flex: 1; min-width: 0; }

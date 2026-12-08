@@ -283,12 +283,14 @@ export class StageMapModal {
   /** rola até a fase selecionada no próximo render (ao abrir/trocar de aba) */
   private scrollToSel = true;
 
-  constructor(private core: GameCore) {
-    this.overlay = document.createElement('div');
-    this.overlay.className = 'modal-overlay';
+  /** host: embute o mapa num elemento (painel do inventário) em vez do overlay;
+   *  onClose avisa o dono quando o próprio mapa fecha (X, viajar...). */
+  constructor(private core: GameCore, host?: HTMLElement, private onClose?: () => void) {
+    this.overlay = host ?? document.createElement('div');
+    if (!host) this.overlay.className = 'modal-overlay';
     this.overlay.hidden = true;
     this.overlay.innerHTML = '<div class="modal-panel map-panel"></div>';
-    document.body.appendChild(this.overlay);
+    if (!host) document.body.appendChild(this.overlay);
     this.overlay.addEventListener('click', (e) => this.onClick(e));
   }
 
@@ -309,8 +311,10 @@ export class StageMapModal {
   }
 
   close(): void {
+    const was = this.open;
     this.open = false;
     this.overlay.hidden = true;
+    if (was) this.onClose?.();
   }
 
   /** volta do ciclo mostrada: a da fase atual */
