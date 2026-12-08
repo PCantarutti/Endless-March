@@ -271,6 +271,10 @@ export class InventoryModal {
     const left = free >= 320 ? invR + GAP + EDGE : window.innerWidth - EDGE - w;
     el.style.left = `${left - rowL}px`;
     el.style.width = `${w}px`;
+    // altura: até a borda de baixo da tela (o painel começa no topo da fileira,
+    // que é centralizada; 94vh a partir dali vazava com muitos baús)
+    const panel = this.extra === 'map' ? el.querySelector<HTMLElement>('.map-panel') : el;
+    if (panel) panel.style.maxHeight = `${Math.max(240, window.innerHeight - row.getBoundingClientRect().top - EDGE * 2)}px`;
   }
 
   /** Painel lateral: ficha do herói (pergaminho), atributos e status. */

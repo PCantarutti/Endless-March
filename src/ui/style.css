@@ -532,10 +532,7 @@ h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0
 .tt-head { background: color-mix(in srgb, var(--ol) 28%, #1b1411); text-align: center; padding: 7px 8px 6px; border-bottom: 2px solid var(--ol);
   font-family: var(--title); font-size: 9px; line-height: 1.4; }
 .tt-top { display: flex; gap: 10px; align-items: center; padding: 8px 10px; }
-.tt-icon { flex: 0 0 48px; height: 48px; display: flex; align-items: center; justify-content: center;
-  background: #221b18; box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px #0a0706; }
-.tt-icon.r-uncommon { background: #1d3a1a; } .tt-icon.r-rare { background: #1a2a4a; }
-.tt-icon.r-epic { background: #3a1d4a; } .tt-icon.r-legendary { background: #4a2a10; }
+.tt-icon { flex: 0 0 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
 .tt-topinfo { flex: 1; min-width: 0; }
 .tt-rarity { font-size: 16px; line-height: 1; margin-bottom: 4px; }
 .tt-mainrow { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; color: var(--muted); font-size: 17px; line-height: 1; }
@@ -957,7 +954,7 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 /* slots com moldura pixel art 32x32 por raridade (tools/ui/slot_frames.py):
    border-image 9-slice, 4px de borda em escala 2x; o centro (fundo com brilho
    suave) vem da própria imagem (fill) */
-.item-cell, .doll-slot {
+.item-cell, .doll-slot, .tt-icon {
   box-shadow: none;
   background: none;
   border-style: solid;
@@ -965,10 +962,10 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
   border-image: url('../assets/ui/slot_empty.png') 4 fill / 8px stretch;
   image-rendering: pixelated;
 }
-.item-cell.r-common, .doll-slot.r-common { border-image-source: url('../assets/ui/slot_common.png'); }
-.item-cell.r-uncommon, .doll-slot.r-uncommon { border-image-source: url('../assets/ui/slot_uncommon.png'); }
-.item-cell.r-rare, .doll-slot.r-rare { border-image-source: url('../assets/ui/slot_rare.png'); }
-.item-cell.r-epic, .doll-slot.r-epic { border-image-source: url('../assets/ui/slot_epic.png'); }
-.item-cell.r-legendary, .doll-slot.r-legendary { border-image-source: url('../assets/ui/slot_legendary.png'); }
+.item-cell.r-common, .doll-slot.r-common, .tt-icon.r-common { border-image-source: url('../assets/ui/slot_common.png'); }
+.item-cell.r-uncommon, .doll-slot.r-uncommon, .tt-icon.r-uncommon { border-image-source: url('../assets/ui/slot_uncommon.png'); }
+.item-cell.r-rare, .doll-slot.r-rare, .tt-icon.r-rare { border-image-source: url('../assets/ui/slot_rare.png'); }
+.item-cell.r-epic, .doll-slot.r-epic, .tt-icon.r-epic { border-image-source: url('../assets/ui/slot_epic.png'); }
+.item-cell.r-legendary, .doll-slot.r-legendary, .tt-icon.r-legendary { border-image-source: url('../assets/ui/slot_legendary.png'); }
 .item-cell.empty { box-shadow: none; background: none; }
 .item-cell .ilvl { text-shadow: 1px 1px 0 var(--ol); }
