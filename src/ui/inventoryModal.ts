@@ -457,8 +457,8 @@ export class InventoryModal {
         <div class="detail-info">
           <div class="detail-name t-${item.rarity}">${itemName(item)}</div>
           <div class="detail-sub">${RARITY_NAMES[item.rarity]} · iLvl ${item.ilvl} · poder ${power}</div>
-          <div class="detail-stats">${statText(item.mainStat.stat, item.mainStat.value)}
-            ${item.affixes.map((a) => ` · ${statText(a.stat, a.value)}`).join('')}</div>
+          <div class="detail-stats"><b class="detail-main">${statText(item.mainStat.stat, item.mainStat.value)}</b>${
+            item.affixes.length ? `<span class="detail-affixes">${item.affixes.map((a) => statText(a.stat, a.value)).join(' · ')}</span>` : ''}</div>
         </div>
         <div class="detail-actions">
           <button data-act="equip" data-id="${item.id}" class="primary">Equipar</button>
@@ -658,10 +658,14 @@ export class InventoryModal {
     const lines: string[] = [
       `<div class="tt-name t-${item.rarity}">${itemName(item)}</div>`,
       `<div class="tt-sub">${RARITY_NAMES[item.rarity]} · iLvl ${item.ilvl} · ${SLOT_NAMES[targetSlot]}</div>`,
-      `<div class="tt-stat">${statText(item.mainStat.stat, item.mainStat.value)}`,
+      // principal (fixo: base + nível × raridade) separado dos afixos sorteados
+      `<div class="tt-section">Atributo principal</div>`,
+      `<div class="tt-stat tt-main">${statText(item.mainStat.stat, item.mainStat.value)}</div>`,
+      `<div class="tt-section tt-div">Atributos aleatórios</div>`,
+      ...(item.affixes.length
+        ? item.affixes.map((a) => `<div class="tt-stat tt-affix">${statText(a.stat, a.value)}</div>`)
+        : ['<div class="tt-stat dim">nenhum</div>']),
     ];
-    for (const a of item.affixes) lines.push(`<div class="tt-stat">${statText(a.stat, a.value)}`);
-    lines.push('</div>');
 
     if (equipped && equipped.id !== item.id) {
       lines.push(`<div class="tt-compare">vs <b>${itemName(equipped)}</b> (iLvl ${equipped.ilvl}):</div>`);

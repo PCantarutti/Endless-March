@@ -527,6 +527,13 @@ h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0
 .tt-stat.down { color: var(--bad); }
 .tt-compare { margin-top: 6px; color: var(--muted); font-size: 16px; border-top: 2px dotted #4a3f38; padding-top: 4px; }
 .tt-power { margin-top: 4px; color: var(--gold); font-size: 16px; }
+/* seções do tooltip: principal fixo × afixos sorteados */
+.tt-section { font-family: var(--title); font-size: 7px; color: var(--muted); text-transform: uppercase; margin: 2px 0 2px; }
+.tt-section.tt-div { margin-top: 6px; padding-top: 6px; border-top: 2px solid #4a3f38; }
+.tt-main { color: #fff3d6; font-size: 20px; }
+.tt-affix { color: #8fb8ff; }
+.detail-main { display: block; color: #fff3d6; font-weight: normal; }
+.detail-affixes { display: block; color: #8fb8ff; margin-top: 2px; padding-top: 2px; border-top: 2px solid #4a3f38; }
 
 .inv-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 70; }
 
