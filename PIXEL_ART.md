@@ -1,4 +1,4 @@
-# Guia de Pixel Art — Taskbar Hero
+# Guia de Pixel Art — Endless March
 
 Como criar ícones de UI, ícones de item e sprites de personagem **no mesmo estilo
 do jogo**. Toda a arte vive **dentro do código**: ícones de UI e sprites são texto
@@ -421,7 +421,7 @@ Outras regras da UI:
 
 ## 7. Prompt pronto para outra IA
 
-> **Item:** crie o ícone de item "<objeto>" no projeto Taskbar Hero seguindo
+> **Item:** crie o ícone de item "<objeto>" no projeto Endless March seguindo
 > `PIXEL_ART.md`, seção 4.2. Escreva uma receita `i_<nome>` em `RECIPES`
 > (`src/ui/itemRecipes.ts`) com 3 a 7 camadas de formas (`poly`, `ellipse`,
 > `capsule`, `rect`, `and`/`or`/`not`). Cada camada leva um material de `RAMPS`

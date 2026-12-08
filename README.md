@@ -1,6 +1,6 @@
-# Taskbar Hero
+# Endless March
 
-Jogo idle web estilo "Taskbar Hero": um herói anda sozinho para a direita, encontra inimigos,
+Endless March é um jogo idle web: um herói anda sozinho para a direita, encontra inimigos,
 luta automaticamente e avança de fases. O jogador não controla o combate — gerencia equipamento,
 inventário e upgrades. 100% client-side, save no localStorage.
 

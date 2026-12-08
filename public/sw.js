@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Service worker do Taskbar Hero: instala o jogo pra funcionar offline.
+// Service worker do Endless March: instala o jogo pra funcionar offline.
 // - Pré-cacheia o shell (página + manifest + ícones).
 // - Navegação: rede primeiro, cache quando offline (pegar o deploy novo quando
 //   houver rede evita "jogo velho" depois de um update).

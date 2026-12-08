@@ -1,11 +1,11 @@
-# Taskbar Hero — Plano e Progresso
+# Endless March — Plano e Progresso
 
 > Fonte única da verdade do que o jogo é, do que já foi construído e do que falta.
 > Atualizado ao fim de cada etapa. **Última atualização: 07/12/2026 (Etapa 5 concluída).**
 
 ## 1. Visão
 
-Jogo idle web estilo "Taskbar Hero": o herói anda sozinho para a direita, encontra
+Endless March é um jogo idle web: o herói anda sozinho para a direita, encontra
 inimigos, luta automaticamente e avança de fases. O jogador não controla o combate —
 gerencia equipamento, inventário e upgrades. 100% client-side: site estático,
 save no localStorage, sem backend.

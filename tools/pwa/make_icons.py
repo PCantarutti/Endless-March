@@ -1,4 +1,4 @@
-# Gera os ícones PWA do Taskbar Hero seguindo PIXEL_ART.md:
+# Gera os ícones PWA do Endless March seguindo PIXEL_ART.md:
 # - o desenho vive em TEXTO aqui (mesmo formato do jogo: 1 char = 1 pixel);
 # - grade 16x16 (sprites têm grade livre; o 12x12 rígido é só para ícones de UI);
 # - só chars da PALETTE de src/ui/pixelIcons.ts (cores EXATAS do jogo);

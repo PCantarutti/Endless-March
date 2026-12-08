@@ -139,7 +139,7 @@ describe('Migração e validação', () => {
   });
 
   it('nome do arquivo de save tem data/hora', () => {
-    expect(saveFileName()).toMatch(/^taskbar-hero-save-\d{8}-\d{6}\.json$/);
+    expect(saveFileName()).toMatch(/^endless-march-save-\d{8}-\d{6}\.json$/);
   });
 
   it('summarizeSave extrai fase/nível/data', () => {
