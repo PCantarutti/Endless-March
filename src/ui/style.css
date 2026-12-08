@@ -923,8 +923,9 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 
 /* compacto: sem espaçador; o Herói ocupa a largura livre e os painéis extras
    entram ao lado dele (borda esquerda fixa) */
-body.compact .panel-row { width: calc(100vw - 16px); max-width: none; }
+body.compact .panel-row { max-width: calc(100vw - 16px); }
 body.compact .panel-row::after { display: none; }
 body.compact .panel-row .modal-panel { width: auto; max-height: calc(100vh - 16px); }
-body.compact .panel-row .inv { flex: 1 1 452px; min-width: 0; }
+/* largura de antes (até 980px), encolhe em telas menores */
+body.compact .panel-row .inv { flex: 0 1 auto; width: 980px; min-width: 0; }
 body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
