@@ -492,3 +492,25 @@ Cada bioma (`data/biomes.ts`) tem 3 camadas de parallax + chão, todas geradas e
   liso de `palette.sky` (topo) até `palette.horizon`, gerado em `ParallaxView`.
 - **Bioma novo:** adicione uma entrada em `SCENES` com os 4 pintores. O teste em
   `manifest.test.ts` exige arte para todo bioma e só chars da paleta.
+
+---
+
+## 10. VFX (golpes, status, especiais)
+
+Todos os VFX ficam em `src/game/vfxArt.ts` e são **32x32 por quadro**, feitos
+com as mesmas receitas dos itens (seção 4.2): formas + material da rampa de 5 tons,
+contorno `k` e retoques `w`. Cada arte é um gerador `(elemento, quadro) => Recipe`
+registrado em `GEN` com o número de quadros.
+
+- **Energia** (fogo, magia, impacto): peças aninhadas, da borda escura para o
+  miolo claro (`flat: 1`) e um núcleo branco (`core()`), para dar brilho.
+- **Elemento → material** em `EL` (fogo `red`+`gold`, gelo `blue`, veneno `green`,
+  sangue `red`, arcano `purple`, pedra `leather`).
+- **Projéteis apontam para a esquerda.** Projétil e faísca são exibidos em
+  escala 1; auras de status de 0,5 a 1 (pelo tamanho do corpo); especiais de 2 a 4,5.
+- **Status persistentes** (`views/StatusAuras.ts`): enquanto o efeito durar, vários
+  pontos `[altura, frente]` do corpo recebem a aura em loop.
+- **Especiais de chefão**: `playSpecial()` em `BattleScene.ts`, disparado no
+  quadro de impacto do golpe do chefão.
+- Ver tudo: Mapa → Campo de treino (só em `npm run dev`), botões de especiais e
+  lista de inimigos. O teste `vfxLab.test.ts` exige 32x32, contorno e só chars da paleta.

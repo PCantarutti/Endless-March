@@ -273,19 +273,19 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'boss_frost_titan', name: 'Titã do Gelo', spriteId: 'enemy.boss_frost_titan',
     hp: 600, damage: 30, attackInterval: 2.0, attack: 'chill', ranged: false,
     speed: 30, armor: 14, dodge: 0.04, critChance: 0.08, tint: '#4878a0', size: { w: 56, h: 64 },
-    boss: true, specials: ['frostNova', 'slam', 'enrage'],
+    boss: true, specials: ['frostNova', 'iceRain', 'slam', 'enrage'],
   },
   boss_demon_lord: {
     id: 'boss_demon_lord', name: 'Senhor Demônio', spriteId: 'enemy.boss_demon_lord',
     hp: 800, damage: 36, attackInterval: 1.8, attack: 'deathExplode', ranged: true,
     speed: 40, armor: 16, dodge: 0.08, critChance: 0.15, tint: '#8a1818', size: { w: 48, h: 58 },
-    boss: true, specials: ['inferno', 'summon', 'enrage'],
+    boss: true, specials: ['inferno', 'meteor', 'summon', 'enrage'],
   },
   boss_bog_golem: {
     id: 'boss_bog_golem', name: 'Golem do Brejo', spriteId: 'enemy.boss_bog_golem',
     hp: 1000, damage: 40, attackInterval: 2.2, attack: 'poison', ranged: false,
     speed: 28, armor: 20, dodge: 0, critChance: 0.05, tint: '#4a6a3a', size: { w: 54, h: 62 },
-    boss: true, specials: ['plague', 'quake', 'summon'],
+    boss: true, specials: ['plague', 'acidRain', 'quake', 'summon'],
   },
   boss_lich: {
     id: 'boss_lich', name: 'Lich Ancestral', spriteId: 'enemy.boss_lich',
@@ -297,7 +297,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     id: 'boss_void_demon', name: 'Demônio do Vazio', spriteId: 'enemy.boss_void_demon',
     hp: 1500, damage: 52, attackInterval: 1.8, attack: 'deathExplode', ranged: true,
     speed: 40, armor: 22, dodge: 0.08, critChance: 0.15, tint: '#5a30a0', size: { w: 52, h: 60 },
-    boss: true, specials: ['inferno', 'drain', 'quake', 'enrage'],
+    boss: true, specials: ['inferno', 'lightning', 'drain', 'quake', 'enrage'],
   },
 };
 

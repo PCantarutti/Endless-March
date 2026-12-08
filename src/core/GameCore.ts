@@ -9,7 +9,7 @@ import { BALANCE } from '../config/balance';
 import { Rng } from './rng';
 import { resolveDamage } from './combat';
 import {
-  computeHeroStats, xpToNext, goldForKill, equipmentBonus,
+  computeHeroStats, xpToNext, goldForKill, equipmentBonus, pointsForLevel, clampStatPoints,
   proceduralEnemyHp, proceduralEnemyDamage, bossMultiplier,
 } from './formulas';
 import { RARITY_ORDER } from './types';
@@ -65,6 +65,8 @@ export class GameCore {
       // restaura a posição do rng salva (determinismo entre sessões)
       try { this.rng = Rng.restore(this.state.seed, this.state.rngState); } catch { /* usa seed nova */ }
     }
+    // saves antigos (3–4 pts/nível sem teto) podiam ter pontos sem onde gastar
+    this.state.hero.statPoints = clampStatPoints(this.state.hero.statPoints, this.state.hero.attributes);
     this.stats = this.recomputeStats();
     this.stageDef = getStageDef(this.state.progress.stage);
     this.world = this.buildWorld();
@@ -95,6 +97,7 @@ export class GameCore {
 
     // veneno/sangramento continuam andando ou na pausa (antes congelavam até a próxima luta)
     if (this.world.phase !== 'respawning') this.tickHeroEffects(dt, ev);
+    if (this.world.phase !== 'stage_pause' && this.world.phase !== 'respawning') this.world.stageTime += dt;
     this.tickAutoOpen(dt);
 
     switch (this.world.phase) {
@@ -141,12 +144,13 @@ export class GameCore {
       abilityTimers: {},
       sinceHit: 99,
       nextUid: 1,
+      stageTime: 0,
     };
-    // laboratório de VFX (dev): uma onda com o roster fixo, nomes visíveis
+    // laboratório de VFX (dev): começa vazio; inimigos vêm do painel (labSpawn)
     if (this.state.progress.stage === VFX_LAB_STAGE) {
       world.totalWaves = 1;
-      world.spawnQueue = VFX_LAB_ROSTER.map((id) => ({ typeId: id, isBoss: id.startsWith('boss_'), isElite: true }));
-      world.spawnTimer = 0.4;
+      world.spawnQueue = [];
+      world.spawnTimer = 0;
     }
     return world;
   }
@@ -161,9 +165,22 @@ export class GameCore {
 
   private tickWalking(dt: number, ev: CoreEvent[]): void {
     const h = BALANCE.hero;
-    this.world.heroX += this.stats.moveSpeed * dt;
-    this.world.walked += this.stats.moveSpeed * dt;
-    ev.push({ type: 'hero.walk', dt });
+    // laboratório: herói fica parado (alvo fixo p/ ver os golpes), a não ser
+    // que o painel peça para ele andar (teste de velocidade de movimento)
+    if (!this.inLab() || this.labOpts.heroWalks) {
+      // passo limitado: com velocidade alta o herói não atravessa o inimigo
+      // (para na distância de luta do inimigo mais próximo à frente)
+      let step = this.stats.moveSpeed * dt;
+      for (const e of this.world.enemies) {
+        const d = e.x - this.world.heroX;
+        if (d < 0) continue;
+        const reach = enemyById(e.typeId).ranged ? h.enemyRangedRange : h.attackRange + 14;
+        step = Math.min(step, Math.max(0, d - reach));
+      }
+      this.world.heroX += step;
+      this.world.walked += step;
+      ev.push({ type: 'hero.walk', dt });
+    }
 
     this.trySpawn(dt, ev);
 
@@ -191,23 +208,34 @@ export class GameCore {
     // spawns continuam durante a luta (ondas com vários inimigos)
     this.trySpawn(dt, ev);
 
-    // inimigos se aproximam e atacam
-    for (const e of this.world.enemies) {
-      this.tickEnemy(e, dt, ev);
+    const lab = this.inLab();
+    const heroActs = !lab || this.labOpts.heroAttacks;
+    // inimigos se aproximam e atacam (lab: dá pra congelar)
+    if (!lab || this.labOpts.enemiesAttack) {
+      for (const e of this.world.enemies) {
+        this.tickEnemy(e, dt, ev);
+      }
+    } else {
+      // treino com inimigos parados: os efeitos neles continuam correndo
+      for (const e of this.world.enemies) this.tickEffects(e, dt, ev, `enemy:${e.uid}`);
     }
+    // herói morreu neste instante: nada de golpe/roubo de vida póstumo e nada de
+    // "fim de onda" sobrescrevendo a fase de renascer (ele seguia andando e atacando)
+    if (this.world.phase !== 'fighting') return;
     // habilidades do herói (cooldown zerou e há alvo?)
-    this.tickAbilities(dt, ev);
+    if (heroActs) this.tickAbilities(dt, ev);
 
     // ataque básico do herói: só dentro do alcance corpo a corpo; alvo longe
     // (ex.: próximo inimigo da onda ainda chegando) → o herói avança até ele
     this.world.abilityTimers.__basic = (this.world.abilityTimers.__basic ?? 0) - dt;
     const target = this.nearestEnemy();
     const inReach = !!target && Math.abs(target.x - this.world.heroX) <= BALANCE.hero.attackRange + 14;
-    if (target && !inReach && !this.isHeroStunnedCheck()) {
-      this.world.heroX += Math.sign(target.x - this.world.heroX) * this.stats.moveSpeed * dt;
+    if (heroActs && target && !inReach && !this.isHeroStunnedCheck()) {
+      const gap = Math.abs(target.x - this.world.heroX) - BALANCE.hero.attackRange;
+      this.world.heroX += Math.sign(target.x - this.world.heroX) * Math.min(this.stats.moveSpeed * dt, Math.max(0, gap));
       ev.push({ type: 'hero.walk', dt });
     }
-    if (target && inReach && this.world.abilityTimers.__basic <= 0 && !this.isHeroStunnedCheck()) {
+    if (heroActs && target && inReach && this.world.abilityTimers.__basic <= 0 && !this.isHeroStunnedCheck()) {
       this.world.abilityTimers.__basic = 1 / this.heroAttackRate();
       this.heroAttack(target, this.stats.damage, undefined, ev);
     }
@@ -217,7 +245,9 @@ export class GameCore {
 
     // fim da onda?
     if (this.world.enemies.length === 0 && this.world.spawnQueue.length === 0) {
-      if (this.world.wave < this.world.totalWaves - 1) {
+      if (lab) {
+        this.world.phase = 'walking'; // lab nunca termina: espera o próximo spawn
+      } else if (this.world.wave < this.world.totalWaves - 1) {
         ev.push({ type: 'wave.cleared', wave: this.world.wave + 1, totalWaves: this.world.totalWaves });
         this.world.phase = 'wave_pause';
         this.world.phaseTimer = BALANCE.hero.wavePause;
@@ -251,8 +281,17 @@ export class GameCore {
     }
   }
 
+  /** Melhor tempo (s de jogo) já feito na fase, se houver. */
+  bestTime(stage: number): number | undefined {
+    return this.state.progress.bestTimes?.[stage];
+  }
+
   private completeStage(ev: CoreEvent[]): void {
-    ev.push({ type: 'stage.completed', stage: this.state.progress.stage });
+    const stage = this.state.progress.stage, time = this.world.stageTime;
+    const best = this.bestTime(stage);
+    const record = best === undefined || time < best;
+    if (record) (this.state.progress.bestTimes ??= {})[stage] = time;
+    ev.push({ type: 'stage.completed', stage, time, record });
     // nenhum efeito (veneno, sangramento, atordoamento, buffs) passa para a próxima fase
     this.heroStatuses = [];
     // baú raro GARANTIDO no fim de cada fase
@@ -266,12 +305,13 @@ export class GameCore {
 
   private trySpawn(dt: number, ev: CoreEvent[]): void {
     if (this.world.spawnQueue.length === 0) return;
-    const maxConcurrent = Math.min(4, 2 + Math.floor(this.state.progress.stage / 10));
+    const lab = this.inLab();
+    const maxConcurrent = lab ? 99 : Math.min(4, 2 + Math.floor(this.state.progress.stage / 10));
     if (this.world.enemies.length >= maxConcurrent) return;
 
     this.world.spawnTimer -= dt;
     if (this.world.spawnTimer > 0) return;
-    this.world.spawnTimer = 0.9;
+    this.world.spawnTimer = lab ? 0.15 : 0.9;
 
     const next = this.world.spawnQueue.shift()!;
     const def = enemyById(next.typeId);
@@ -280,7 +320,6 @@ export class GameCore {
     // escala exponencial pela fase global + multiplicador de chefe/mini-chefe
     // (laboratório de VFX: HP alto fixo — dá tempo de ver cada VFX — e SEM
     //  escala pela fase 900; o dano fica no base do def, o herói sobrevive)
-    const lab = stage === VFX_LAB_STAGE;
     const hp = lab ? def.hp * 150 : Math.round(proceduralEnemyHp(def.hp, stage) * mult.hp);
     const dmg = lab ? def.damage : Math.round(proceduralEnemyDamage(def.damage, stage) * mult.dmg);
 
@@ -288,7 +327,8 @@ export class GameCore {
       uid: this.world.nextUid++,
       typeId: def.id,
       // ranged nascem MAIS atrás (fundo da fila) — estratégia de posicionamento
-      x: this.world.heroX + BALANCE.hero.spawnAhead
+      // (treino: nasce perto, logo após a borda da tela — não precisa esperar)
+      x: this.world.heroX + (lab ? 330 : BALANCE.hero.spawnAhead)
         + (def.ranged ? BALANCE.hero.rangedSpawnBack : 0)
         + this.rng.float(0, BALANCE.hero.enemySpacing),
       hp, maxHp: hp,
@@ -335,7 +375,7 @@ export class GameCore {
       return;
     }
     this.damageEnemy(target, res.amount, res.kind, ev);
-    if (this.stats.lifeSteal > 0) {
+    if (this.stats.lifeSteal > 0 && this.state.hero.hp > 0) {
       const heal = Math.round(res.amount * this.stats.lifeSteal / 100);
       if (heal > 0) {
         this.state.hero.hp = Math.min(this.stats.maxHp, this.state.hero.hp + heal);
@@ -365,21 +405,8 @@ export class GameCore {
 
   private killEnemy(e: WorldEnemy, ev: CoreEvent[]): void {
     const def = enemyById(e.typeId);
-    this.state.meta.totalKills += 1;
-
-    // ouro
-    const rank = e.isBoss ? 6 : e.isElite ? 3 : 1;
-    const gold = goldForKill(this.state.progress.stage, this.rng.next(), this.stats.goldFind) * rank;
-    this.state.economy.gold += gold;
-    ev.push({ type: 'gold.gained', amount: gold });
-
-    // XP
-    const xp = Math.round((6 + this.state.progress.stage * 3) * rank * (1 + e.maxHp / 150));
-    this.grantXp(xp, ev);
-
-    // baú comum com chance pequena
-    const chestChance = BALANCE.chestDropChance + this.stats.chestChance / 100;
-    if (this.rng.chance(chestChance)) this.dropChest('common', ev);
+    // campo de treino: sem recompensa nenhuma (ouro, XP, baú, contagem)
+    if (!this.inLab()) this.grantKillRewards(e, ev);
 
     // explosão ao morrer
     const explodes = def.attack === 'deathExplode' ? Math.round(e.damage * 1.5) : undefined;
@@ -392,20 +419,46 @@ export class GameCore {
     e.hp = 0;
   }
 
+  private grantKillRewards(e: WorldEnemy, ev: CoreEvent[]): void {
+    this.state.meta.totalKills += 1;
+
+    // ouro
+    const rank = e.isBoss ? 6 : e.isElite ? 3 : 1;
+    const gold = goldForKill(this.state.progress.stage, this.rng.next(), this.stats.goldFind) * rank;
+    this.state.economy.gold += gold;
+    ev.push({ type: 'gold.gained', amount: gold });
+
+    // XP: escala com a fase, mas só até a última fase do mapa padrão. No ∞ a vida
+    // dos inimigos segue crescendo e o XP explodia (nível 100 em 3 dias ou 7+
+    // dependendo da sorte); assim o fim do jogo sobe de nível por tempo jogado.
+    const xpStage = Math.min(this.state.progress.stage, STANDARD_TOTAL);
+    const refHp = proceduralEnemyHp(enemyById(e.typeId).hp, xpStage) * bossMultiplier(e.isBoss, e.isElite).hp;
+    const xp = Math.round((6 + xpStage * 3) * rank * (1 + refHp / 150));
+    this.grantXp(xp, ev);
+
+    // baú comum com chance pequena
+    const chestChance = BALANCE.chestDropChance + this.stats.chestChance / 100;
+    if (this.rng.chance(chestChance)) this.dropChest('common', ev);
+  }
+
   private grantXp(amount: number, ev: CoreEvent[]): void {
     const gained = Math.round(amount * this.stats.xpGain);
     this.state.hero.xp += gained;
     ev.push({ type: 'xp.gained', amount: gained });
-    while (this.state.hero.xp >= xpToNext(this.state.hero.level)) {
+    const { maxLevel } = BALANCE.xp;
+    while (this.state.hero.level < maxLevel && this.state.hero.xp >= xpToNext(this.state.hero.level)) {
       this.state.hero.xp -= xpToNext(this.state.hero.level);
       this.state.hero.level += 1;
-      this.state.hero.statPoints += 3;
+      const pointsPerLevel = pointsForLevel(this.state.hero.level);
+      this.state.hero.statPoints += pointsPerLevel;
       this.recomputeStats();
       // sobe de nível = cura total (recompensa clássica de idle)
       this.state.hero.hp = this.stats.maxHp;
-      ev.push({ type: 'hero.leveledUp', level: this.state.hero.level, pointsGained: 3 });
+      ev.push({ type: 'hero.leveledUp', level: this.state.hero.level, pointsGained: pointsPerLevel });
       ev.push({ type: 'state.dirty' });
     }
+    // nível máximo: XP para de acumular (barra cheia)
+    if (this.state.hero.level >= maxLevel) this.state.hero.xp = 0;
   }
 
   private dropChest(kind: 'common' | 'rare', ev: CoreEvent[]): void {
@@ -496,13 +549,14 @@ export class GameCore {
       case 'poison': {
         ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: 'poison' });
         // veneno: 0.25x dano/s por 4s = ~1 golpe ao todo
-        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.25)), 4, 1, ev);
+        // DoT dos inimigos: ~60% do golpe ao longo da duração (era 100%/120%; virava parede no fim)
+        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.15)), 4, 1, ev);
         break;
       }
       case 'bleed': {
         ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: 'bleed' });
         // sangramento: 0.3x dano a cada 0.8s por 3.2s = ~1.2 golpe
-        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.3)), 3.2, 0.8, ev);
+        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.15)), 3.2, 0.8, ev);
         break;
       }
       case 'burn':
@@ -567,6 +621,7 @@ export class GameCore {
     const names: Record<BossSpecial, string> = {
       slam: 'Golpe Esmagador', quake: 'Terremoto', summon: 'Invocação', drain: 'Dreno Vital',
       plague: 'Praga', inferno: 'Chuva de Fogo', frostNova: 'Nevasca', enrage: 'Fúria',
+      iceRain: 'Chuva de Gelo', meteor: 'Meteoro', acidRain: 'Chuva Ácida', lightning: 'Relâmpago',
     };
     ev.push({ type: 'boss.special', uid: e.uid, name: names[kind] });
     ev.push({ type: 'combat.started', actor: 'enemy', actorId: def.spriteId, actorUid: e.uid, abilityId: kind });
@@ -586,6 +641,10 @@ export class GameCore {
         this.applyHeroStatus('stun', 0, 2, 99, ev);
         break;
       case 'summon': {
+        if (this.inLab()) break; // treino: só nasce o que o painel pediu
+        // no máximo 2 lacaios vivos: invocação sem limite enterrava o herói em
+        // sangramento/veneno (Lich virava parede no fim do jogo)
+        if (this.world.enemies.filter((x) => !x.isBoss && x.hp > 0).length + this.world.spawnQueue.length >= 2) break;
         const pool = biomeById(this.stageDef.biomeId).enemyPool;
         for (let i = 0; i < 2; i++) this.world.spawnQueue.unshift({ typeId: this.rng.pick(pool), isBoss: false, isElite: false });
         this.world.spawnTimer = 0;
@@ -593,13 +652,14 @@ export class GameCore {
       }
       case 'drain': {
         const dealt = hit(1.5);
-        e.hp = Math.min(e.maxHp, e.hp + dealt * 2);
+        e.hp = Math.min(e.maxHp, e.hp + dealt); // cura 1x o dano (2x tornava o Lich uma parede)
         break;
       }
       case 'plague':
         // praga do chefão: veneno + sangramento fortes, mas com fim (~2.5 + 1.4 golpes)
-        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.5)), 5, 1, ev);
-        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.35)), 3.2, 0.8, ev);
+        // (30%/20% do dano: 50%/35% faziam do Lich uma parede no fim do jogo)
+        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.3)), 5, 1, ev);
+        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.2)), 3.2, 0.8, ev);
         break;
       case 'inferno':
         for (let i = 0; i < 3; i++) hit(0.9, 0.5);
@@ -608,6 +668,22 @@ export class GameCore {
       case 'frostNova':
         hit(1.3, 0.3);
         this.applyHeroStatus('chill', 50, 4, 99, ev);
+        break;
+      case 'iceRain':
+        for (let i = 0; i < 4; i++) hit(0.55, 0.5);
+        this.applyHeroStatus('chill', 40, 3, 99, ev);
+        break;
+      case 'meteor':
+        hit(2.2, 0.2);
+        this.applyHeroStatus('burn', Math.max(1, Math.round(dmg * 0.4)), 3, 0.5, ev);
+        break;
+      case 'acidRain':
+        for (let i = 0; i < 4; i++) hit(0.45, 0.5);
+        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.35)), 4, 1, ev);
+        break;
+      case 'lightning':
+        hit(1.6, 0);
+        this.applyHeroStatus('stun', 0, 1.2, 99, ev);
         break;
       case 'enrage': break;
     }
@@ -637,12 +713,13 @@ export class GameCore {
 
   private damageHero(amount: number, kind: DamageKind, ev: CoreEvent[]): void {
     if (this.state.hero.hp <= 0) return;
-    this.state.hero.hp -= amount;
+    // laboratório com vida infinita: o golpe acontece (evento/VFX), a vida não cai
+    if (!(this.inLab() && this.labOpts.infiniteHp)) this.state.hero.hp -= amount;
     this.world.sinceHit = 0;
     ev.push({ type: 'damage.dealt', source: 'enemy', target: 'hero', amount, kind });
     if (this.state.hero.hp <= 0) {
       this.state.hero.hp = 0;
-      this.state.meta.deaths += 1;
+      if (!this.inLab()) this.state.meta.deaths += 1;
       this.updateEndlessRecord(); // recorde do infinito salvo em TODA morte
       this.heroStatuses = [];
       ev.push({ type: 'unit.died', target: 'hero', isEnemy: false });
@@ -689,7 +766,11 @@ export class GameCore {
   }
 
   private tickHeroEffects(dt: number, ev: CoreEvent[]): void {
-    this.tickEffects({ effects: this.heroStatuses }, dt, ev, 'hero');
+    // tickEffects troca a LISTA (filter) do objeto recebido: devolve para o herói,
+    // senão os efeitos vencidos nunca saíam (fogo/veneno até o fim da fase)
+    const box = { effects: this.heroStatuses };
+    this.tickEffects(box, dt, ev, 'hero');
+    this.heroStatuses = box.effects;
   }
 
   private isHeroStunnedCheck(): boolean {
@@ -733,11 +814,13 @@ export class GameCore {
   // ── Stats / comandos ──────────────────────────────────────────────────────
 
   private recomputeStats(): HeroStats {
+    const bonus = equipmentBonus(this.state.equipment);
+    if (this.inLab() && this.labOpts?.moveBonus) bonus.moveSpeed = (bonus.moveSpeed ?? 0) + this.labOpts.moveBonus;
     this.stats = computeHeroStats(
       this.state.hero.attributes,
       this.state.hero.level,
       this.state.upgrades,
-      equipmentBonus(this.state.equipment),
+      bonus,
       this.state.economy.prestigeTokens,
     );
     return this.stats;
@@ -829,7 +912,7 @@ export class GameCore {
       abilities: ['power_strike', 'whirlwind', 'execute'],
     };
     // progresso zerado (recorde ∞ sobrevive — é troféu)
-    s.progress = { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: s.progress.endlessBest };
+    s.progress = { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: s.progress.endlessBest, bestTimes: s.progress.bestTimes };
     // pertences zerados
     s.upgrades = {};
     s.equipment = { weapon: null, helm: null, chest: null, gloves: null, boots: null, ring1: null, ring2: null, amulet: null };
@@ -994,6 +1077,7 @@ export class GameCore {
   /** Gasta 1 ponto de atributo (ganha 3 por nível). */
   spendStatPoint(attr: keyof GameState['hero']['attributes']): boolean {
     if (this.state.hero.statPoints <= 0) return false;
+    if (this.state.hero.attributes[attr] >= BALANCE.xp.maxAttribute) return false;
     this.state.hero.statPoints -= 1;
     this.state.hero.attributes[attr] += 1;
     const oldMax = this.stats.maxHp;
@@ -1132,11 +1216,60 @@ export class GameCore {
     if (!this.devLabPrev) this.devLabPrev = this.state.progress.stage;
     this.state.progress.stage = VFX_LAB_STAGE;
     this.stageDef = getStageDef(VFX_LAB_STAGE);
+    this.recomputeStats();
     this.world = this.buildWorld();
     this.heroStatuses = [];
     this.state.hero.hp = this.stats.maxHp;
     this.cmdEvents.push({ type: 'stage.started', stage: VFX_LAB_STAGE }, { type: 'state.dirty' });
     return true;
+  }
+
+  /** Opções do laboratório (painel dev). Não persistem. */
+  labOpts = { infiniteHp: true, heroAttacks: false, enemiesAttack: true, heroWalks: false, moveBonus: 0 };
+
+  /** Treino: bônus de velocidade de movimento (%) para testar o andar. */
+  labSetMoveBonus(pct: number): void {
+    this.labOpts.moveBonus = pct;
+    this.recomputeStats();
+  }
+
+  inLab(): boolean {
+    return this.state.progress.stage === VFX_LAB_STAGE;
+  }
+
+  /** Lab: enfileira um inimigo (nasce à direita e vem atacar). */
+  labSpawn(typeId: string): boolean {
+    if (!this.inLab()) return false;
+    const def = enemyById(typeId);
+    this.world.spawnQueue.push({ typeId, isBoss: !!def.boss, isElite: true });
+    return true;
+  }
+
+  /** Lab: o roster de referência (um de cada golpe). */
+  labSpawnRoster(): void {
+    for (const id of VFX_LAB_ROSTER) this.labSpawn(id);
+  }
+
+  /** Lab: força um golpe especial no 1º chefão em campo (fúria: aplica o buff). */
+  labSpecial(kind: BossSpecial): boolean {
+    if (!this.inLab()) return false;
+    const boss = this.world.enemies.find((e) => e.isBoss && e.hp > 0);
+    if (!boss) return false;
+    if (kind === 'enrage') {
+      this.cmdEvents.push({ type: 'boss.special', uid: boss.uid, name: 'Fúria' });
+      this.applyStatus(boss.effects, { type: 'buffDamage', power: Math.round(boss.damage * 0.5), duration: 8, remaining: 8, tick: 99, timer: 0 }, `enemy:${boss.uid}`, this.cmdEvents);
+      return true;
+    }
+    this.bossSpecial(boss, kind, this.cmdEvents);
+    return true;
+  }
+
+  /** Lab: mata todos (com eventos de morte → explosões aparecem). */
+  labKillAll(): void {
+    if (!this.inLab()) return;
+    this.world.spawnQueue = [];
+    for (const e of this.world.enemies) if (e.hp > 0) this.killEnemy(e, this.cmdEvents);
+    this.world.enemies = [];
   }
 
   /** Volta à fase em que o laboratório foi aberto. */
@@ -1146,6 +1279,7 @@ export class GameCore {
     this.devLabPrev = 0;
     this.state.progress.stage = back;
     this.stageDef = getStageDef(back);
+    this.recomputeStats(); // tira o bônus de teste do treino
     this.world = this.buildWorld();
     this.heroStatuses = [];
     this.state.hero.hp = this.stats.maxHp;
@@ -1163,6 +1297,7 @@ export class GameCore {
     } else if (stage > this.state.progress.highestStage) {
       return false;
     }
+    this.devLabPrev = 0; // saiu do treino pelo mapa
     this.state.progress.stage = stage;
     this.stageDef = getStageDef(stage);
     this.world = this.buildWorld();
@@ -1191,6 +1326,7 @@ export class GameCore {
     this.state = state;
     this.rng = new Rng(this.state.seed);
     try { this.rng = Rng.restore(this.state.seed, this.state.rngState); } catch { /* seed nova */ }
+    this.state.hero.statPoints = clampStatPoints(this.state.hero.statPoints, this.state.hero.attributes);
     this.stats = this.recomputeStats();
     this.stageDef = getStageDef(this.state.progress.stage);
     this.world = this.buildWorld();

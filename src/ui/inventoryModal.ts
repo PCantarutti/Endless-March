@@ -17,6 +17,8 @@ import { ITEM_BASES } from '../data/items';
 import { sellValue, dismantleValue, LOOT } from '../config/loot';
 import { itemPower, acceptableSlots, itemName } from '../core/items';
 import { icon, itemIcon, chestIcon } from './pixelIcons';
+import { formatNum } from './hud';
+import { BALANCE } from '../config/balance';
 import type { AttributeKey } from '../core/types';
 
 const SLOT_GHOST: Record<Slot, string> = {
@@ -70,7 +72,7 @@ const SLOT_NAMES: Record<Slot, string> = {
 };
 
 const STAT_LABELS: Record<string, string> = {
-  damage: 'Dano', hp: 'Vida', armor: 'Armadura', critChance: 'Crítico',
+  damage: 'Dano', damagePct: 'Dano', hp: 'Vida', armor: 'Armadura', critChance: 'Crítico',
   critMult: 'Dano crítico', dodge: 'Esquiva', attackSpeed: 'Vel. ataque',
   lifeSteal: 'Roubo de vida', goldFind: 'Ouro encontrado', chestChance: 'Chance de baú',
   luck: 'Sorte', moveSpeed: 'Vel. movimento', xpGain: 'XP ganho',
@@ -78,7 +80,7 @@ const STAT_LABELS: Record<string, string> = {
   bleedRes: 'Resist. sangramento', stunRes: 'Resist. atordoamento',
 };
 
-const PERCENT_STATS = new Set(['critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain',
+const PERCENT_STATS = new Set(['damagePct', 'critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain',
   'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes']);
 
 function statText(stat: string, value: number): string {
@@ -230,10 +232,12 @@ export class InventoryModal {
       ['Crítico', `${(st.critChance * 100).toFixed(1)}% x${st.critMult.toFixed(1)}`],
       ['Esquiva', `${(st.dodge * 100).toFixed(1)}%`],
       ['Vel. ataque', `${st.attackSpeed.toFixed(2)}/s`],
-      ['Roubo de vida', `${st.lifeSteal}%`],
-      ['Ouro extra', `+${st.goldFind}%`],
+      // bônus somado (o que os itens mostram) + velocidade real depois da curva
+      ['Vel. movimento', `+${Math.round((Math.pow(st.moveSpeed / BALANCE.hero.moveSpeed, 1 / BALANCE.hero.moveSpeedCurve) - 1) * 100)}% · ${Math.round(st.moveSpeed)} px/s`],
+      ['Roubo de vida', `${+st.lifeSteal.toFixed(1)}%`],
+      ['Ouro extra', `+${+st.goldFind.toFixed(1)}%`],
       ['Chance de baú', `+${st.chestChance.toFixed(1)}%`],
-      ['Sorte', String(st.luck)],
+      ['Sorte', String(+st.luck.toFixed(1))],
       ['XP ganho', `+${Math.round((st.xpGain - 1) * 100)}%`],
       ['Resist. veneno', `${Math.round(st.res.poison * 100)}%`],
       ['Resist. fogo', `${Math.round(st.res.burn * 100)}%`],
@@ -256,8 +260,8 @@ export class InventoryModal {
           <span class="attr-points ${hero.statPoints > 0 ? 'has' : ''}">${hero.statPoints} pts</span></div>
         ${ATTRS.map((a) => `
           <div class="attr-row">${icon(a.icon, 24)}<span>${a.name}</span>
-            <span class="val">${hero.attributes[a.key]}</span>
-            <button data-act="attr" data-attr="${a.key}" ${hero.statPoints > 0 ? '' : 'disabled'} title="Gastar 1 ponto">+</button>
+            <span class="val">${hero.attributes[a.key]}${hero.attributes[a.key] >= BALANCE.xp.maxAttribute ? ' (máx)' : ''}</span>
+            <button data-act="attr" data-attr="${a.key}" ${hero.statPoints > 0 && hero.attributes[a.key] < BALANCE.xp.maxAttribute ? '' : 'disabled'} title="Gastar 1 ponto">+</button>
             <span class="hint">${a.hint}</span></div>`).join('')}
       </div>`;
   }
@@ -303,7 +307,7 @@ export class InventoryModal {
       <div class="inv-right">
         <div class="inv-toolbar">
           <h3 class="inv-title">${icon('bag', 12)} Inventário <span class="inv-cap ${full ? 'full' : ''}">${inv.items.length}/${inv.capacity}</span></h3>
-          <button data-act="expand" class="gold" title="Comprar +${LOOT.inventory.perPurchase} espaços" ${this.core.state.economy.gold < expandCost ? 'disabled' : ''}>+${LOOT.inventory.perPurchase} espaços · ${coin()} ${expandCost}</button>
+          <button data-act="expand" class="gold" title="Comprar +${LOOT.inventory.perPurchase} espaços" ${this.core.state.economy.gold < expandCost ? 'disabled' : ''}>+${LOOT.inventory.perPurchase} espaços · ${coin()} ${formatNum(expandCost)}</button>
         </div>
         <div class="inv-toolbar filters">
           <select data-act="filter-slot" title="Filtrar por slot">
@@ -378,14 +382,14 @@ export class InventoryModal {
       const confirm = this.confirmSell === r;
       return `<button data-act="mass-sell" data-rarity="${r}" class="mass-btn${confirm ? ' danger' : ''}" ${list.length ? '' : 'disabled'}>
         <span class="t-${r}">${confirm ? 'Confirmar?' : RARITY_NAMES[r]}</span>
-        <span class="mass-info">${list.length}x · ${coin()} ${gold}</span></button>`;
+        <span class="mass-info">${list.length}x · ${coin()} ${formatNum(gold)}</span></button>`;
     }).join('');
     const sellable = items.filter((i) => !i.locked);
     const total = sellable.reduce((t, i) => t + sellValue(i.ilvl, i.rarity), 0);
     return `
       <details class="inv-card" ${this.cardsOpen.sell ? 'open' : ''}>
         <summary data-act="toggle-card" data-card="sell"><h3>Vender agora</h3>
-          <span class="card-summary">${sellable.length} itens à venda · ${coin()} ${total}</span></summary>
+          <span class="card-summary">${sellable.length} itens à venda · ${coin()} ${formatNum(total)}</span></summary>
         <div class="mass-grid">${rows}</div>
         <div class="opt-help">Vende de uma vez todos os itens daquela raridade. Itens travados (${icon('lock', 12)}) ficam.</div>
       </details>`;
@@ -407,8 +411,8 @@ export class InventoryModal {
         <div class="detail-actions">
           <button data-act="equip" data-id="${item.id}" class="primary">Equipar</button>
           <button data-act="lock" data-id="${item.id}">${icon('lock', 12)} ${item.locked ? 'Soltar' : 'Travar'}</button>
-          <button data-act="sell" data-id="${item.id}" ${item.locked ? 'disabled' : ''}>Vender ${coin()}${sellValue(item.ilvl, item.rarity)}</button>
-          <button data-act="dismantle" data-id="${item.id}" ${item.locked ? 'disabled' : ''}>${icon('hammer', 12)} ${coin()}${dismantleValue(item.ilvl, item.rarity)}</button>
+          <button data-act="sell" data-id="${item.id}" ${item.locked ? 'disabled' : ''}>Vender ${coin()}${formatNum(sellValue(item.ilvl, item.rarity))}</button>
+          <button data-act="dismantle" data-id="${item.id}" ${item.locked ? 'disabled' : ''}>${icon('hammer', 12)} ${coin()}${formatNum(dismantleValue(item.ilvl, item.rarity))}</button>
         </div>
       </div>`;
   }
@@ -452,14 +456,14 @@ export class InventoryModal {
           </div>
           ${maxed
             ? `<button disabled>Máximo</button>`
-            : `<button data-act="buy-upgrade" data-id="${def.id}" class="${afford ? 'gold' : ''}" ${afford ? '' : 'disabled'}>${coin()} ${cost}</button>`}
+            : `<button data-act="buy-upgrade" data-id="${def.id}" class="${afford ? 'gold' : ''}" ${afford ? '' : 'disabled'}>${coin()} ${formatNum(cost)}</button>`}
         </div>`;
     }).join('');
     return `
       <div class="inv-upgrades">
         <div class="upg-bar">
           <h3 class="inv-title">${icon('up', 12)} Upgrades <span class="dim">· permanentes para esta vida</span></h3>
-          <span class="upg-gold">${coin()} ${gold}</span>
+          <span class="upg-gold">${coin()} ${formatNum(gold)}</span>
         </div>
         <div class="upg-list">${rows}</div>
         <div class="set-note">Os upgrades são zerados pelo <b>prestígio</b> — mas os tokens ganhos dão bônus permanente.</div>

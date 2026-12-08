@@ -24,9 +24,13 @@ export function rollRarity(rng: Rng, weights: Record<Rarity, number>, minRarity:
   return picked;
 }
 
-function rollAffixValue(def: AffixDef, ilvl: number, rng: Rng): number {
+/** Velocidade de movimento escala com a raridade: só lendários nível 100 com
+ *  sorteio máximo somam +200% (amuleto 80% + botas 60% + anéis 30% + 30%). */
+export const MOVE_RARITY: Record<Rarity, number> = { common: 0.6, uncommon: 0.7, rare: 0.8, epic: 0.9, legendary: 1 };
+
+function rollAffixValue(def: AffixDef, ilvl: number, rng: Rng, rarity: Rarity = 'legendary'): number {
   const base = def.min + def.perIlvl * ilvl;
-  const value = base + rng.next() * def.max;
+  const value = (base + rng.next() * def.max) * (def.stat === 'moveSpeed' ? MOVE_RARITY[rarity] : 1);
   // arredonda conforme a magnitude do stat (crítico 1 casa decimal, dano inteiro)
   return def.stat === 'critChance' || def.stat === 'dodge' || def.stat === 'lifeSteal' || def.stat === 'chestChance'
     ? Math.round(value * 10) / 10
@@ -44,6 +48,7 @@ export const FAVORED_WEIGHT = 6;
 
 export function rollAffixes(
   rng: Rng, base: ItemBaseDef, ilvl: number, count: number, favored: ReadonlySet<StatKey> = new Set(),
+  rarity: Rarity = 'legendary',
 ): { stat: StatKey; value: number }[] {
   const slotKey: Slot | 'ring' = base.slot;
   const pool = AFFIXES.filter((a) => {
@@ -52,14 +57,15 @@ export function rollAffixes(
     return a.slots.some((s) => s === slotKey || (s === 'ring' && slotKey.startsWith('ring')));
   });
   const out: { stat: StatKey; value: number }[] = [];
-  const usedStats = new Set<StatKey>();
+  // nenhum atributo repete no item: nem entre afixos, nem com o principal
+  const usedStats = new Set<StatKey>([base.mainStat]);
   let guard = 0;
   while (out.length < count && guard < 100) {
     guard++;
     const def = rng.weighted(pool, pool.map((a) => a.weight * (favored.has(a.stat) ? FAVORED_WEIGHT : 1)));
     if (usedStats.has(def.stat)) continue;
     usedStats.add(def.stat);
-    out.push({ stat: def.stat, value: rollAffixValue(def, ilvl, rng) });
+    out.push({ stat: def.stat, value: rollAffixValue(def, ilvl, rng, rarity) });
   }
   return out;
 }
@@ -84,10 +90,10 @@ export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
   const mainValue =
     base.mainStat === 'critChance' || base.mainStat === 'dodge' || base.mainStat === 'lifeSteal' || base.mainStat === 'chestChance'
       ? Math.round((base.base + base.perIlvl * opts.ilvl) * 10) / 10
-      : Math.round(base.base + base.perIlvl * opts.ilvl);
+      : Math.round((base.base + base.perIlvl * opts.ilvl) * (base.mainStat === 'moveSpeed' ? MOVE_RARITY[opts.rarity] : 1));
 
   const affixCount = Math.min(4, LOOT.affixesByRarity[opts.rarity] + (opts.affixBonus ?? 0));
-  const affixes = rollAffixes(rng, base, opts.ilvl, affixCount, opts.favored);
+  const affixes = rollAffixes(rng, base, opts.ilvl, affixCount, opts.favored, opts.rarity);
 
   // id derivado do próprio rng (determinístico por baú/sessão, sem contador global)
   const id = `itm_${Math.floor(rng.next() * 1e9).toString(36)}${Math.floor(rng.next() * 1e9).toString(36)}`;

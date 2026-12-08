@@ -18,7 +18,7 @@ root = os.path.normpath(os.path.join(here, '..', '..'))
 sys.path.insert(0, os.path.join(root, 'tools', 'monsters'))
 import build as mb  # noqa: E402
 
-BODY_H = 72  # altura do corpo em pixels de arte (x1.5 no manifesto = mesma altura do cavaleiro antigo)
+BODY_H = 54  # altura do corpo em pixels de arte (x2 no manifesto = 108, mesma altura de antes)
 # (zip, hash, frames de referência p/ altura/centro)
 PARTS = [
     ('download (4).zip', 'd4ee6b27', [0, 1, 2, 3]),  # parado C
@@ -41,6 +41,7 @@ def main():
     sheet = Image.new('RGBA', (FW * len(frames), FH))
     for i, (im, ox, oy) in enumerate(frames):
         sheet.alpha_composite(im.crop((0, 0, im.width, min(im.height, -oy))), (i * FW + FW // 2 + ox, FH + oy))
+    sheet = mb.snap(sheet)
     out = os.path.join(root, 'public', 'assets')
     sheet.save(os.path.join(out, 'hero_knight_v2.png'))
     # retrato do inventário: frame 0 recortado no corpo

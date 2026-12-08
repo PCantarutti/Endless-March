@@ -18,6 +18,7 @@ const ATTACK_EFFECT: Partial<Record<string, ResistKind[]>> = {
 };
 const SPECIAL_EFFECT: Partial<Record<BossSpecial, ResistKind[]>> = {
   plague: ['poison', 'bleed'], quake: ['stun'], inferno: ['burn'], frostNova: ['chill'],
+  iceRain: ['chill'], meteor: ['burn'], acidRain: ['poison'], lightning: ['stun'],
 };
 
 /** Resistências contra os efeitos que os inimigos do bioma da fase aplicam. */

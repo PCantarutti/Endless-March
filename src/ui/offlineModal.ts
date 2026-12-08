@@ -3,6 +3,7 @@
 // a aba estava fechada/em segundo plano) ou aviso de save corrompido.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { formatNum } from './hud';
 import type { OfflineSummary } from '../core/offline';
 import { icon, chestIcon } from './pixelIcons';
 
@@ -40,7 +41,7 @@ export function showWelcomeModal(info: WelcomeInfo): void {
         <div class="welcome-grid">
           <div>${icon('sword', 24)}<span><b>${s.kills}</b> abates</span></div>
           <div>${icon('flag', 24)}<span><b>${s.stagesCleared}</b> fases</span></div>
-          <div>${icon('coin', 24)}<span><b>${s.goldGained}</b> ouro</span></div>
+          <div>${icon('coin', 24)}<span><b>${formatNum(s.goldGained)}</b> ouro</span></div>
           <div>${icon('star', 24)}<span><b>${s.xpGained}</b> XP</span></div>
           <div>${icon('up', 24)}<span><b>${s.levelsGained > 0 ? '+' + s.levelsGained : s.levelsGained}</b> níveis</span></div>
           <div>${chestIcon('common', 24)}<span><b>${s.chestsCommon + s.chestsRare}</b> baús (${s.chestsRare} raros)</span></div>

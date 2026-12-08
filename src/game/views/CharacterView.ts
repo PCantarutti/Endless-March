@@ -33,6 +33,8 @@ export class CharacterView {
   private animated: boolean;
   /** velocidade do jogo (1x/2x/4x): as animações reais acompanham */
   animSpeed = 1;
+  /** multiplicador só da animação de andar (velocidade de movimento) */
+  walkScale = 1;
   private animTs = 1;
   private hpBg: Phaser.GameObjects.Rectangle;
   private hpFill: Phaser.GameObjects.Rectangle;
@@ -58,6 +60,20 @@ export class CharacterView {
   private hitTintOnly: boolean;
   private attackCount = 0;
   private hitTimer?: Phaser.Time.TimerEvent;
+
+  /** Ponto do corpo em fração da altura (0 = pé, 1 = topo), em coords de mundo.
+   *  fx: fração da largura para a FRENTE (lado para onde olha). */
+  bodyPoint(fy: number, fx = 0): { x: number; y: number } {
+    return {
+      x: this.sprite.x + this.facing * this.spriteW * this.scaleVal * fx,
+      y: this.baseY - this.spriteH * this.scaleVal * fy,
+    };
+  }
+
+  /** Altura do corpo na tela (px, já com escala). */
+  bodyHeight(): number {
+    return this.spriteH * this.scaleVal;
+  }
 
   constructor(
     scene: Phaser.Scene,
@@ -239,7 +255,7 @@ export class CharacterView {
 
   /** Mesma máquina de estados, mas com os frames desenhados (sem tweens de pose). */
   private playAnimated(next: ViewState, ts: number, onImpact?: () => void): void {
-    this.animTs = next === 'attack' ? ts : 1;
+    this.animTs = next === 'attack' ? ts : next === 'walk' ? this.walkScale : 1;
     const speed = this.animSpeed * this.animTs;
     const a = this.playAnim(next, next !== 'idle' && next !== 'walk');
     const dur = a ? a.frames / a.fps / speed : 0.3;   // segundos REAIS (timers/tweens)
@@ -303,6 +319,7 @@ export class CharacterView {
     const back = -this.facing * (this.spriteW * this.scaleVal) / 2;
     const px = this.worldX + back + this.lunge;
     const py = this.animated ? this.baseY : this.baseY - Math.abs(Math.sin(this.bob)) * (this.state === 'walk' ? 3 : 0.8);
+    if (this.state === 'walk') this.animTs = this.walkScale;
     if (this.animated) this.sprite.anims.timeScale = this.animSpeed * this.animTs;
 
     this.sprite.x = px;

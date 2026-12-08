@@ -84,6 +84,14 @@ describe('Valor de venda/desmanche por raridade', () => {
     }
   });
 
+  it('preço do lendário: nível 1 = 2.000, nível 100 = 120.000, sobe a cada nível', () => {
+    expect(sellValue(1, 'legendary')).toBe(2000);
+    expect(sellValue(100, 'legendary')).toBe(120000);
+    for (const r of RARITY_ORDER) {
+      for (let l = 2; l <= 100; l++) expect(sellValue(l, r as Rarity)).toBeGreaterThan(sellValue(l - 1, r as Rarity));
+    }
+  });
+
   it('valor mínimo de venda segue positivo em qualquer item', () => {
     for (const r of RARITY_ORDER) {
       expect(sellValue(1, r as Rarity)).toBeGreaterThanOrEqual(1);

@@ -129,7 +129,8 @@ describe('Inventário e equipamento no GameCore', () => {
     expect(core.state.equipment.weapon).toBe(item);
     const bonus = (item.mainStat.stat === 'damage' ? item.mainStat.value : 0)
       + item.affixes.filter((a) => a.stat === 'damage').reduce((s, a) => s + a.value, 0);
-    if (bonus > 0) expect(core.getStats().damage).toBe(dmgBefore + bonus);
+    const pct = item.affixes.filter((a) => a.stat === 'damagePct').reduce((s, a) => s + a.value, 0);
+    if (bonus > 0) expect(core.getStats().damage).toBe(Math.round((dmgBefore + bonus) * (1 + pct / 100)));
     // hp pode ter subido por afixo de hp
     const hpBonus = (item.mainStat.stat === 'hp' ? item.mainStat.value : 0)
       + item.affixes.filter((a) => a.stat === 'hp').reduce((s, a) => s + a.value, 0);
@@ -244,7 +245,7 @@ describe('Inventário e equipamento no GameCore', () => {
     const core = new GameCore(createNewGame('expand'));
     const capBefore = core.state.inventory.capacity;
     expect(core.expandInventory()).toBe(false); // sem ouro
-    core.state.economy.gold = 10_000;
+    core.state.economy.gold = 1_000_000;
     expect(core.expandInventory()).toBe(true);
     expect(core.state.inventory.capacity).toBe(capBefore + LOOT.inventory.perPurchase);
     expect(core.expandInventoryCost()).toBeGreaterThan(LOOT.inventory.baseCost);

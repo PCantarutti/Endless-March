@@ -5,12 +5,12 @@ Converte as artes dos inimigos (JPG, fundo branco) em sprites pixel art para o j
 
 Para cada inimigo de MAPPING: remove o fundo branco (flood fill a partir das
 bordas), recorta, reduz para a altura-alvo em pixels de arte (o jogo mostra os
-inimigos em escala 1.5, a mesma densidade do cavaleiro), limpa o alfa, reduz a
+inimigos em escala 2, a mesma densidade do cavaleiro), limpa o alfa, reduz a
 paleta e salva em public/assets/enemies/<id>.png olhando para a DIREITA (a view
 espelha quem anda pra esquerda). FLIP marca as artes que vieram olhando para a
 esquerda.
 
-A altura-alvo vem do tamanho do inimigo no manifesto (h * 2 * SIZE / 1.5): 40%
+A altura-alvo vem do tamanho do inimigo no manifesto (h * 2 * SIZE / DISPLAY_SCALE): 40%
 maiores que os antigos sprites gerados em código (mais pixels, arte mais nítida).
 """
 import os
@@ -83,9 +83,9 @@ FLIP = {
     'wraith_knight',
 }
 
-DISPLAY_SCALE = 1.5   # escala no jogo (igual ao cavaleiro)
+DISPLAY_SCALE = 2   # escala no jogo (igual ao cavaleiro; inteira)
 COLORS = 32           # cores por sprite depois da redução
-MIN_H = 36            # altura mínima (arte): bichos pequenos ficavam ilegíveis
+MIN_H = 27            # altura mínima (arte): bichos pequenos ficavam ilegíveis
 SIZE = 1.4            # maiores que a caixa do manifesto: mais pixels = arte mais nítida
 
 

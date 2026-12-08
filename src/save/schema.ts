@@ -9,7 +9,7 @@ import { SLOTS, RARITY_ORDER } from '../core/types';
 import type { Slot as SlotT, Rarity as RarityT } from '../core/types';
 
 const StatKey = z.enum([
-  'damage', 'hp', 'armor', 'critChance', 'critMult', 'dodge', 'attackSpeed',
+  'damage', 'damagePct', 'hp', 'armor', 'critChance', 'critMult', 'dodge', 'attackSpeed',
   'lifeSteal', 'goldFind', 'chestChance', 'luck', 'moveSpeed', 'xpGain',
   'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes',
 ]);
@@ -59,6 +59,7 @@ const GameState = z.object({
     highestStage: z.number().int().min(1),
     retryFromStart: z.boolean(),
     endlessBest: z.number().int().min(0),
+    bestTimes: z.record(z.string(), z.number().min(0)).optional(),
   }),
   economy: z.object({
     gold: z.number().min(0),

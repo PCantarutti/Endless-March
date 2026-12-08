@@ -3,9 +3,10 @@
 // e a migração v2→v3 do save.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { CoreEvent } from '../core/events';
 import { describe, it, expect } from 'vitest';
 import { GameCore, createNewGame } from '../core/GameCore';
-import { computeHeroStats } from '../core/formulas';
+import { computeHeroStats, pointsForLevel } from '../core/formulas';
 import { UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { BALANCE } from '../config/balance';
 import { migrateSave } from '../save/migrate';
@@ -18,12 +19,12 @@ function fresh(seed = 'prog'): GameCore {
 describe('Upgrades (comprar com ouro)', () => {
   it('compra desconta o ouro, sobe o nível e aumenta o dano', () => {
     const core = fresh('upg-dano');
-    core.state.economy.gold = 1000;
+    core.state.economy.gold = 10_000_000;
     const before = core.getStats().damage;
     expect(core.buyUpgrade('damage')).toBe(true);
     expect(core.upgradeLevel('damage')).toBe(1);
-    expect(core.getStats().damage).toBe(before + 2); // +2 por nível (formulas.ts)
-    expect(core.state.economy.gold).toBe(1000 - upgradeCost(UPGRADE_BY_ID.damage, 0));
+    expect(core.getStats().damage).toBe(Math.round(before * 1.05)); // +5% do total por nível (formulas.ts)
+    expect(core.state.economy.gold).toBe(10_000_000 - upgradeCost(UPGRADE_BY_ID.damage, 0));
   });
 
   it('sem ouro não compra (nada muda)', () => {
@@ -34,13 +35,13 @@ describe('Upgrades (comprar com ouro)', () => {
   });
 
   it('custo cresce a cada nível', () => {
-    expect(upgradeCost(UPGRADE_BY_ID.hp, 1)).toBe(Math.round(60 * 1.32));
+    expect(upgradeCost(UPGRADE_BY_ID.hp, 1)).toBe(Math.round(165 * 4));
     expect(upgradeCost(UPGRADE_BY_ID.hp, 3)).toBeGreaterThan(upgradeCost(UPGRADE_BY_ID.hp, 2));
   });
 
   it('velocidade de ataque tem teto (maxLevel)', () => {
     const core = fresh('upg-teto');
-    core.state.economy.gold = 10_000_000;
+    core.state.economy.gold = 1e15; // 30 níveis custam ~20 bilhões
     for (let i = 0; i < 30; i++) expect(core.buyUpgrade('attackSpeed')).toBe(true);
     expect(core.isUpgradeMaxed('attackSpeed')).toBe(true);
     expect(core.buyUpgrade('attackSpeed')).toBe(false);
@@ -55,7 +56,7 @@ describe('Upgrades (comprar com ouro)', () => {
 
   it('emite upgrade.bought + state.dirty no próximo tick', () => {
     const core = fresh('upg-evento');
-    core.state.economy.gold = 1000;
+    core.state.economy.gold = 10_000_000;
     core.buyUpgrade('hp');
     const ev = core.tick(1 / 30);
     expect(ev.some((e) => e.type === 'upgrade.bought' && e.upgrade === 'hp' && e.level === 1)).toBe(true);
@@ -175,5 +176,47 @@ describe('Migração de save v2 → v3 (prestígio)', () => {
     expect(res.data.version).toBe(3);
     expect(res.data.state.economy.prestigeClaimed).toBe(0);
     expect(res.data.state.seed).toBe(core.state.seed);
+  });
+});
+
+describe('tempo recorde da fase', () => {
+  it('grava o tempo no fim da fase e só troca por um menor', () => {
+    const core = new GameCore(createNewGame('recorde'));
+    let done: { time?: number; record?: boolean } | undefined;
+    for (let i = 0; i < 60 * 60 * 10 && !done; i++) {
+      core.state.hero.hp = core.getStats().maxHp;
+      done = core.tick(1 / 60).find((e) => e.type === 'stage.completed') as typeof done;
+    }
+    expect(done?.record).toBe(true);
+    expect(done!.time!).toBeGreaterThan(0);
+    expect(core.bestTime(1)).toBe(done!.time);
+    // fase repetida mais lenta: não é recorde, mantém o melhor
+    core.world.stageTime = done!.time! + 10;
+    const ev: CoreEvent[] = [];
+    core['completeStage'](ev);
+    expect(ev.find((e) => e.type === 'stage.completed')).toMatchObject({ record: false });
+    expect(core.bestTime(1)).toBe(done!.time);
+  });
+});
+
+describe('Tetos: nível 100 e atributos 100', () => {
+  it('nível para em 100 e o XP para de acumular', () => {
+    const core = new GameCore(createNewGame('cap-lvl'));
+    core.state.hero.level = 99;
+    core.state.hero.xp = 0;
+    (core as unknown as { grantXp: (n: number, ev: unknown[]) => void }).grantXp(1e30, []);
+    expect(core.state.hero.level).toBe(BALANCE.xp.maxLevel);
+    expect(core.state.hero.xp).toBe(0);
+  });
+
+  it('pontos do nível 2 ao 100 = exatamente o que os 4 atributos precisam (nada sobra), e nenhum passa de 100', () => {
+    let total = 0;
+    for (let l = 2; l <= BALANCE.xp.maxLevel; l++) total += pointsForLevel(l);
+    expect(total).toBe(4 * (BALANCE.xp.maxAttribute - 5));
+    const core = new GameCore(createNewGame('cap-attr'));
+    core.state.hero.statPoints = 1000;
+    for (let i = 0; i < 200; i++) core.spendStatPoint('forca');
+    expect(core.state.hero.attributes.forca).toBe(BALANCE.xp.maxAttribute);
+    expect(core.spendStatPoint('forca')).toBe(false);
   });
 });

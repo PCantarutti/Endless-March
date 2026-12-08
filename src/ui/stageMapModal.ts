@@ -300,8 +300,9 @@ export class StageMapModal {
   show(): void {
     this.open = true;
     const cur = this.core.state.progress.stage;
-    this.tab = isEndless(cur) ? -1 : stageInfo(cur).biomeIndex;
-    this.selected = isEndless(cur) ? STANDARD_TOTAL : cur;
+    const lab = this.core.inLab();
+    this.tab = lab ? -2 : isEndless(cur) ? -1 : stageInfo(cur).biomeIndex;
+    this.selected = lab ? this.core.state.progress.highestStage : isEndless(cur) ? STANDARD_TOTAL : cur;
     this.scrollToSel = true;
     this.overlay.hidden = false;
     this.render();
@@ -314,7 +315,10 @@ export class StageMapModal {
 
   /** volta do ciclo mostrada: a da fase atual */
   private loop(): number {
-    return stageInfo(this.core.state.progress.stage).loop;
+    // no ∞ o "ciclo" calculado pela fase passava de 0 e as abas de bioma levavam
+    // de volta ao infinito (fase 121+) em vez dos mapas padrão
+    const cur = this.core.state.progress.stage;
+    return isEndless(cur) ? 0 : stageInfo(cur).loop;
   }
 
   private render(): void {
@@ -329,7 +333,9 @@ export class StageMapModal {
         + `${locked ? icon('lock', 12) + ' ' : ''}${i + 1}. ${b.name}</button>`;
     }).join('')
       + `<button data-tab="-1" class="${this.tab === -1 ? 'active' : ''} ${endlessUnlocked ? '' : 'disabled'}">`
-      + `${endlessUnlocked ? '' : icon('lock', 12) + ' '}∞. Infinito</button>`;
+      + `${endlessUnlocked ? '' : icon('lock', 12) + ' '}∞. Infinito</button>`
+      // campo de treino (ferramenta de dev: o painel de spawn só existe em DEV)
+      + (import.meta.env.DEV ? `<button data-tab="-2" class="${this.tab === -2 ? 'active' : ''}">Campo de treino</button>` : '');
 
     const header = `
       <header class="inv-head">
@@ -341,6 +347,18 @@ export class StageMapModal {
 
     if (this.tab === -1) {
       panel.innerHTML = header + this.endlessHtml();
+      return;
+    }
+    if (this.tab === -2) {
+      panel.innerHTML = header + `
+        <div class="map-scroll"><div class="endless-box">
+          <div class="map-title">Campo de treino</div>
+          <p>Mapa de validação: escolha qualquer inimigo no painel e ele ataca o herói sem parar.
+             Vida infinita, ataque do herói e dos inimigos ligam e desligam no painel.</p>
+          <p class="muted">Nada aqui dá ouro, XP, baú ou item.</p>
+          ${this.core.inLab() ? '<p class="muted">Você está no campo de treino.</p>'
+            : '<button class="gold" data-act="enter-training">Ir para o campo de treino</button>'}
+        </div></div>`;
       return;
     }
 
@@ -443,13 +461,17 @@ export class StageMapModal {
       if (this.core.travelToStage(this.selected)) this.close();
       return;
     }
+    if (btn.dataset.act === 'enter-training') {
+      if (this.core.enterDevLab()) this.close();
+      return;
+    }
     if (btn.dataset.act === 'enter-endless') {
       if (this.core.travelToStage(STANDARD_TOTAL + 1)) this.close();
       return;
     }
     if (btn.dataset.tab) {
       const next = Number(btn.dataset.tab);
-      if (next === -1) { this.tab = -1; this.render(); return; }
+      if (next < 0) { this.tab = next; this.render(); return; }
       this.tab = next;
       const { stage: cur, highestStage: top } = this.core.state.progress;
       const first = firstStageOfBiome(this.tab, this.loop());

@@ -9,7 +9,7 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 
 export type StatKey =
-  | 'damage' | 'hp' | 'armor' | 'critChance' | 'critMult'
+  | 'damage' | 'damagePct' | 'hp' | 'armor' | 'critChance' | 'critMult'
   | 'dodge' | 'attackSpeed' | 'lifeSteal' | 'goldFind' | 'chestChance'
   | 'luck' | 'moveSpeed' | 'xpGain'
   // resistências (%): reduzem efeitos negativos dos inimigos
@@ -25,7 +25,8 @@ export type AttackKind = 'melee' | 'ranged' | 'aoe' | 'buff' | 'poison' | 'bleed
 
 /** Ataques especiais dos chefões (fase 15 de cada bioma). 'enrage' é passivo:
  *  dispara sozinho quando o chefão cai abaixo de 50% de HP. */
-export type BossSpecial = 'slam' | 'quake' | 'summon' | 'drain' | 'plague' | 'inferno' | 'frostNova' | 'enrage';
+export type BossSpecial = 'slam' | 'quake' | 'summon' | 'drain' | 'plague' | 'inferno' | 'frostNova' | 'enrage'
+  | 'iceRain' | 'meteor' | 'acidRain' | 'lightning';
 
 /** burn = queimadura (dano de fogo rápido); chill = congelamento (power = % a menos de vel. de ataque) */
 export type StatusEffectType = 'poison' | 'bleed' | 'burn' | 'chill' | 'stun' | 'shield' | 'buffDamage';
@@ -97,6 +98,8 @@ export interface ProgressState {
   retryFromStart: boolean;
   /** melhor fase ∞ já alcançada (salvo na morte e no clear); 0 = nunca foi */
   endlessBest: number;
+  /** melhor tempo (s de jogo) por fase; opcional = saves antigos valem sem migração */
+  bestTimes?: Record<string, number>;
 }
 
 export interface EconomyState {
@@ -176,6 +179,8 @@ export interface WorldState {
   /** tempo desde o último dano sofrido pelo herói (pra regen) */
   sinceHit: number;
   nextUid: number;
+  /** segundos de jogo desde o início da fase (sem contar pausa de fim e respawn) */
+  stageTime: number;
 }
 
 export interface SaveData {

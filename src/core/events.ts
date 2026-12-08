@@ -18,7 +18,7 @@ export type CoreEvent =
   | { type: 'wave.cleared'; wave: number; totalWaves: number }
   | { type: 'stage.started'; stage: number }
   | { type: 'boss.special'; uid: number; name: string }
-  | { type: 'stage.completed'; stage: number }
+  | { type: 'stage.completed'; stage: number; time?: number; record?: boolean }
   | { type: 'chest.dropped'; kind: 'common' | 'rare'; stage: number }
   | { type: 'item.gained'; item: ItemInstance }
   | { type: 'item.equipped'; item: ItemInstance; slot: Slot }

@@ -179,7 +179,7 @@ function monsterChar(id: string, m: MonsterMeta): CharacterDef {
   return {
     source: { kind: 'spritesheet', file: `assets/monsters/${id}.png`, frameWidth: m.fw, frameHeight: m.fh },
     anchor: { x: 0.5, y: 1 },
-    scale: 1.5, // mesma densidade de pixel do cavaleiro
+    scale: 2, // mesma densidade de pixel do cavaleiro (inteira: 1.5 deixava pixels desiguais)
     hitbox: m.hitbox,
     animations: {
       idle: { frames: [8], fps: 4, loop: true },
@@ -198,15 +198,15 @@ export const manifest: AssetManifest = {
   version: 1,
 
   characters: {
-    // Cavaleiro v2: public/assets/hero_knight_v2.png, 20 frames 94x73, pés na última
+    // Cavaleiro v2: public/assets/hero_knight_v2.png, 20 frames 70x55, pés na última
     // linha. Gerada por tools/knight/build_v2.py (parado C, andar B, ataques A/B, morte B).
     // A versão anterior (hero_knight.png, 33 frames 96x112, tools/knight/build.py) fica no repo.
     'hero.knight': {
-      source: { kind: 'spritesheet', file: 'assets/hero_knight_v2.png', frameWidth: 94, frameHeight: 73 },
+      source: { kind: 'spritesheet', file: 'assets/hero_knight_v2.png', frameWidth: 70, frameHeight: 55 },
       anchor: { x: 0.5, y: 1 },
-      scale: 1.5,
+      scale: 2,
       // largura/altura do CORPO (não do frame): usada p/ barra de HP e distância de combate
-      hitbox: { w: 56, h: 72 },
+      hitbox: { w: 42, h: 54 },
       animations: {
         idle: { frames: [0, 1, 2, 3], fps: 5, loop: true },
         walk: { frames: [4, 5, 6, 7], fps: 6, loop: true },
@@ -366,5 +366,5 @@ export const ENEMY_ART = [
 for (const id of ENEMY_ART) {
   const def = manifest.characters[`enemy.${id}`];
   // quem tem animação (monsters.json) usa a spritesheet; a arte estática é só reserva
-  if (def && !(id in monsters)) Object.assign(def, { image: `assets/enemies/${id}.png`, scale: 1.5 });
+  if (def && !(id in monsters)) Object.assign(def, { image: `assets/enemies/${id}.png`, scale: 2 });
 }

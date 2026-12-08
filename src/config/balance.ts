@@ -21,8 +21,16 @@ export const BALANCE = {
     baseDodge: 0.02,
     /** Intervalo base entre ataques, em segundos. */
     baseAttackInterval: 1.1,
-    /** Pixels por segundo que o herói anda (velocidade base; +agilidade melhora). */
-    moveSpeed: 70,
+    /** Pixels por segundo que o herói anda (velocidade base; +agilidade melhora).
+     *  198 = o antigo +100% (70 × 2^1,5): a base antiga era lenta demais. */
+    moveSpeed: 198,
+    /** Velocidade em que a animação de andar foi desenhada (passos 1x). */
+    walkAnimSpeed: 70,
+    /** Curva do bônus de velocidade: (1 + bônus%)^curva. 1,5 → +100% = 2,8x, +300% = 8x
+     *  (linear deixava +300% lento demais na tela). */
+    moveSpeedCurve: 1.5,
+    /** Teto do bônus somado de velocidade de movimento (agilidade + upgrade + itens), em %. */
+    moveSpeedMaxPct: 300,
     /** Distância em px em que o herói para pra lutar. */
     attackRange: 26,
     /** Alcançe dos inimigos à distância. */
@@ -56,15 +64,32 @@ export const BALANCE = {
   xp: {
     /** XP necessário pro nível 2: base * growth^(level-1). */
     base: 25,
-    growth: 1.32,
+    growth: 1.21,
+    /** nível máximo do herói */
+    maxLevel: 100,
+    /** pontos de atributo: 4 por nível até o 84 e 3 depois → 83×4 + 16×3 = 380,
+     *  exatamente os 4 atributos de 5 a 100 no nível 100 (nada sobra) */
+    pointsPerLevel: 4,
+    pointsPerLevelLate: 3,
+    lateFromLevel: 85,
+    /** teto de cada atributo */
+    maxAttribute: 100,
   },
 
   /** Escalonamento por fase (15 fases por bioma). */
   procedural: {
     /** HP do inimigo = base * hpGrowth^(fase-1). */
     hpGrowth: 1.07,
+    /** a partir do mapa 5 a vida quase não cresce mais: o herói no máximo
+     *  (5.900 de dano, sem crítico) mata um comum do mapa 8 em ~6 golpes. A dificuldade do fim
+     *  vem do dano dos inimigos, não de esponjas de vida. */
+    hpLateFrom: 61,
+    hpGrowthLate: 1.0161,
     /** Dano do inimigo = base * dmgGrowth^(fase-1). */
-    dmgGrowth: 1.05,
+    dmgGrowth: 1.04,
+    /** a partir da fase do hpLateFrom o dano cresce mais rápido: a dificuldade do fim
+     *  é sobreviver (golpes fortes), não matar esponjas de vida */
+    dmgGrowthLate: 1.0716,
   },
 
   /** Estrutura das fases */
@@ -75,7 +100,7 @@ export const BALANCE = {
     /** inimigos por onda = 2 + faseNoBioma/4 + volta (até maxPerWave) */
     maxPerWave: 6,
     /** multiplicadores do chefão (fase 15) e do mini-chefe (fim das outras) */
-    boss: { hp: 10, dmg: 2 },
+    boss: { hp: 4.5, dmg: 2 },
     elite: { hp: 4, dmg: 1.5 },
     /** segundos entre ataques especiais do chefão */
     specialEvery: 7,
@@ -83,9 +108,11 @@ export const BALANCE = {
 
   /** Ouro */
   gold: {
-    /** Ouro por kill = (base + porFase * fase) * variação. */
-    base: 3,
-    perStage: 1.5,
+    /** Ouro por kill = (base + porFase * fase) * mult * variação.
+     *  Meta: ~5 mil acumulados na fase 1-5 e ~1 milhão perto do bioma 5 (fase 61). */
+    base: 10,
+    perStage: 0.05,
+    mult: 4,
     variance: 0.3,
     /** Chance de dropar baú comum. */
     chestDropChance: 0.03,

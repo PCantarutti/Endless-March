@@ -1,425 +1,425 @@
 {
  "abyss_slime": {
   "attackFps": 8.89,
-  "fh": 39,
+  "fh": 29,
+  "fw": 52,
+  "hitbox": {
+   "h": 27,
+   "w": 26
+  }
+ },
+ "bandit": {
+  "attackFps": 8.89,
+  "fh": 50,
+  "fw": 74,
+  "hitbox": {
+   "h": 48,
+   "w": 46
+  }
+ },
+ "bog_slime": {
+  "attackFps": 8.89,
+  "fh": 29,
+  "fw": 42,
+  "hitbox": {
+   "h": 27,
+   "w": 30
+  }
+ },
+ "bone_spider": {
+  "attackFps": 8.89,
+  "fh": 28,
+  "fw": 42,
+  "hitbox": {
+   "h": 27,
+   "w": 30
+  }
+ },
+ "boss_bog_golem": {
+  "attackFps": 8.89,
+  "fh": 88,
+  "fw": 118,
+  "hitbox": {
+   "h": 87,
+   "w": 84
+  }
+ },
+ "boss_demon_lord": {
+  "attackFps": 8.89,
+  "fh": 82,
+  "fw": 96,
+  "hitbox": {
+   "h": 81,
+   "w": 79
+  }
+ },
+ "boss_frost_titan": {
+  "attackFps": 8.89,
+  "fh": 90,
+  "fw": 130,
+  "hitbox": {
+   "h": 90,
+   "w": 84
+  }
+ },
+ "boss_goblin_king": {
+  "attackFps": 8.89,
+  "fh": 76,
+  "fw": 82,
+  "hitbox": {
+   "h": 73,
+   "w": 70
+  }
+ },
+ "boss_golem_ancient": {
+  "attackFps": 8.89,
+  "fh": 89,
+  "fw": 138,
+  "hitbox": {
+   "h": 84,
+   "w": 86
+  }
+ },
+ "boss_lich": {
+  "attackFps": 8.89,
+  "fh": 80,
+  "fw": 104,
+  "hitbox": {
+   "h": 78,
+   "w": 73
+  }
+ },
+ "boss_sand_wraith": {
+  "attackFps": 8.89,
+  "fh": 74,
+  "fw": 100,
+  "hitbox": {
+   "h": 73,
+   "w": 63
+  }
+ },
+ "boss_void_demon": {
+  "attackFps": 8.89,
+  "fh": 86,
+  "fw": 124,
+  "hitbox": {
+   "h": 84,
+   "w": 77
+  }
+ },
+ "cave_bat": {
+  "attackFps": 9.7,
+  "fh": 28,
+  "fw": 46,
+  "hitbox": {
+   "h": 27,
+   "w": 28
+  }
+ },
+ "cave_spider": {
+  "attackFps": 8.89,
+  "fh": 30,
+  "fw": 42,
+  "hitbox": {
+   "h": 27,
+   "w": 33
+  }
+ },
+ "cobra": {
+  "attackFps": 10.67,
+  "fh": 29,
+  "fw": 40,
+  "hitbox": {
+   "h": 27,
+   "w": 29
+  }
+ },
+ "crypt_worm": {
+  "attackFps": 8.89,
+  "fh": 28,
+  "fw": 48,
+  "hitbox": {
+   "h": 28,
+   "w": 28
+  }
+ },
+ "dark_acolyte": {
+  "attackFps": 8.89,
+  "fh": 51,
+  "fw": 54,
+  "hitbox": {
+   "h": 48,
+   "w": 39
+  }
+ },
+ "dune_stalker": {
+  "attackFps": 9.7,
+  "fh": 46,
+  "fw": 68,
+  "hitbox": {
+   "h": 45,
+   "w": 36
+  }
+ },
+ "firebat": {
+  "attackFps": 10.67,
+  "fh": 30,
+  "fw": 36,
+  "hitbox": {
+   "h": 27,
+   "w": 29
+  }
+ },
+ "flame_knight": {
+  "attackFps": 8.89,
+  "fh": 53,
+  "fw": 72,
+  "hitbox": {
+   "h": 53,
+   "w": 42
+  }
+ },
+ "frost_mage": {
+  "attackFps": 8.89,
+  "fh": 48,
   "fw": 70,
+  "hitbox": {
+   "h": 48,
+   "w": 45
+  }
+ },
+ "frost_shard": {
+  "attackFps": 8.89,
+  "fh": 37,
+  "fw": 40,
+  "hitbox": {
+   "h": 36,
+   "w": 33
+  }
+ },
+ "ghoul": {
+  "attackFps": 8.89,
+  "fh": 50,
+  "fw": 72,
+  "hitbox": {
+   "h": 48,
+   "w": 47
+  }
+ },
+ "goblin_scout": {
+  "attackFps": 10.67,
+  "fh": 42,
+  "fw": 80,
+  "hitbox": {
+   "h": 39,
+   "w": 42
+  }
+ },
+ "grave_bat": {
+  "attackFps": 10.67,
+  "fh": 28,
+  "fw": 34,
+  "hitbox": {
+   "h": 27,
+   "w": 29
+  }
+ },
+ "ice_elemental": {
+  "attackFps": 8.89,
+  "fh": 49,
+  "fw": 68,
+  "hitbox": {
+   "h": 48,
+   "w": 48
+  }
+ },
+ "ice_wolf": {
+  "attackFps": 8.89,
+  "fh": 28,
+  "fw": 34,
+  "hitbox": {
+   "h": 28,
+   "w": 30
+  }
+ },
+ "imp": {
+  "attackFps": 8.89,
+  "fh": 37,
+  "fw": 52,
   "hitbox": {
    "h": 36,
    "w": 35
   }
  },
- "bandit": {
-  "attackFps": 8.89,
-  "fh": 66,
-  "fw": 96,
-  "hitbox": {
-   "h": 63,
-   "w": 60
-  }
- },
- "bog_slime": {
-  "attackFps": 8.89,
-  "fh": 38,
-  "fw": 48,
-  "hitbox": {
-   "h": 36,
-   "w": 40
-  }
- },
- "bone_spider": {
-  "attackFps": 8.89,
-  "fh": 37,
-  "fw": 46,
-  "hitbox": {
-   "h": 36,
-   "w": 40
-  }
- },
- "boss_bog_golem": {
-  "attackFps": 8.89,
-  "fh": 117,
-  "fw": 128,
-  "hitbox": {
-   "h": 116,
-   "w": 111
-  }
- },
- "boss_demon_lord": {
-  "attackFps": 8.89,
-  "fh": 109,
-  "fw": 128,
-  "hitbox": {
-   "h": 108,
-   "w": 105
-  }
- },
- "boss_frost_titan": {
-  "attackFps": 8.89,
-  "fh": 120,
-  "fw": 132,
-  "hitbox": {
-   "h": 119,
-   "w": 111
-  }
- },
- "boss_goblin_king": {
-  "attackFps": 8.89,
-  "fh": 101,
-  "fw": 108,
-  "hitbox": {
-   "h": 97,
-   "w": 93
-  }
- },
- "boss_golem_ancient": {
-  "attackFps": 8.89,
-  "fh": 119,
-  "fw": 140,
-  "hitbox": {
-   "h": 112,
-   "w": 115
-  }
- },
- "boss_lich": {
-  "attackFps": 8.89,
-  "fh": 108,
-  "fw": 140,
-  "hitbox": {
-   "h": 105,
-   "w": 98
-  }
- },
- "boss_sand_wraith": {
-  "attackFps": 8.89,
-  "fh": 98,
-  "fw": 114,
-  "hitbox": {
-   "h": 97,
-   "w": 83
-  }
- },
- "boss_void_demon": {
-  "attackFps": 8.89,
-  "fh": 115,
-  "fw": 146,
-  "hitbox": {
-   "h": 112,
-   "w": 103
-  }
- },
- "cave_bat": {
-  "attackFps": 9.7,
-  "fh": 38,
-  "fw": 62,
-  "hitbox": {
-   "h": 36,
-   "w": 37
-  }
- },
- "cave_spider": {
-  "attackFps": 8.89,
-  "fh": 40,
-  "fw": 54,
-  "hitbox": {
-   "h": 36,
-   "w": 44
-  }
- },
- "cobra": {
-  "attackFps": 10.67,
-  "fh": 39,
-  "fw": 52,
-  "hitbox": {
-   "h": 36,
-   "w": 38
-  }
- },
- "crypt_worm": {
-  "attackFps": 8.89,
-  "fh": 37,
-  "fw": 48,
-  "hitbox": {
-   "h": 37,
-   "w": 37
-  }
- },
- "dark_acolyte": {
-  "attackFps": 8.89,
-  "fh": 67,
-  "fw": 72,
-  "hitbox": {
-   "h": 63,
-   "w": 51
-  }
- },
- "dune_stalker": {
-  "attackFps": 9.7,
-  "fh": 61,
-  "fw": 80,
-  "hitbox": {
-   "h": 60,
-   "w": 48
-  }
- },
- "firebat": {
-  "attackFps": 10.67,
-  "fh": 39,
-  "fw": 48,
-  "hitbox": {
-   "h": 36,
-   "w": 39
-  }
- },
- "flame_knight": {
-  "attackFps": 8.89,
-  "fh": 71,
-  "fw": 86,
-  "hitbox": {
-   "h": 71,
-   "w": 57
-  }
- },
- "frost_mage": {
-  "attackFps": 8.89,
-  "fh": 64,
-  "fw": 72,
-  "hitbox": {
-   "h": 63,
-   "w": 59
-  }
- },
- "frost_shard": {
-  "attackFps": 8.89,
-  "fh": 50,
-  "fw": 54,
-  "hitbox": {
-   "h": 49,
-   "w": 46
-  }
- },
- "ghoul": {
-  "attackFps": 8.89,
-  "fh": 66,
-  "fw": 78,
-  "hitbox": {
-   "h": 63,
-   "w": 62
-  }
- },
- "goblin_scout": {
-  "attackFps": 10.67,
-  "fh": 56,
-  "fw": 80,
-  "hitbox": {
-   "h": 52,
-   "w": 56
-  }
- },
- "grave_bat": {
-  "attackFps": 10.67,
-  "fh": 37,
-  "fw": 44,
-  "hitbox": {
-   "h": 36,
-   "w": 39
-  }
- },
- "ice_elemental": {
-  "attackFps": 8.89,
-  "fh": 64,
-  "fw": 82,
-  "hitbox": {
-   "h": 63,
-   "w": 63
-  }
- },
- "ice_wolf": {
-  "attackFps": 8.89,
-  "fh": 37,
-  "fw": 44,
-  "hitbox": {
-   "h": 37,
-   "w": 40
-  }
- },
- "imp": {
-  "attackFps": 8.89,
-  "fh": 50,
-  "fw": 70,
-  "hitbox": {
-   "h": 49,
-   "w": 47
-  }
- },
  "lava_slime": {
   "attackFps": 8.89,
-  "fh": 40,
-  "fw": 50,
+  "fh": 30,
+  "fw": 40,
   "hitbox": {
-   "h": 36,
-   "w": 40
+   "h": 27,
+   "w": 30
   }
  },
  "lizardman": {
   "attackFps": 8.89,
-  "fh": 68,
-  "fw": 98,
+  "fh": 51,
+  "fw": 84,
   "hitbox": {
-   "h": 67,
-   "w": 64
+   "h": 50,
+   "w": 48
   }
  },
  "magma_worm": {
   "attackFps": 8.89,
-  "fh": 37,
-  "fw": 56,
+  "fh": 28,
+  "fw": 42,
   "hitbox": {
-   "h": 37,
-   "w": 38
+   "h": 28,
+   "w": 29
   }
  },
  "marsh_bat": {
   "attackFps": 10.67,
-  "fh": 39,
-  "fw": 44,
+  "fh": 29,
+  "fw": 34,
   "hitbox": {
-   "h": 36,
-   "w": 40
+   "h": 27,
+   "w": 30
   }
  },
  "mummy": {
   "attackFps": 8.89,
-  "fh": 69,
-  "fw": 80,
+  "fh": 51,
+  "fw": 58,
   "hitbox": {
-   "h": 67,
-   "w": 56
+   "h": 50,
+   "w": 42
   }
  },
  "poison_mushroom": {
   "attackFps": 8.89,
-  "fh": 46,
-  "fw": 62,
+  "fh": 35,
+  "fw": 48,
   "hitbox": {
-   "h": 45,
-   "w": 42
+   "h": 34,
+   "w": 32
   }
  },
  "rot_mushroom": {
   "attackFps": 8.89,
-  "fh": 50,
-  "fw": 76,
+  "fh": 37,
+  "fw": 56,
   "hitbox": {
-   "h": 49,
-   "w": 43
+   "h": 36,
+   "w": 32
   }
  },
  "sand_scorpion": {
   "attackFps": 8.89,
-  "fh": 41,
-  "fw": 56,
+  "fh": 31,
+  "fw": 44,
   "hitbox": {
-   "h": 36,
-   "w": 39
+   "h": 27,
+   "w": 29
   }
  },
  "sand_wizard": {
   "attackFps": 8.89,
-  "fh": 65,
-  "fw": 70,
+  "fh": 50,
+  "fw": 54,
   "hitbox": {
-   "h": 63,
-   "w": 60
+   "h": 48,
+   "w": 46
   }
  },
  "skeleton": {
   "attackFps": 8.89,
-  "fh": 63,
-  "fw": 78,
+  "fh": 48,
+  "fw": 60,
   "hitbox": {
-   "h": 63,
-   "w": 63
+   "h": 48,
+   "w": 48
   }
  },
  "slime_green": {
   "attackFps": 8.89,
-  "fh": 41,
-  "fw": 48,
+  "fh": 31,
+  "fw": 38,
   "hitbox": {
-   "h": 36,
-   "w": 38
+   "h": 27,
+   "w": 28
   }
  },
  "snow_yeti": {
   "attackFps": 8.89,
-  "fh": 91,
-  "fw": 112,
+  "fh": 68,
+  "fw": 94,
   "hitbox": {
-   "h": 90,
-   "w": 89
+   "h": 67,
+   "w": 66
   }
  },
  "star_elemental": {
   "attackFps": 8.89,
-  "fh": 68,
-  "fw": 84,
+  "fh": 51,
+  "fw": 62,
   "hitbox": {
-   "h": 67,
-   "w": 67
+   "h": 50,
+   "w": 50
   }
  },
  "swamp_cobra": {
   "attackFps": 8.89,
-  "fh": 38,
-  "fw": 44,
+  "fh": 29,
+  "fw": 34,
   "hitbox": {
-   "h": 36,
-   "w": 37
+   "h": 27,
+   "w": 27
   }
  },
  "void_shard": {
   "attackFps": 8.89,
-  "fh": 50,
-  "fw": 58,
+  "fh": 37,
+  "fw": 42,
   "hitbox": {
-   "h": 49,
-   "w": 32
+   "h": 36,
+   "w": 24
   }
  },
  "void_spider": {
   "attackFps": 8.89,
-  "fh": 43,
-  "fw": 62,
+  "fh": 32,
+  "fw": 48,
   "hitbox": {
-   "h": 36,
-   "w": 42
+   "h": 27,
+   "w": 31
   }
  },
  "void_wolf": {
   "attackFps": 9.7,
-  "fh": 42,
-  "fw": 70,
+  "fh": 32,
+  "fw": 54,
   "hitbox": {
-   "h": 37,
-   "w": 52
+   "h": 28,
+   "w": 39
   }
  },
  "wolf_gray": {
   "attackFps": 8.89,
-  "fh": 37,
-  "fw": 60,
+  "fh": 28,
+  "fw": 46,
   "hitbox": {
-   "h": 37,
-   "w": 49
+   "h": 28,
+   "w": 37
   }
  },
  "wraith_knight": {
   "attackFps": 8.89,
-  "fh": 72,
-  "fw": 102,
+  "fh": 54,
+  "fw": 76,
   "hitbox": {
-   "h": 71,
-   "w": 65
+   "h": 53,
+   "w": 48
   }
  }
 }

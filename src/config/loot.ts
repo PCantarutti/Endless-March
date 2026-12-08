@@ -29,7 +29,8 @@ export const LOOT = {
     /** baú raro (garantido no fim da fase): mínimo incomum, épico real, lendário pequeno */
     rare: {
       items: 2,
-      rarityWeights: { common: 0, uncommon: 52, rare: 30, epic: 13, legendary: 5 },
+      // fim de fase garantido: sorte constante (menos depende de baú aleatório)
+      rarityWeights: { common: 0, uncommon: 35, rare: 35, epic: 20, legendary: 10 },
       minRarity: 'uncommon',
       affixBonus: 1,
     } satisfies ChestTable,
@@ -49,12 +50,15 @@ export const LOOT = {
    *  a partir daí (incluindo o ∞) todo baú solta o teto. Ver `chestIlvlCap`. */
   ilvlCap: { max: 100, fullStage: 115 },
 
-  /** multiplicador de valor por raridade — curva íngreme de propósito:
-   *  comum 1x → lendário 11x (antes era linear até 4,2x, e o lendário
-   *  valia pouco mais que o épico na hora de vender) */
-  rarityValueMult: {
-    common: 1, uncommon: 2, rare: 3.6, epic: 6.5, legendary: 11,
+  /** preço de VENDA no nível 1 por raridade. Mantém a curva íngreme
+   *  (comum → lendário ≈ 11x; cada raridade ≈ 1,7–2x a anterior).
+   *  Lendário: 2.000 no nível 1 → 120.000 no nível 100. */
+  sellBase: {
+    common: 180, uncommon: 360, rare: 650, epic: 1200, legendary: 2000,
   } as Record<Rarity, number>,
+  /** preço de venda do LENDÁRIO no nível 100: define o crescimento por nível
+   *  (exponencial: ×(120000/2000)^(1/99) ≈ ×1,0422 a cada nível, igual p/ todas) */
+  legendarySellAt100: 120_000,
 
   /** venda: fração do "valor" do item (valor = base * raridade) */
   sellFraction: 0.55,
@@ -65,7 +69,7 @@ export const LOOT = {
   inventory: {
     startCapacity: 24,
     perPurchase: 4,
-    baseCost: 150,
+    baseCost: 2_000,
     costGrowth: 1.55,
   },
 
@@ -73,19 +77,24 @@ export const LOOT = {
   prestige: { minStage: 30 },
 } as const;
 
-/** Valor base de um item (usado pra venda/desmanche/comparação rápida).
- *  Base cresce com o ilvl; a raridade multiplica pela curva íngreme
- *  (rarityValueMult) — raridades altas valem muito mais na venda. */
-export function itemValue(ilvl: number, rarity: Rarity): number {
-  return Math.round((ilvl + 6) * LOOT.rarityValueMult[rarity]);
-}
+/** Multiplicador de preço por nível acima do 1 (≈ 1,0422). */
+export const SELL_GROWTH = Math.pow(LOOT.legendarySellAt100 / LOOT.sellBase.legendary, 1 / 99);
 
+/** Preço de venda: base da raridade × crescimento exponencial por nível.
+ *  Lendário: nível 1 = 2.000, nível 100 = 120.000. */
 export function sellValue(ilvl: number, rarity: Rarity): number {
-  return Math.max(1, Math.round(itemValue(ilvl, rarity) * LOOT.sellFraction));
+  const lvl = Math.max(1, ilvl);
+  return Math.max(1, Math.round(LOOT.sellBase[rarity] * Math.pow(SELL_GROWTH, lvl - 1)));
 }
 
+/** Valor "cheio" do item (a venda paga `sellFraction` dele). */
+export function itemValue(ilvl: number, rarity: Rarity): number {
+  return Math.round(sellValue(ilvl, rarity) / LOOT.sellFraction);
+}
+
+/** Desmanche paga um pouco mais que a venda (mesma proporção de antes). */
 export function dismantleValue(ilvl: number, rarity: Rarity): number {
-  return Math.max(1, Math.round(itemValue(ilvl, rarity) * LOOT.dismantleFraction));
+  return Math.max(1, Math.round(sellValue(ilvl, rarity) * (LOOT.dismantleFraction / LOOT.sellFraction)));
 }
 
 /** Custo da próxima expansão do inventário dado quantas já foram compradas. */

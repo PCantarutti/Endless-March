@@ -159,6 +159,8 @@ if (import.meta.env.DEV) {
   // laboratório de VFX: um inimigo de cada golpe na fase 900
   (window as unknown as Record<string, unknown>).vfxLab = () => core.enterDevLab();
   (window as unknown as Record<string, unknown>).exitVfxLab = () => core.exitDevLab();
+  // painel do laboratório (botão LAB): spawn de qualquer inimigo + toggles
+  void import('./ui/devLabPanel').then((m) => m.mountDevLabPanel(core));
 }
 
 // eventos do core → HUD/modais: a cena consome no update(); aqui plugamos o

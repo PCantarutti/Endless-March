@@ -87,7 +87,7 @@ export class Hud {
     const world = this.core.world;
     const maxHp = this.core.getStats().maxHp;
 
-    this.q('.hud-stage').textContent = `FASE ${stageLabel(progress.stage)}`;
+    this.q('.hud-stage').textContent = this.core.inLab() ? 'TREINO' : `FASE ${stageLabel(progress.stage)}`;
     this.q('.hud-biome').textContent =
       stageBiomeName(progress.stage)
       + (this.core.getStageDef().isBoss ? ' · Chefão' : '')
@@ -100,7 +100,9 @@ export class Hud {
     }
     this.q('.hud-gold span').textContent = formatNum(economy.gold);
     this.q('.hud-level span').textContent = String(hero.level);
-    this.q('.hud-level .badge').textContent = hero.statPoints > 0 ? `+${hero.statPoints}` : '';
+    // pontos sobrando sem atributo abaixo do teto não acendem o selo
+    const canSpend = Object.values(hero.attributes).some((v) => v < BALANCE.xp.maxAttribute);
+    this.q('.hud-level .badge').textContent = hero.statPoints > 0 && canSpend ? `+${hero.statPoints}` : '';
     const chests = this.core.state.closedChests.length;
     this.q('.hud-chests').textContent = chests > 0 ? String(chests) : '';
 
@@ -109,8 +111,9 @@ export class Hud {
     this.q('.bar.hp').classList.toggle('low', hpPct < 30 && hpPct > 0);
     this.q('.bar.hp .bar-text').textContent = `${Math.ceil(hero.hp)}/${maxHp}`;
     const need = xpToNext(hero.level);
-    this.q('.bar.xp .bar-fill').style.transform = `scaleX(${Math.min(1, hero.xp / need)})`;
-    this.q('.bar.xp .bar-text').textContent = `${formatNum(hero.xp)}/${formatNum(need)}`;
+    const maxed = hero.level >= BALANCE.xp.maxLevel;
+    this.q('.bar.xp .bar-fill').style.transform = `scaleX(${maxed ? 1 : Math.min(1, hero.xp / need)})`;
+    this.q('.bar.xp .bar-text').textContent = maxed ? 'NÍVEL MÁX' : `${formatNum(hero.xp)}/${formatNum(need)}`;
 
     // bolinhas de onda: só re-renderiza quando muda
     const key = `${world.wave}/${world.totalWaves}/${world.phase === 'stage_pause'}`;
@@ -184,6 +187,8 @@ export class Hud {
 }
 
 export function formatNum(n: number): string {
+  if (n >= 1e12) return `${(n / 1e12).toFixed(1)}T`;
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 10_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(Math.floor(n));

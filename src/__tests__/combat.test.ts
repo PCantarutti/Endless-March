@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Rng } from '../core/rng';
 import { resolveDamage } from '../core/combat';
+import { GameCore, createNewGame } from '../core/GameCore';
 
 describe('resolveDamage (combate)', () => {
   it('sem crítico nem esquiva: dano dentro da variância ±10% e mitigação', () => {
@@ -75,5 +76,39 @@ describe('resolveDamage (combate)', () => {
       return out;
     };
     expect(run()).toEqual(run());
+  });
+});
+describe('Efeitos no herói acabam', () => {
+  it('queimadura vence e sai da lista (antes ficava até o fim da fase)', () => {
+    const core = new GameCore(createNewGame('burn-ends'));
+    core.enterDevLab();
+    core.labSpawn('imp');
+    let burned = false;
+    for (let i = 0; i < 200 && !burned; i++) { core.tick(0.1); burned = core.heroEffects().some((s) => s.type === 'burn'); }
+    expect(burned).toBe(true);
+    core.labOpts.enemiesAttack = false; // ninguém reaplica
+    for (let i = 0; i < 60; i++) core.tick(0.1);
+    expect(core.heroEffects()).toHaveLength(0);
+  });
+});
+
+describe('Herói morto não age', () => {
+  it('no instante da morte não ataca, não se cura e fica em "renascendo"', () => {
+    const core = new GameCore(createNewGame('morte'));
+    for (let i = 0; i < 400 && core.world.phase !== 'fighting'; i++) core.tick(0.1);
+    core.state.hero.hp = 1;
+    (core as unknown as { stats: { lifeSteal: number } }).stats.lifeSteal = 50;
+    let died = false;
+    for (let i = 0; i < 300 && !died; i++) {
+      const ev = core.tick(0.1);
+      const at = ev.findIndex((e) => e.type === 'hero.died');
+      if (at >= 0) {
+        died = true;
+        expect(ev.slice(at).some((e) => e.type === 'combat.started' && e.actor === 'hero')).toBe(false);
+        expect(core.state.hero.hp).toBe(0);
+        expect(core.world.phase).toBe('respawning');
+      }
+    }
+    expect(died).toBe(true);
   });
 });
