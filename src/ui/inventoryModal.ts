@@ -98,6 +98,15 @@ type SortMode = 'rarity' | 'ilvl' | 'power' | 'recent' | 'manual';
 /** ordenação lembrada no navegador ('manual' = ordem montada arrastando) */
 const SORT_KEY = 'th_ui_inv_sort';
 const SORT_MODES: SortMode[] = ['rarity', 'ilvl', 'power', 'recent', 'manual'];
+/** posições livres no grid (ordem manual): id do item → índice da célula */
+const POS_KEY = 'th_ui_inv_pos';
+function loadPos(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(POS_KEY) ?? '{}') as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
 function loadSort(): SortMode {
   const v = localStorage.getItem(SORT_KEY) as SortMode | null;
   return v && SORT_MODES.includes(v) ? v : 'rarity';
@@ -139,6 +148,7 @@ export class InventoryModal {
   private filterSlot = 'all';
   private filterRarity = 'all';
   private sortMode: SortMode = loadSort();
+  private pos: Record<string, number> = loadPos();
   /** arrastar item: pressionado (ainda não arrastando) e arrasto em curso */
   private press: { el: HTMLElement; x: number; y: number; mouse: boolean; timer: number } | null = null;
   private drag: { item: ItemInstance; fromSlot: Slot | null; src: HTMLElement; ghost: HTMLElement; over: HTMLElement | null } | null = null;
@@ -370,19 +380,22 @@ export class InventoryModal {
       `<div class="portrait">${heroPortrait()}<div class="portrait-lv">Nv ${hero.level}</div></div>`,
     ].join('');
 
-    const filtered = this.filteredItems();
-    const cells = filtered.map((item) => {
+    const cellHtml = (item: ItemInstance | null, i: number): string => {
+      if (!item) return `<div class="item-cell empty" data-index="${i}"></div>`;
       const sel = item.id === this.selectedId ? ' sel' : '';
-      return `<div class="item-cell r-${item.rarity}${sel}${item.locked ? ' locked' : ''}" data-id="${item.id}">
+      return `<div class="item-cell r-${item.rarity}${sel}${item.locked ? ' locked' : ''}" data-id="${item.id}" data-index="${i}">
         ${glyphOf(item)}
         <span class="ilvl">${item.ilvl}</span>
         ${item.locked ? `<span class="lock">${icon('lock', 12)}</span>` : ''}
         ${this.isUpgrade(item) ? `<span class="new-up" title="Melhor que o equipado">${icon('up', 12)}</span>` : ''}
       </div>`;
-    }).join('');
+    };
     // espaços vazios até a capacidade (só sem filtro, senão a contagem engana)
     const unfiltered = this.filterSlot === 'all' && this.filterRarity === 'all';
-    const empties = unfiltered ? '<div class="item-cell empty"></div>'.repeat(Math.max(0, inv.capacity - inv.items.length)) : '';
+    // ordem manual: cada item na sua célula (com buracos); demais: compactado
+    const layout: (ItemInstance | null)[] = unfiltered && this.sortMode === 'manual' ? this.manualLayout() : this.filteredItems();
+    if (unfiltered && this.sortMode !== 'manual') while (layout.length < inv.capacity) layout.push(null);
+    const cells = layout.map(cellHtml).join('');
 
     const expandCost = this.core.expandInventoryCost();
     const full = inv.items.length >= inv.capacity;
@@ -412,7 +425,7 @@ export class InventoryModal {
             <option value="manual" ${this.sortMode === 'manual' ? 'selected' : ''}>Ordem: manual</option>
           </select>
         </div>
-        <div class="inv-grid">${cells + empties || '<div class="inv-empty">Nada com esse filtro</div>'}</div>
+        <div class="inv-grid">${cells || '<div class="inv-empty">Nada com esse filtro</div>'}</div>
         <div class="inv-detail">${this.renderDetail()}</div>
         <div class="inv-cards">
           ${this.renderAutomation()}
@@ -803,6 +816,33 @@ export class InventoryModal {
     setTimeout(() => el.remove(), 2600);
   }
 
+  /** Grid da ordem manual: célula → item (ou vazio), pelas posições salvas;
+   *  item novo / sem posição válida ocupa a 1ª célula livre. */
+  private manualLayout(): (ItemInstance | null)[] {
+    const inv = this.core.state.inventory;
+    const cells: (ItemInstance | null)[] = new Array(Math.max(inv.capacity, inv.items.length)).fill(null);
+    const rest: ItemInstance[] = [];
+    for (const it of inv.items) {
+      const p = this.pos[it.id];
+      if (p !== undefined && p >= 0 && p < cells.length && !cells[p]) cells[p] = it;
+      else rest.push(it);
+    }
+    for (const it of rest) cells[cells.indexOf(null)] = it;
+    // posições = o que está na tela (descarta itens que saíram do inventário)
+    this.pos = {};
+    cells.forEach((it, i) => { if (it) this.pos[it.id] = i; });
+    localStorage.setItem(POS_KEY, JSON.stringify(this.pos));
+    return cells;
+  }
+
+  /** Muda para a ordem manual partindo do que está na tela. */
+  private toManual(): void {
+    if (this.sortMode === 'manual') return;
+    this.pos = {};
+    this.filteredItems().forEach((it, i) => { this.pos[it.id] = i; });
+    this.setSort('manual');
+  }
+
   private setSort(mode: SortMode): void {
     this.sortMode = mode;
     localStorage.setItem(SORT_KEY, mode);
@@ -906,12 +946,15 @@ export class InventoryModal {
     if (slot && this.overlay.contains(slot)) {
       return { el: slot, ok: !d.fromSlot && acceptableSlots(d.item).includes(slot.dataset.slot as Slot) };
     }
-    const cell = hit.closest<HTMLElement>('.item-cell') ?? hit.closest<HTMLElement>('.inv-grid');
+    const cell = hit.closest<HTMLElement>('.item-cell');
     if (cell && this.overlay.contains(cell)) {
       if (d.fromSlot) return { el: cell, ok: this.core.freeSlots() > 0 };
-      // reordenar só com o grid inteiro à vista (filtro esconderia posições)
+      // mover só com o grid inteiro à vista (filtro esconderia posições)
       return { el: cell, ok: this.filterSlot === 'all' && this.filterRarity === 'all' && cell !== d.src };
     }
+    // equipado solto no fundo do grid: desequipa na 1ª célula livre
+    const grid = hit.closest<HTMLElement>('.inv-grid');
+    if (grid && d.fromSlot && this.overlay.contains(grid)) return { el: grid, ok: this.core.freeSlots() > 0 };
     return null;
   }
 
@@ -947,17 +990,24 @@ export class InventoryModal {
       this.core.equipItem(d.item.id, z.el.dataset.slot as Slot);
       if (this.selectedId === d.item.id) this.selectedId = null;
     } else if (d.fromSlot) {
-      this.core.unequipItem(d.fromSlot);
+      const t = Number(z.el.dataset.index);
+      if (!this.core.unequipItem(d.fromSlot)) return;
+      // solto numa célula vazia: o item cai exatamente nela
+      if (this.sortMode === 'manual' && z.el.classList.contains('empty') && !Number.isNaN(t)) {
+        this.pos[d.item.id] = t;
+        localStorage.setItem(POS_KEY, JSON.stringify(this.pos));
+      }
     } else {
-      // nova posição: parte da ordem que está na tela e põe no lugar do alvo
-      const ids = this.filteredItems().map((i) => i.id);
-      const from = ids.indexOf(d.item.id);
-      const targetId = z.el.dataset.id;
-      const to = targetId ? ids.indexOf(targetId) : ids.length - 1; // vazio/fundo = fim
-      ids.splice(from, 1);
-      ids.splice(to < 0 ? ids.length : Math.min(to, ids.length), 0, d.item.id);
-      this.core.reorderInventory(ids);
-      this.setSort('manual');
+      // posição livre: célula vazia recebe o item; ocupada troca os dois
+      const t = Number(z.el.dataset.index);
+      if (Number.isNaN(t)) return;
+      this.toManual();
+      const layout = this.manualLayout();
+      const other = layout[t];
+      const from = this.pos[d.item.id];
+      if (other && other.id !== d.item.id) this.pos[other.id] = from;
+      this.pos[d.item.id] = t;
+      localStorage.setItem(POS_KEY, JSON.stringify(this.pos));
     }
   }
 

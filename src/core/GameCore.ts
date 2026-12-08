@@ -1115,19 +1115,6 @@ export class GameCore {
     return true;
   }
 
-  /** Reordena o inventário (arrastar no grid): ids na ordem nova; ids
-   *  desconhecidos são ignorados e itens ausentes da lista vão para o fim. */
-  reorderInventory(orderIds: string[]): void {
-    const byId = new Map(this.state.inventory.items.map((i) => [i.id, i]));
-    const out: ItemInstance[] = [];
-    for (const id of orderIds) {
-      const it = byId.get(id);
-      if (it) { out.push(it); byId.delete(id); }
-    }
-    this.state.inventory.items = [...out, ...byId.values()];
-    this.cmdEvents.push({ type: 'state.dirty' });
-  }
-
   private findInventoryItem(itemId: string): ItemInstance | undefined {
     return this.state.inventory.items.find((i) => i.id === itemId);
   }
