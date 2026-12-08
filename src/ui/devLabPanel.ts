@@ -77,6 +77,16 @@ export function mountDevLabPanel(core: GameCore): void {
     </div>`;
   document.body.append(btn, panel);
 
+  // tela de dev dos itens (items.html): só no npm run dev, que é onde ela grava
+  if (import.meta.env.DEV) {
+    const items = document.createElement('button');
+    items.className = 'devlab-toggle devlab-items';
+    items.textContent = 'ITENS';
+    items.title = 'Tela de dev dos itens';
+    items.addEventListener('click', () => { location.href = './items.html'; });
+    document.body.append(items);
+  }
+
   const opts = panel.querySelectorAll<HTMLInputElement>('[data-opt]');
   const sync = (): void => {
     for (const cb of opts) cb.checked = !!core.labOpts[cb.dataset.opt as BoolOpt];

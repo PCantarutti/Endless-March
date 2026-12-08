@@ -7,7 +7,6 @@ import {
 } from '../core/stageGen';
 import { BIOMES } from '../data/biomes';
 import { ENEMIES } from '../data/enemies';
-import { migrateSave, SAVE_VERSION } from '../save/migrate';
 
 describe('mapa infinito (etapa 4)', () => {
   it('STANDARD_TOTAL = biomas × 15 e a divisão ∞ é correta', () => {
@@ -93,21 +92,5 @@ describe('mapa infinito (etapa 4)', () => {
     expect(core.state.progress.endlessBest).toBe(12);
   });
 
-  it('save v1 migra para v2 ganhando endlessBest = 0', () => {
-    const core = new GameCore(createNewGame('seed-v1-migration'));
-    // envelope de save v1 (sem endlessBest), como gravava a Etapa 3
-    const raw = {
-      version: 1,
-      savedAt: Date.now(),
-      state: core.serialize(),
-    } as unknown as Record<string, any>;
-    delete raw.state.progress.endlessBest;
 
-    const res = migrateSave(raw);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.data.version).toBe(SAVE_VERSION);
-    expect(res.data.state.progress.endlessBest).toBe(0);
-    expect(res.data.state.seed).toBe('seed-v1-migration');
-  });
 });

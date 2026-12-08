@@ -28,7 +28,7 @@ export const LOOT = {
     } satisfies ChestTable,
     /** baú raro (garantido no fim da fase): mínimo incomum, épico real, lendário pequeno */
     rare: {
-      items: 2,
+      items: 1, // baú raro: 1 item, mas raridade melhor
       // fim de fase garantido: sorte constante (menos depende de baú aleatório)
       rarityWeights: { common: 0, uncommon: 35, rare: 35, epic: 20, legendary: 10 },
       minRarity: 'uncommon',

@@ -45,10 +45,11 @@ describe('Geração de itens', () => {
     expect(withMin).toBe('rare'); // comum sortudo mas mínimo raro → promovido
   });
 
-  it('baú raro nunca solta comum e solta 2 itens', () => {
+  it('baú raro nunca solta comum e solta 1 item', () => {
     const rng = new Rng('bau-raro-loot');
     for (let i = 0; i < 100; i++) {
       const items = rollChestLoot(rng, 'rare', 10);
+      expect(items).toHaveLength(1);
       expect(items).toHaveLength(LOOT.chest.rare.items);
       for (const it of items) {
         expect(it.rarity).not.toBe('common');
@@ -61,7 +62,8 @@ describe('Geração de itens', () => {
     const counts: Record<string, number> = {};
     let epics = 0;
     for (let i = 0; i < 3000; i++) {
-      const [it] = rollChestLoot(rng, 'common', 5);
+      // mapa infinito: todos os sets liberados (na Floresta só caem as raridades dos sets dela)
+      const [it] = rollChestLoot(rng, 'common', 130);
       counts[it.rarity] = (counts[it.rarity] ?? 0) + 1;
       if (it.rarity === 'epic') epics++;
     }
@@ -83,7 +85,7 @@ describe('Geração de itens', () => {
     let foundRing = false;
     for (let i = 0; i < 100 && !foundRing; i++) {
       const item = generateItem(rng, { ilvl: 3, rarity: 'common' });
-      if (item.base.startsWith('ring')) {
+      if (item.base.startsWith('anel')) {
         foundRing = true;
         expect(acceptableSlots(item)).toEqual(['ring1', 'ring2']);
       }

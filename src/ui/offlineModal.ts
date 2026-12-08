@@ -9,6 +9,8 @@ import { icon, chestIcon } from './pixelIcons';
 
 export interface WelcomeInfo {
   corruptMsg?: string | null;
+  /** save de versão antiga: o jogo recomeçou do zero */
+  resetMsg?: string | null;
   offline?: OfflineSummary | null;
   title?: string;
 }
@@ -34,15 +36,20 @@ export function showWelcomeModal(info: WelcomeInfo): void {
       ${info.corruptMsg ? `
         <div class="welcome-corrupt">
           ${icon('skull', 24)} ${info.corruptMsg}<br>
-          Começando do zero — o conteúdo corrompido foi preservado em <code>th_save_corrupt</code> no localStorage.
+          Começando do zero — o conteúdo corrompido foi preservado em <code>EM_save_corrupt</code> no localStorage.
+        </div>` : ''}
+      ${info.resetMsg ? `
+        <div class="welcome-corrupt">
+          ${icon('star', 24)} ${info.resetMsg}<br>
+          Sua aventura recomeça do zero. O save antigo foi guardado em <code>EM_save_old</code> no localStorage.
         </div>` : ''}
       ${s ? `
         <div class="welcome-sub">Enquanto você esteve fora (${fmtDuration(s.seconds)}), o herói:</div>
         <div class="welcome-grid">
-          <div>${icon('sword', 24)}<span><b>${s.kills}</b> abates</span></div>
+          <div>${icon('sword', 24)}<span><b>${formatNum(s.kills)}</b> abates</span></div>
           <div>${icon('flag', 24)}<span><b>${s.stagesCleared}</b> fases</span></div>
           <div>${icon('coin', 24)}<span><b>${formatNum(s.goldGained)}</b> ouro</span></div>
-          <div>${icon('star', 24)}<span><b>${s.xpGained}</b> XP</span></div>
+          <div>${icon('star', 24)}<span><b>${formatNum(s.xpGained)}</b> XP</span></div>
           <div>${icon('up', 24)}<span><b>${s.levelsGained > 0 ? '+' + s.levelsGained : s.levelsGained}</b> níveis</span></div>
           <div>${chestIcon('common', 24)}<span><b>${s.chestsCommon + s.chestsRare}</b> baús (${s.chestsRare} raros)</span></div>
           <div>${icon('skull', 24)}<span><b>${s.deaths}</b> mortes</span></div>

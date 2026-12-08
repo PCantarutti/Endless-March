@@ -542,6 +542,9 @@ h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0
   text-transform: uppercase; border-top: 2px solid #4a3f38; border-bottom: 2px solid #4a3f38; }
 .tt-body { padding: 5px 10px 6px; }
 .tt-affix { color: #8fb8ff; }
+.tt-set { color: var(--muted); }
+.tt-set.on { color: #7fe08a; }
+.item-art { object-fit: contain; }
 .tt-affix::before { content: '◆ '; color: #4a6fa8; font-size: 12px; }
 .tt-foot { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px;
   border-top: 2px solid #4a3f38; background: #1b1411; font-size: 16px; color: var(--gold); }
@@ -722,12 +725,12 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 /* boneco: [slot slot] [retrato] [slot slot] */
 .doll {
   grid-template-columns: repeat(2, 54px) 1fr repeat(2, 54px);
-  grid-template-rows: repeat(2, 54px);
+  grid-template-rows: repeat(3, 54px);
   gap: 6px;
   margin-bottom: 4px;
 }
 .doll-slot { aspect-ratio: auto; width: 54px; height: 54px; margin: 0; }
-.portrait { grid-column: 3; grid-row: 1 / span 2; position: relative; justify-content: center; padding: 4px; margin: 0 6px; }
+.portrait { grid-column: 3; grid-row: 1 / span 3; position: relative; justify-content: center; padding: 4px; margin: 0 6px; }
 .portrait-img { width: 84px; height: 108px; }
 .portrait-lv {
   position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
@@ -961,6 +964,7 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
   border-width: 0;
   border-image: url('../assets/ui/slot_empty.png') 4 fill / 8px stretch;
   image-rendering: pixelated;
+  overflow: hidden; /* sprite ampliado na tela de itens (items.html) não vaza do quadro */
 }
 .item-cell.r-common, .doll-slot.r-common, .tt-icon.r-common { border-image-source: url('../assets/ui/slot_common.png'); }
 .item-cell.r-uncommon, .doll-slot.r-uncommon, .tt-icon.r-uncommon { border-image-source: url('../assets/ui/slot_uncommon.png'); }
@@ -1009,3 +1013,4 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 .sell-basket.locked { filter: grayscale(1); opacity: 0.5; }
 .sell-basket.locked.drop-bad { outline: none; }
 .sell-basket.locked .sb-icon { animation: none; } /* travada fica parada */
+.devlab-items { bottom: 42px; }

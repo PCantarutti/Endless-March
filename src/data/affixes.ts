@@ -24,8 +24,8 @@ export interface AffixDef {
 }
 
 const WEAPON: (Slot | 'ring')[] = ['weapon'];
-const ARMOR: (Slot | 'ring')[] = ['helm', 'chest', 'gloves', 'boots'];
-const AMULET: (Slot | 'ring')[] = ['amulet'];
+const ARMOR: (Slot | 'ring')[] = ['helm', 'chest', 'gloves', 'boots', 'offhand'];
+const AMULET: (Slot | 'ring')[] = ['amulet', 'bracelet'];
 const RING: (Slot | 'ring')[] = ['ring'];
 
 /** Cada afixo só nasce no tipo de item do seu papel (ver data/items.ts):
@@ -35,7 +35,7 @@ export const AFFIXES: AffixDef[] = [
   // armas
   { id: 'damage', name: 'Dano', stat: 'damage', min: 2, max: 8, perIlvl: 1.0, weight: 10, slots: WEAPON, suffix: true },
   { id: 'weapon_damage', name: 'Brutal', stat: 'damage', min: 4, max: 12, perIlvl: 1.4, weight: 4, slots: WEAPON, suffix: false },
-  { id: 'attackSpeed', name: 'Velocidade de Ataque', stat: 'attackSpeed', min: 2, max: 6, perIlvl: 0.2, weight: 7, slots: WEAPON, suffix: true },
+  { id: 'attackSpeed', name: 'Velocidade de Ataque', stat: 'attackSpeed', min: 2, max: 6, perIlvl: 0.2, weight: 7, slots: [...WEAPON, 'bracelet'], suffix: true },
   { id: 'lifeSteal', name: 'Roubo de Vida', stat: 'lifeSteal', min: 1, max: 3, perIlvl: 0.1, weight: 4, slots: [...WEAPON, ...AMULET], suffix: true },
   // multiplicador de dano (% do dano total): nível 100, sorteio máximo = +40%
   { id: 'damagePct', name: 'Dano %', stat: 'damagePct', min: 2, max: 8, perIlvl: 0.3, weight: 6, slots: WEAPON, suffix: true },
@@ -58,8 +58,8 @@ export const AFFIXES: AffixDef[] = [
   // amuletos e anéis, 20% em botas. Como o item não repete atributo, o máximo por slot
   // é amuleto 80% (principal do Andarilho), botas 60% (principal das Botas de Couro) e
   // anéis 30% → 200% somando os 4. Raridades menores escalam (RARITY_MULT).
-  { id: 'moveSpeed', name: 'Velocidade de Movimento', stat: 'moveSpeed', min: 1, max: 6, perIlvl: 0.23, weight: 6, slots: [...AMULET, ...RING], suffix: true },
-  { id: 'amulet_haste', name: 'Veloz', stat: 'moveSpeed', min: 2, max: 6, perIlvl: 0.22, weight: 3, slots: AMULET, suffix: false },
+  { id: 'moveSpeed', name: 'Velocidade de Movimento', stat: 'moveSpeed', min: 1, max: 6, perIlvl: 0.23, weight: 6, slots: ['amulet', ...RING], suffix: true },
+  { id: 'amulet_haste', name: 'Veloz', stat: 'moveSpeed', min: 2, max: 6, perIlvl: 0.22, weight: 3, slots: ['amulet'], suffix: false },
   { id: 'boots_haste', name: 'Ligeiro', stat: 'moveSpeed', min: 1, max: 4, perIlvl: 0.15, weight: 4, slots: ['boots'], suffix: false },
   // XP: amuletos e anéis
   { id: 'xpGain', name: 'XP Ganho', stat: 'xpGain', min: 2, max: 6, perIlvl: 0.2, weight: 4, slots: [...AMULET, ...RING], suffix: true },

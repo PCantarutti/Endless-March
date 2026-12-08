@@ -9,7 +9,6 @@ import { GameCore, createNewGame } from '../core/GameCore';
 import { computeHeroStats, pointsForLevel } from '../core/formulas';
 import { UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { BALANCE } from '../config/balance';
-import { migrateSave } from '../save/migrate';
 import { SaveManager } from '../save/save';
 
 function fresh(seed = 'prog'): GameCore {
@@ -94,7 +93,7 @@ describe('Prestígio', () => {
     core.state.progress.endlessBest = 7;
     core.state.hero.level = 12;
     core.state.inventory.items.push({
-      id: 'x', base: 'sword_iron', slot: 'weapon', ilvl: 10, rarity: 'rare',
+      id: 'x', base: 'espada', set: 'ferro', slot: 'weapon', ilvl: 10, rarity: 'rare',
       mainStat: { stat: 'damage', value: 5 }, affixes: [], locked: false,
     });
 
@@ -160,24 +159,6 @@ describe('Prestígio', () => {
   });
 });
 
-describe('Migração de save v2 → v3 (prestígio)', () => {
-  it('save v2 real ganha economy.prestigeClaimed = 0', () => {
-    const core = fresh('mig-v3');
-    const raw = SaveManager.serialize(core) as unknown as Record<string, unknown>;
-    // transforma num save v2 autêntico: some o campo novo e desce a versão
-    const state = raw.state as Record<string, unknown>;
-    const economy = { ...(state.economy as Record<string, unknown>) };
-    delete economy.prestigeClaimed;
-    const old = { ...raw, version: 2, state: { ...state, economy } };
-
-    const res = migrateSave(old);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.data.version).toBe(3);
-    expect(res.data.state.economy.prestigeClaimed).toBe(0);
-    expect(res.data.state.seed).toBe(core.state.seed);
-  });
-});
 
 describe('tempo recorde da fase', () => {
   it('grava o tempo no fim da fase e só troca por um menor', () => {

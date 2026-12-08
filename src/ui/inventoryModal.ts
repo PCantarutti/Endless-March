@@ -14,6 +14,7 @@ import type { CoreEvent } from '../core/events';
 import type { ItemInstance, Rarity, Slot } from '../core/types';
 import { RARITY_ORDER } from '../core/types';
 import { ITEM_BASES } from '../data/items';
+import { setById, setPieces, countsForSet } from '../data/sets';
 import { sellValue, dismantleValue, LOOT } from '../config/loot';
 import { itemPower, acceptableSlots, itemName } from '../core/items';
 import { icon, itemIcon, chestIcon } from './pixelIcons';
@@ -23,8 +24,8 @@ import { StageMapModal } from './stageMapModal';
 import type { AttributeKey } from '../core/types';
 
 const SLOT_GHOST: Record<Slot, string> = {
-  weapon: 'i_sword', helm: 'i_helm', chest: 'i_vest', gloves: 'i_gloves',
-  boots: 'i_boots', ring1: 'i_ring', ring2: 'i_ring', amulet: 'i_eye',
+  weapon: 'i_sword', offhand: 'i_shield', helm: 'i_helm', chest: 'i_vest', gloves: 'i_gloves',
+  boots: 'i_boots', ring1: 'i_ring', ring2: 'i_ring', amulet: 'i_eye', bracelet: 'i_bracer',
 };
 
 const ATTRS: { key: AttributeKey; name: string; icon: string; hint: string }[] = [
@@ -45,10 +46,11 @@ function heroPortrait(): string {
     + ' style="background-image:url(assets/hero_portrait.png)"></div>';
 }
 
-/** Boneco: 2 colunas de slots de cada lado do retrato (coluna 3). */
+/** Boneco: 2 colunas de slots de cada lado do retrato (coluna 3), 3 linhas.
+ *  Esquerda: armas, armadura, mãos e pés; direita: acessórios. */
 const DOLL_POS: [Slot, number, number][] = [
-  ['weapon', 1, 1], ['helm', 2, 1], ['chest', 1, 2], ['gloves', 2, 2],
-  ['amulet', 4, 1], ['ring1', 5, 1], ['ring2', 4, 2], ['boots', 5, 2],
+  ['weapon', 1, 1], ['offhand', 2, 1], ['helm', 1, 2], ['chest', 2, 2], ['gloves', 1, 3], ['boots', 2, 3],
+  ['amulet', 4, 1], ['bracelet', 5, 1], ['ring1', 4, 2], ['ring2', 5, 2],
 ];
 
 export const RARITY_COLORS: Record<Rarity, string> = {
@@ -68,8 +70,8 @@ export const RARITY_NAMES: Record<Rarity, string> = {
 };
 
 const SLOT_NAMES: Record<Slot, string> = {
-  weapon: 'Arma', helm: 'Elmo', chest: 'Peitoral', gloves: 'Luvas',
-  boots: 'Botas', ring1: 'Anel 1', ring2: 'Anel 2', amulet: 'Amuleto',
+  weapon: 'Arma principal', offhand: 'Arma secundária', helm: 'Cabeça', chest: 'Peito', gloves: 'Mãos',
+  boots: 'Pés', ring1: 'Anel 1', ring2: 'Anel 2', amulet: 'Amuleto', bracelet: 'Bracelete',
 };
 
 const STAT_LABELS: Record<string, string> = {
@@ -90,16 +92,16 @@ function statText(stat: string, value: number): string {
 }
 
 function glyphOf(item: ItemInstance, size = 48): string {
-  return itemIcon(item.base, size, item.id);
+  return itemIcon(item, size);
 }
 void ITEM_BASES;
 
 type SortMode = 'rarity' | 'ilvl' | 'power' | 'recent' | 'manual';
 /** ordenação lembrada no navegador ('manual' = ordem montada arrastando) */
-const SORT_KEY = 'th_ui_inv_sort';
+const SORT_KEY = 'EM_ui_inv_sort';
 const SORT_MODES: SortMode[] = ['rarity', 'ilvl', 'power', 'recent', 'manual'];
 /** posições livres no grid (ordem manual): id do item → índice da célula */
-const POS_KEY = 'th_ui_inv_pos';
+const POS_KEY = 'EM_ui_inv_pos';
 function loadPos(): Record<string, number> {
   try {
     return JSON.parse(localStorage.getItem(POS_KEY) ?? '{}') as Record<string, number>;
@@ -128,7 +130,7 @@ const ON_OFF = [{ value: 'off', label: 'Desligado' }, { value: 'on', label: 'Lig
 
 /** cartões recolhíveis (Automação / Vender agora): aberto ou fechado fica no navegador */
 type CardId = 'auto' | 'sell';
-const CARDS_KEY = 'th_ui_inv_cards';
+const CARDS_KEY = 'EM_ui_inv_cards';
 function loadCards(): Record<CardId, boolean> {
   try {
     return { auto: false, sell: false, ...JSON.parse(localStorage.getItem(CARDS_KEY) ?? '{}') };
@@ -365,7 +367,7 @@ export class InventoryModal {
   private renderEquip(): string {
     const inv = this.core.state.inventory;
     const hero = this.core.state.hero;
-    const slotOrder: Slot[] = ['weapon', 'helm', 'chest', 'amulet', 'gloves', 'boots', 'ring1', 'ring2'];
+    const slotOrder: Slot[] = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'amulet', 'bracelet', 'ring1', 'ring2'];
     const slotHtml = (slot: Slot, col: number, row: number): string => {
       const item = this.core.state.equipment[slot];
       const r = item ? item.rarity : null;
@@ -374,7 +376,7 @@ export class InventoryModal {
         ${item ? glyphOf(item) : icon(SLOT_GHOST[slot], 48, undefined, 'ghost')}
       </div>`;
     };
-    // boneco: 4 slots de cada lado do retrato
+    // boneco: 6 slots à esquerda do retrato, 4 à direita
     const doll = [
       ...DOLL_POS.map(([sl, c, r]) => slotHtml(sl, c, r)),
       `<div class="portrait">${heroPortrait()}<div class="portrait-lv">Nv ${hero.level}</div></div>`,
@@ -740,6 +742,7 @@ export class InventoryModal {
       }
     }
     lines.push('</div>');
+    lines.push(this.setBlock(item));
     // rodapé: valor de venda e nível do item
     lines.push(`<div class="tt-foot"><span>${coin()} ${formatNum(sellValue(item.ilvl, item.rarity))}</span><span>Nv ${item.ilvl}</span></div>`);
 
@@ -749,6 +752,17 @@ export class InventoryModal {
     const y = Math.min((e as MouseEvent).clientY + 10, window.innerHeight - this.tooltip.offsetHeight - 10);
     this.tooltip.style.left = `${x}px`;
     this.tooltip.style.top = `${y}px`;
+  }
+
+  /** Bloco do set no tooltip: peças equipadas e bônus (ativos acesos). */
+  private setBlock(item: ItemInstance): string {
+    const def = setById(item.set);
+    // set sem bônus, ou item abaixo da raridade que conta no conjunto: nada a mostrar
+    if (!def.bonuses.length || !countsForSet(item.rarity)) return '';
+    const have = setPieces(Object.values(this.core.state.equipment)).get(def.id) ?? 0;
+    return `<div class="tt-band">Conjunto ${def.name} <span class="dim">(${have}/6)</span></div>`
+      + `<div class="tt-body">${def.bonuses.map((b) =>
+        `<div class="tt-set ${have >= b.pieces ? 'on' : ''}">${b.pieces} peças: ${statText(b.stat, b.value)}</div>`).join('')}</div>`;
   }
 
   private hideTooltip(): void {

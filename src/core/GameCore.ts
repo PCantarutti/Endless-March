@@ -12,7 +12,7 @@ import {
   computeHeroStats, xpToNext, goldForKill, equipmentBonus, pointsForLevel, clampStatPoints,
   proceduralEnemyHp, proceduralEnemyDamage, bossMultiplier,
 } from './formulas';
-import { RARITY_ORDER } from './types';
+import { RARITY_ORDER, emptyEquipment } from './types';
 import { LOOT, sellValue, dismantleValue, expandCost } from '../config/loot';
 import { UPGRADES, UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { rollChestLoot } from './loot';
@@ -41,7 +41,7 @@ export function createNewGame(seed?: string): GameState {
     },
     progress: { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: 0 },
     economy: { gold: 0, prestigeTokens: 0, prestigeLevel: 0, prestigeClaimed: 0 },
-    equipment: { weapon: null, helm: null, chest: null, gloves: null, boots: null, ring1: null, ring2: null, amulet: null },
+    equipment: emptyEquipment(),
     inventory: { capacity: 24, items: [] },
     closedChests: [],
     upgrades: {},
@@ -409,10 +409,19 @@ export class GameCore {
     if (!this.inLab()) this.grantKillRewards(e, ev);
 
     // explosão ao morrer
-    const explodes = def.attack === 'deathExplode' ? Math.round(e.damage * 1.5) : undefined;
-    if (explodes) {
+    // explosão ao morrer: golpe de 1x o dano do inimigo que passa por armadura e
+    // esquiva como qualquer outro (antes 1,5x sem defesa: dois slimes juntos
+    // matavam o herói de 48 mil de vida em toda tentativa na fase 8-15)
+    const explodes = def.attack === 'deathExplode' ? Math.round(e.damage) : undefined;
+    if (explodes && this.state.hero.hp > 0) {
       const dist = Math.abs(e.x - this.world.heroX);
-      if (dist <= 70) this.damageHero(explodes, 'hit', ev);
+      if (dist <= 70) {
+        const res = resolveDamage(this.rng, {
+          baseDamage: explodes, critChance: 0, critMult: 1,
+          dodgeChance: this.stats.dodge, armor: this.stats.armor,
+        });
+        if (res.kind !== 'dodge') this.damageHero(res.amount, 'hit', ev);
+      }
     }
 
     ev.push({ type: 'unit.died', target: `enemy:${e.uid}`, isEnemy: true, explodes });
@@ -915,7 +924,7 @@ export class GameCore {
     s.progress = { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: s.progress.endlessBest, bestTimes: s.progress.bestTimes };
     // pertences zerados
     s.upgrades = {};
-    s.equipment = { weapon: null, helm: null, chest: null, gloves: null, boots: null, ring1: null, ring2: null, amulet: null };
+    s.equipment = emptyEquipment();
     s.inventory = { capacity: LOOT.inventory.startCapacity, items: [] };
     s.closedChests = [];
 

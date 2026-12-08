@@ -4,13 +4,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Rng } from './rng';
-import type { BossSpecial, ItemInstance, ResistKind, StatKey } from './types';
+import type { BossSpecial, ItemInstance, Rarity, ResistKind, StatKey } from './types';
+import { RARITY_ORDER } from './types';
 import { LOOT, chestIlvlRange } from '../config/loot';
 import { generateItem, rollRarity } from './items';
 import { RES_STAT } from './formulas';
 import { getStageDef } from './stageGen';
 import { biomeById } from '../data/biomes';
 import { enemyById } from '../data/enemies';
+import { setPool, type SetDef } from '../data/sets';
+import { BIOMES } from '../data/biomes';
+import { isEndless, stageInfo } from './stageGen';
 
 /** efeito negativo de cada ataque/especial (o que dá pra resistir) */
 const ATTACK_EFFECT: Partial<Record<string, ResistKind[]>> = {
@@ -33,6 +37,35 @@ export function resistsForStage(stage: number): Set<StatKey> {
   return out;
 }
 
+/** Sets liberados numa fase (bioma dela e anteriores no mapa; no ∞, todos) e
+ *  o peso de cada um (os do bioma da fase pesam mais). */
+export function setsForStage(stage: number): { sets: SetDef[]; setWeights: Record<string, number> } {
+  const order = BIOMES.map((b) => b.id);
+  const reached = isEndless(stage) ? order.length - 1 : stageInfo(stage).biomeIndex;
+  const pool = setPool(order, reached, getStageDef(stage).biomeId);
+  return { sets: pool.map((p) => p.set), setWeights: Object.fromEntries(pool.map((p) => [p.set.id, p.weight])) };
+}
+
+/**
+ * Raridade do item do baú, só entre as que algum set liberado aceita (assim
+ * nunca sai, por ex., item Lendário de um set que só cai Comum). Usa os pesos
+ * do baú; a raridade mínima do baú vale se algum set aceitar, senão fica a
+ * maior raridade aceita.
+ */
+export function rollChestRarity(
+  rng: Rng, weights: Record<Rarity, number>, minRarity: Rarity | null, sets: readonly SetDef[],
+): Rarity {
+  const accepted = new Set(sets.flatMap((s) => s.rarities));
+  if (!accepted.size) return rollRarity(rng, weights, minRarity); // nenhum set restringe nada
+  const min = minRarity ? RARITY_ORDER.indexOf(minRarity) : 0;
+  let cands = RARITY_ORDER.filter((r, i) => accepted.has(r) && i >= min);
+  if (!cands.length) cands = [RARITY_ORDER.filter((r) => accepted.has(r)).pop()!];
+  const w = cands.map((r) => weights[r] ?? 0);
+  // os pesos do baú zeram todas as aceitas (ex.: baú raro numa fase só de comuns): a mais baixa
+  if (!w.some((x) => x > 0)) return cands[0];
+  return rng.weighted(cands, w);
+}
+
 export function rollChestLoot(rng: Rng, kind: 'common' | 'rare', stage: number): ItemInstance[] {
   const table = LOOT.chest[kind];
   // faixa por fase: teto em rampa linear até nível 100 na fase 115, piso 10
@@ -40,13 +73,16 @@ export function rollChestLoot(rng: Rng, kind: 'common' | 'rare', stage: number):
   const [ilvlMin, ilvlMax] = chestIlvlRange(stage);
   const items: ItemInstance[] = [];
   const favored = resistsForStage(stage);
+  const { sets, setWeights } = setsForStage(stage);
   for (let i = 0; i < table.items; i++) {
-    const rarity = rollRarity(rng, table.rarityWeights as never, table.minRarity);
+    const rarity = rollChestRarity(rng, table.rarityWeights, table.minRarity, sets);
     items.push(generateItem(rng, {
       ilvl: rng.int(ilvlMin, ilvlMax),
       rarity,
       affixBonus: table.affixBonus,
       favored,
+      sets,
+      setWeights,
     }));
   }
   return items;

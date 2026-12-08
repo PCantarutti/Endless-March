@@ -62,9 +62,12 @@ export const BALANCE = {
 
   /** XP e ouro */
   xp: {
-    /** XP necessário pro nível 2: base * growth^(level-1). */
+    /** XP para o próximo nível: base × growth^(nível-1) + perLevel × nível.
+     *  A parcela linear pesa no começo (antes o herói chegava ao nível 5 ainda na
+     *  1ª fase) e some no fim (o exponencial domina perto do nível 100). */
     base: 25,
     growth: 1.21,
+    perLevel: 80,
     /** nível máximo do herói */
     maxLevel: 100,
     /** pontos de atributo: 4 por nível até o 84 e 3 depois → 83×4 + 16×3 = 380,

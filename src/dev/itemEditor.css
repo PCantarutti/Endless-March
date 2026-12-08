@@ -1,0 +1,97 @@
+/* Tela de dev dos itens (items.html). Mesmas cores/fontes do jogo. */
+:root {
+  --bg: #100c0a; --panel: #2b2420; --panel2: #1c1613; --line: #3d332d;
+  --text: #efe6d8; --muted: #a8998a; --gold: #ffd23f; --accent: #d9902f; --bad: #e43b44; --ok: #63c74d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 20px/1.15 'VT323', monospace; }
+#editor { display: flex; flex-direction: column; height: 100vh; }
+button, input, select { font: inherit; color: var(--text); background: var(--panel2); border: 2px solid var(--line); padding: 2px 6px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+input[type='number'] { width: 70px; }
+.dim { color: var(--muted); }
+.mono { font-family: monospace; font-size: 13px; }
+
+.top { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: var(--panel); border-bottom: 2px solid var(--line); }
+.top h1 { font: 13px 'Press Start 2P', monospace; margin: 0; color: var(--gold); }
+.top nav { display: flex; gap: 4px; }
+.top nav .on { background: var(--accent); color: var(--bg); }
+.top a { margin-left: auto; color: var(--muted); }
+.status { color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--bad); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-bottom: 2px solid var(--line); }
+.filters input[type='search'] { width: 240px; }
+.body { flex: 1; overflow: auto; padding: 10px 14px; }
+
+/* quadros com a moldura de raridade do jogo (mesmo 9-slice do inventário) */
+.frame, .pv, .mini {
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  border-style: solid; border-width: 0; image-rendering: pixelated;
+  border-image: url('../assets/ui/slot_empty.png') 4 fill / 8px stretch;
+}
+.r-common .frame, .pv.r-common { border-image-source: url('../assets/ui/slot_common.png'); }
+.r-uncommon .frame, .pv.r-uncommon { border-image-source: url('../assets/ui/slot_uncommon.png'); }
+.r-rare .frame, .pv.r-rare { border-image-source: url('../assets/ui/slot_rare.png'); }
+.r-epic .frame, .pv.r-epic { border-image-source: url('../assets/ui/slot_epic.png'); }
+.r-legendary .frame, .pv.r-legendary { border-image-source: url('../assets/ui/slot_legendary.png'); }
+.spr { image-rendering: pixelated; }
+
+.split { display: flex; gap: 14px; align-items: flex-start; }
+.grid-wrap { flex: 1; min-width: 0; }
+.row-info { margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; background: var(--panel2); border: 2px solid transparent; }
+.card .frame { width: 72px; height: 72px; }
+.card .cap { font-size: 15px; text-align: center; color: var(--muted); }
+.card .cap b { color: var(--text); font-weight: normal; }
+.card.tuned { border-color: #8a6a1a; }
+.card.sel { border-color: var(--gold); background: var(--panel); }
+
+.chip { padding: 0 6px; border-width: 2px; }
+.chip.on { background: var(--accent); color: var(--bg); }
+.chip.r-common { border-color: #9e9e9e; } .chip.r-uncommon { border-color: #63c74d; } .chip.r-rare { border-color: #3c9cff; }
+.chip.r-epic { border-color: #b55dd8; } .chip.r-legendary { border-color: #ff9a3d; }
+
+.side { flex: 0 0 380px; position: sticky; top: 0; background: var(--panel); border: 2px solid var(--line); padding: 10px 12px; }
+.side h3 { margin: 0; font: 11px/1.6 'Press Start 2P', monospace; color: var(--gold); }
+.side h4 { margin: 12px 0 2px; font: 9px 'Press Start 2P', monospace; color: var(--accent); }
+.previews { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; margin: 8px 0; }
+.pv { width: 54px; height: 54px; }
+.pv.big { width: 140px; height: 140px; }
+.sl { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 6px 0; }
+.sl input[type='range'] { width: 100%; }
+.sl select { width: 100%; }
+.btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+.tbl { border-collapse: collapse; width: 100%; }
+.tbl th { text-align: left; font: 8px 'Press Start 2P', monospace; color: var(--accent); padding: 6px 4px; border-bottom: 2px solid var(--line); }
+.tbl td { padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl td input:not([type]) { width: 190px; }
+.pvals { font-size: 17px; }
+
+.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 10px; }
+.setcard { background: var(--panel); border: 2px solid var(--line); padding: 8px 10px; }
+.setcard header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.setcard header b { color: var(--gold); }
+.setcard header input { width: 150px; }
+.rar { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bonus { display: flex; gap: 4px; align-items: center; margin: 2px 0; }
+.strip { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.mini { width: 46px; height: 46px; padding: 0; background: none; }
+
+.scale { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.scale input { width: 80px; }
+.pvals span[class^='t-'] { display: inline-block; min-width: 44px; }
+.t-common { color: #c8c8c8; } .t-uncommon { color: #63c74d; } .t-rare { color: #4da3ff; }
+.t-epic { color: #c98aef; } .t-legendary { color: #ff9a3d; }
+.scale input[type='range'] { width: 260px; }
+
+.bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; padding: 6px 8px; background: var(--panel); border: 2px solid var(--line); }
+.bulk input { width: 80px; }
+.tbl tr.grp td { padding-top: 10px; font: 9px 'Press Start 2P', monospace; color: var(--gold); border-bottom: 2px solid var(--line); }
+.tbl tr.grp td .dim { font: 17px 'VT323', monospace; }
+.tbl input[data-ov] { width: 110px; }
+.scale.pct { padding: 4px 6px; border: 2px dashed var(--line); }

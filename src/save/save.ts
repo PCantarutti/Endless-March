@@ -1,6 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // SaveManager: grava/carrega o save no localStorage com backup rotativo.
-// Chaves: th_save (atual), th_save_b1..b3 (backups), th_save_corrupt (órfão).
+// Chaves: EM_save (atual), EM_save_b1..b3 (backups), EM_save_corrupt (órfão),
+// EM_save_old (save de versão antiga, guardado quando o jogo recomeça do zero).
+// Até a v4 o prefixo era th_: um th_save encontrado conta como save antigo.
 // O storage é injetável para os testes rodarem em node puro.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -19,12 +21,18 @@ export function browserStorage(): StorageLike {
 
 export type LoadResult =
   | { ok: true; data: import('./schema').SaveData }
-  | { ok: false; reason: 'empty' | 'corrupt'; error?: string };
+  | { ok: false; reason: 'empty' | 'corrupt' | 'outdated'; error?: string };
+
+/** Chaves do prefixo antigo (th_), removidas quando o save antigo é aposentado. */
+const LEGACY_KEYS = [
+  'th_save', 'th_save_b1', 'th_save_b2', 'th_save_b3', 'th_save_corrupt', 'th_save_old',
+  'th_ui_inv_sort', 'th_ui_inv_pos', 'th_ui_inv_cards',
+];
 
 export class SaveManager {
   constructor(
     private storage: StorageLike = browserStorage(),
-    private key = 'th_save',
+    private key = 'EM_save',
     private backupCount = 3,
   ) {}
 
@@ -51,10 +59,19 @@ export class SaveManager {
     this.storage.setItem(this.key, JSON.stringify(SaveManager.serialize(core)));
   }
 
-  /** Carrega + migra + valida. Corrompido → órfão th_save_corrupt (não apaga). */
+  /** Carrega + migra + valida. Corrompido → órfão EM_save_corrupt (não apaga). */
   load(): LoadResult {
     const raw = this.storage.getItem(this.key);
-    if (raw === null || raw === '') return { ok: false, reason: 'empty' };
+    if (raw === null || raw === '') {
+      // save do prefixo antigo (th_, até a v4): aposenta e recomeça
+      const legacy = this.storage.getItem('th_save');
+      if (legacy) {
+        this.storage.setItem(`${this.key}_old`, legacy);
+        for (const k of LEGACY_KEYS) this.storage.removeItem(k);
+        return { ok: false, reason: 'outdated', error: 'save da versão antiga (th_save)' };
+      }
+      return { ok: false, reason: 'empty' };
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
@@ -62,6 +79,14 @@ export class SaveManager {
       return this.corrupt(raw, 'JSON inválido');
     }
     const res = migrateSave(parsed);
+    if (!res.ok && res.outdated) {
+      // versão antiga demais: guarda o save velho e recomeça do zero (o próximo
+      // autosave grava o jogo novo; os backups antigos saem para não voltarem)
+      this.storage.setItem(`${this.key}_old`, raw);
+      this.storage.removeItem(this.key);
+      for (let i = 1; i <= this.backupCount; i++) this.storage.removeItem(`${this.key}_b${i}`);
+      return { ok: false, reason: 'outdated', error: res.error };
+    }
     if (!res.ok) return this.corrupt(raw, res.error);
     return { ok: true, data: res.data };
   }

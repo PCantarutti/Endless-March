@@ -2,43 +2,30 @@
 // Migração de saves entre versões. Cada versão nova adiciona uma entrada em
 // `migrations`: (save da versão N) → save da versão N+1. A cadeia roda até
 // chegar em SAVE_VERSION. Saves de versão FUTURA são recusados (não dá para
-// descer de versão sem regra).
+// descer de versão sem regra). Saves abaixo de MIN_SAVE_VERSION são de antes
+// de uma mudança que exige recomeçar (ex.: v5, sets de itens) e são recusados
+// como `outdated`: o jogo começa do zero.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { validateSave, type SaveData } from './schema';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 5;
+
+/** v5: sets de itens + atributos novos. Saves anteriores não são aproveitados. */
+export const MIN_SAVE_VERSION = 5;
 
 export type Migration = (save: Record<string, unknown>) => Record<string, unknown>;
 
 /**
  * Registro de migrações: migrations[N] leva um save da versão N para a N+1.
  * A cadeia roda até SAVE_VERSION; saves de versão futura são recusados.
+ * (vazio desde a v5: as anteriores foram descartadas com o reinício)
  */
-export const migrations: Record<number, Migration> = {
-  /** v1 → v2 (Etapa 4): mapa infinito — recorde em progress.endlessBest. */
-  1: (s) => {
-    const state = s.state as Record<string, unknown>;
-    const progress = state.progress as Record<string, unknown>;
-    return {
-      ...s,
-      version: 2,
-      state: { ...state, progress: { ...progress, endlessBest: 0 } },
-    };
-  },
-  /** v2 → v3 (Etapa 5): prestígio — controla as fases já contadas em tokens. */
-  2: (s) => {
-    const state = s.state as Record<string, unknown>;
-    const economy = state.economy as Record<string, unknown>;
-    return {
-      ...s,
-      version: 3,
-      state: { ...state, economy: { ...economy, prestigeClaimed: 0 } },
-    };
-  },
-};
+export const migrations: Record<number, Migration> = {};
 
-export type MigrateResult = { ok: true; data: SaveData } | { ok: false; error: string };
+export type MigrateResult =
+  | { ok: true; data: SaveData }
+  | { ok: false; error: string; outdated?: true };
 
 export function migrateSave(raw: unknown): MigrateResult {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -50,6 +37,13 @@ export function migrateSave(raw: unknown): MigrateResult {
   }
   if (data.version > SAVE_VERSION) {
     return { ok: false, error: `save da versão ${data.version} (jogo suporta até ${SAVE_VERSION})` };
+  }
+  if (data.version < MIN_SAVE_VERSION) {
+    return {
+      ok: false,
+      outdated: true,
+      error: `save da versão ${data.version}, de antes do novo sistema de itens (precisa ser da versão ${MIN_SAVE_VERSION} ou mais nova)`,
+    };
   }
   // sobe na cadeia de migração (relê data.version a cada volta: o step muda o version)
   while (typeof data.version === 'number' && data.version < SAVE_VERSION) {

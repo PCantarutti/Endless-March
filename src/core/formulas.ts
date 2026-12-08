@@ -6,6 +6,7 @@
 
 import { BALANCE } from '../config/balance';
 import type { HeroStats, ItemInstance, ResistKind, Slot, StatKey } from './types';
+import { setBonuses } from '../data/sets';
 
 /** resistência máxima: nunca imune */
 export const RES_CAP = 0.75;
@@ -27,7 +28,8 @@ export function clampStatPoints(points: number, attributes: Record<string, numbe
 }
 
 export function xpToNext(level: number): number {
-  return Math.round(BALANCE.xp.base * Math.pow(BALANCE.xp.growth, level - 1));
+  const x = BALANCE.xp;
+  return Math.round(x.base * Math.pow(x.growth, level - 1) + x.perLevel * level);
 }
 
 /** Ouro dropped por um inimigo da fase `stage`, com variação. */
@@ -139,6 +141,8 @@ export function equipmentBonus(equipment: Record<Slot, ItemInstance | null>): Pa
     add(item.mainStat.stat, item.mainStat.value);
     for (const a of item.affixes) add(a.stat, a.value);
   }
+  // bônus de conjunto: 2/4/6 peças do mesmo set
+  for (const b of setBonuses(Object.values(equipment))) add(b.stat, b.value);
   return sum;
 }
 

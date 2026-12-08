@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { Rng } from '../core/rng';
 import { GameCore, createNewGame } from '../core/GameCore';
 import { generateItem, itemPower } from '../core/items';
-import { ICONS, ITEM_ICON } from '../ui/pixelIcons';
+import { ICONS, itemArtUrl } from '../ui/pixelIcons';
+import { SETS } from '../data/sets';
 import { ITEM_BASES } from '../data/items';
 
 describe('Melhorias de lógica', () => {
@@ -22,7 +23,7 @@ describe('Melhorias de lógica', () => {
     const rng = new Rng('rings');
     const mk = (ilvl: number) => ({
       ...generateItem(rng, { ilvl, rarity: 'common', slot: 'ring1' }),
-      base: 'ring_vital', mainStat: { stat: 'hp' as const, value: ilvl * 10 }, affixes: [],
+      base: 'anel_sorte', mainStat: { stat: 'hp' as const, value: ilvl * 10 }, affixes: [],
     });
     const strong = mk(40), weak = mk(1), mid = mk(20);
     core.state.inventory.items.push(strong, weak, mid);
@@ -44,13 +45,12 @@ describe('Melhorias de lógica', () => {
     expect(core.state.inventory.items.length).toBeGreaterThan(0);
   });
 
-  it('todo item base tem ícone pixel; UI 12x12, itens (i_) 32x32', () => {
+  it('todo tipo de item tem sprite em todos os sets; ícones UI 12x12, i_ 32x32', () => {
+    const pngs = new Set(Object.keys(import.meta.glob('../../public/assets/items/*.png')));
     for (const b of ITEM_BASES) {
-      const variants = ITEM_ICON[b.id] ?? [];
-      expect(variants.length, `${b.id}: pelo menos 2 aparências`).toBeGreaterThanOrEqual(2);
-      for (const [name] of variants) {
-        expect(ICONS[name], `${b.id} → ${name}`).toBeDefined();
-        expect(name.startsWith('i_'), `${b.id} deve usar ícone de item i_`).toBe(true);
+      for (const set of SETS) {
+        const file = `../../public/${itemArtUrl({ base: b.id, set: set.id })}`;
+        expect(pngs.has(file), file).toBe(true);
       }
     }
     for (const [name, rows] of Object.entries(ICONS)) {

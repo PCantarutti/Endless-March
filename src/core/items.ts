@@ -6,8 +6,9 @@
 import type { Rng } from './rng';
 import type { ItemInstance, Rarity, Slot, StatKey } from './types';
 import { RARITY_ORDER } from './types';
-import { ITEM_BASES, basesForSlot, type ItemBaseDef } from '../data/items';
+import { ITEM_BASES, ITEM_NAMES, basesForSlot, levelMult, common1Of, isPctStat, rarityScale, type ItemBaseDef } from '../data/items';
 import { AFFIXES, type AffixDef } from '../data/affixes';
+import { SETS, setById, setsForRarity, type SetDef } from '../data/sets';
 import { LOOT } from '../config/loot';
 import { itemScore } from './formulas';
 
@@ -24,9 +25,10 @@ export function rollRarity(rng: Rng, weights: Record<Rarity, number>, minRarity:
   return picked;
 }
 
-/** Todo atributo (principal e afixos) escala com a raridade: o lendário tem o
- *  valor cheio (teto), as outras uma fração. Ex.: movimento só soma +200% com 4
- *  lendários nível 100 no sorteio máximo (amuleto 80% + botas 60% + anéis 30% + 30%). */
+/** Afixos escalam com a raridade: o lendário tem o valor cheio (teto), as
+ *  outras uma fração. O atributo principal usa MAIN_SCALE (data/itemData.json,
+ *  relativo ao comum). Ex.: movimento só soma +200% com 4 lendários nível 100
+ *  no sorteio máximo (amuleto 80% + botas 60% + anéis 30% + 30%). */
 export const RARITY_MULT: Record<Rarity, number> = { common: 0.4, uncommon: 0.55, rare: 0.7, epic: 0.85, legendary: 1 };
 
 /** arredonda conforme a magnitude do stat (crítico 1 casa decimal, dano inteiro) */
@@ -74,6 +76,13 @@ export function rollAffixes(
   return out;
 }
 
+/** Atributo principal: comum Nv1 do item (set × tipo) × curva de nível × escala da raridade.
+ *  Dano/vida/armadura usam level100 + mainScale; % e sorte usam pctLevel100 + pctScale. */
+export function mainStatValue(base: ItemBaseDef, ilvl: number, rarity: Rarity, set: string): number {
+  const pct = isPctStat(base.mainStat);
+  return roundStat(base.mainStat, common1Of(base, set) * levelMult(ilvl, pct) * rarityScale(base.mainStat, rarity));
+}
+
 export interface GenerateOpts {
   ilvl: number;
   rarity: Rarity;
@@ -83,6 +92,12 @@ export interface GenerateOpts {
   affixBonus?: number;
   /** stats com mais chance de sair como afixo (resistências do bioma) */
   favored?: ReadonlySet<StatKey>;
+  /** set do item; omitido = sorteia um entre `sets` (ou entre todos) */
+  set?: string;
+  /** sets possíveis (os liberados na fase) */
+  sets?: readonly SetDef[];
+  /** peso de cada set no sorteio (id → peso); omitido = todos iguais */
+  setWeights?: Readonly<Record<string, number>>;
 }
 
 export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
@@ -91,17 +106,21 @@ export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
     : ITEM_BASES;
   const base = rng.pick(bases.length ? bases : ITEM_BASES);
 
-  const mainValue = roundStat(base.mainStat, (base.base + base.perIlvl * opts.ilvl) * RARITY_MULT[opts.rarity]);
-
   const affixCount = Math.min(4, LOOT.affixesByRarity[opts.rarity] + (opts.affixBonus ?? 0));
   const affixes = rollAffixes(rng, base, opts.ilvl, affixCount, opts.favored, opts.rarity);
 
   // id derivado do próprio rng (determinístico por baú/sessão, sem contador global)
+  const pool = setsForRarity(opts.rarity, opts.sets?.length ? opts.sets : SETS);
+  const set = opts.set ?? rng.weighted(pool, pool.map((s) => opts.setWeights?.[s.id] ?? 1)).id;
+
+  const mainValue = mainStatValue(base, opts.ilvl, opts.rarity, set);
+
   const id = `itm_${Math.floor(rng.next() * 1e9).toString(36)}${Math.floor(rng.next() * 1e9).toString(36)}`;
 
   return {
     id,
     base: base.id,
+    set,
     slot: base.slot === 'ring' ? 'ring1' : base.slot, // ring1/ring2 resolvido ao equipar
     ilvl: opts.ilvl,
     rarity: opts.rarity,
@@ -127,5 +146,5 @@ export function acceptableSlots(item: ItemInstance): Slot[] {
 
 export function itemName(item: ItemInstance): string {
   const base = ITEM_BASES.find((b) => b.id === item.base);
-  return base ? base.name : item.base;
+  return ITEM_NAMES[`${item.set}_${base?.art ?? item.base}`] ?? `${base ? base.name : item.base} ${setById(item.set).name}`;
 }

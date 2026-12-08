@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Schema do save (zod). Valida TUDO que vem do localStorage ou de um arquivo
 // importado. Save inválido/corrompido nunca entra no jogo — vai para o órfão
-// th_save_corrupt e o jogador decide se começa do zero.
+// EM_save_corrupt e o jogador decide se começa do zero.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { z } from 'zod';
@@ -24,6 +24,7 @@ const StatValue = z.object({ stat: StatKey, value: z.number() });
 const ItemInstance = z.object({
   id: z.string(),
   base: z.string(),
+  set: z.string(),
   slot: Slot,
   ilvl: z.number().int().min(0),
   rarity: Rarity,
@@ -72,6 +73,7 @@ const GameState = z.object({
     weapon: ItemInstance.nullable(), helm: ItemInstance.nullable(), chest: ItemInstance.nullable(),
     gloves: ItemInstance.nullable(), boots: ItemInstance.nullable(), ring1: ItemInstance.nullable(),
     ring2: ItemInstance.nullable(), amulet: ItemInstance.nullable(),
+    offhand: ItemInstance.nullable(), bracelet: ItemInstance.nullable(),
   }),
   inventory: z.object({
     capacity: z.number().int().min(0),

@@ -2,8 +2,12 @@
 // Tipos compartilhados do core. Nada aqui importa DOM/Phaser.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Slot = 'weapon' | 'helm' | 'chest' | 'gloves' | 'boots' | 'ring1' | 'ring2' | 'amulet';
-export const SLOTS: Slot[] = ['weapon', 'helm', 'chest', 'gloves', 'boots', 'ring1', 'ring2', 'amulet'];
+export type Slot = 'weapon' | 'offhand' | 'helm' | 'chest' | 'gloves' | 'boots' | 'ring1' | 'ring2' | 'amulet' | 'bracelet';
+export const SLOTS: Slot[] = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring1', 'ring2', 'amulet', 'bracelet'];
+
+/** Equipamento vazio (todos os slots). */
+export const emptyEquipment = (): Record<Slot, null> =>
+  Object.fromEntries(SLOTS.map((s) => [s, null])) as Record<Slot, null>;
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -48,6 +52,8 @@ export interface ItemInstance {
   id: string;
   /** id da base em data/items.ts */
   base: string;
+  /** id do set em data/sets.ts (visual + bônus de conjunto) */
+  set: string;
   slot: Slot;
   ilvl: number;
   rarity: Rarity;

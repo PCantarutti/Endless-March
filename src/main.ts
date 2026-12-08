@@ -27,6 +27,7 @@ async function boot(): Promise<void> {
 const saveManager = new SaveManager();
 const load = saveManager.load();
 let corruptMsg: string | null = null;
+let resetMsg: string | null = null;
 let offlineSummary: OfflineSummary | null = null;
 let core: GameCore;
 
@@ -44,6 +45,7 @@ if (load.ok) {
   }
 } else {
   if (load.reason === 'corrupt') corruptMsg = load.error ?? 'o save estava corrompido';
+  if (load.reason === 'outdated') resetMsg = 'O jogo ganhou um sistema novo de itens e sets, e saves antigos não são compatíveis.';
   core = new GameCore();
 }
 
@@ -86,8 +88,8 @@ await Promise.all([
 ]).catch(() => undefined);
 createGame('game-container', core);
 
-if (corruptMsg || offlineSummary) {
-  showWelcomeModal({ corruptMsg, offline: offlineSummary });
+if (corruptMsg || offlineSummary || resetMsg) {
+  showWelcomeModal({ corruptMsg, resetMsg, offline: offlineSummary, title: resetMsg ? 'Novo começo!' : undefined });
 }
 
 // ── autosave ─────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { GameCore, createNewGame } from '../core/GameCore';
 import { SaveManager, type StorageLike } from '../save/save';
-import { migrateSave, migrations, SAVE_VERSION } from '../save/migrate';
+import { migrateSave, MIN_SAVE_VERSION, SAVE_VERSION } from '../save/migrate';
 import { validateSave } from '../save/schema';
 import { simulateOffline } from '../core/offline';
 import { saveFileName, summarizeSave } from '../save/io';
@@ -25,11 +25,6 @@ function playedCore(seed = 'save-test'): GameCore {
   return core;
 }
 
-afterEach(() => {
-  // limpa migrações de teste registradas
-  delete (migrations as Record<number, unknown>)[0];
-});
-
 describe('SaveManager', () => {
   it('roundtrip: salvar → carregar devolve o mesmo estado', () => {
     const core = playedCore('roundtrip');
@@ -45,13 +40,13 @@ describe('SaveManager', () => {
 
   it('save corrompido: vira órfão th_save_corrupt e não some', () => {
     const storage = memStorage();
-    storage.setItem('th_save', '{isso não é json{{{');
+    storage.setItem('EM_save', '{isso não é json{{{');
     const sm = new SaveManager(storage);
     const res = sm.load();
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.reason).toBe('corrupt');
-    expect(storage.getItem('th_save_corrupt')).toBe('{isso não é json{{{');
+    expect(storage.getItem('EM_save_corrupt')).toBe('{isso não é json{{{');
   });
 
   it('save com campo inválido é rejeitado pela validação', () => {
@@ -59,12 +54,12 @@ describe('SaveManager', () => {
     const storage = memStorage();
     const raw = SaveManager.serialize(core) as unknown as Record<string, unknown>;
     (raw.state as Record<string, unknown>).hero = { level: 'não-número' };
-    storage.setItem('th_save', JSON.stringify(raw));
+    storage.setItem('EM_save', JSON.stringify(raw));
     const res = new SaveManager(storage).load();
     expect(res.ok).toBe(false);
     if (res.ok) return;
     expect(res.error).toMatch(/inválido/);
-    expect(storage.getItem('th_save_corrupt')).not.toBeNull();
+    expect(storage.getItem('EM_save_corrupt')).not.toBeNull();
   });
 
   it('backup rotativo: guarda os 3 saves anteriores', () => {
@@ -74,12 +69,12 @@ describe('SaveManager', () => {
     for (let i = 0; i < 4; i++) {
       const core = playedCore(`rot-${i}`);
       sm.save(core);
-      saves.push(storage.getItem('th_save')!);
+      saves.push(storage.getItem('EM_save')!);
     }
-    expect(storage.getItem('th_save_b1')).toBe(saves[2]);
-    expect(storage.getItem('th_save_b2')).toBe(saves[1]);
-    expect(storage.getItem('th_save_b3')).toBe(saves[0]);
-    expect(storage.getItem('th_save')).toBe(saves[3]);
+    expect(storage.getItem('EM_save_b1')).toBe(saves[2]);
+    expect(storage.getItem('EM_save_b2')).toBe(saves[1]);
+    expect(storage.getItem('EM_save_b3')).toBe(saves[0]);
+    expect(storage.getItem('EM_save')).toBe(saves[3]);
   });
 
   it('load vazio devolve reason empty (primeira vez)', () => {
@@ -92,30 +87,51 @@ describe('SaveManager', () => {
     const sm = new SaveManager(storage);
     sm.save(playedCore('a'));
     sm.save(playedCore('b'));
-    expect(storage.getItem('th_save_b1')).not.toBeNull();
+    expect(storage.getItem('EM_save_b1')).not.toBeNull();
     sm.clear();
-    expect(storage.getItem('th_save')).toBeNull();
-    expect(storage.getItem('th_save_b1')).not.toBeNull();
+    expect(storage.getItem('EM_save')).toBeNull();
+    expect(storage.getItem('EM_save_b1')).not.toBeNull();
   });
 });
 
 describe('Migração e validação', () => {
-  it('cadeia de migração roda de versão antiga até a atual', () => {
-    // registra uma migração fake v0→v1 só pro teste
-    (migrations as Record<number, (s: Record<string, unknown>) => Record<string, unknown>>)[0] = (s) => ({
-      ...s,
-      version: 1,
-    });
-    const core = playedCore('migracao');
+  it('save de versão antiga (antes dos sets) é recusado e o jogo recomeça', () => {
+    const core = playedCore('antigo');
     const raw = SaveManager.serialize(core) as unknown as Record<string, unknown>;
-    const old = { ...raw, version: 0 };
-    const res = migrateSave(old);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    // fake 0→1 + cadeia real 1→2 (endlessBest)
-    expect(res.data.version).toBe(SAVE_VERSION);
-    expect(res.data.state.progress.endlessBest).toBe(0);
-    expect(res.data.state.seed).toBe(core.state.seed);
+    const res = migrateSave({ ...raw, version: MIN_SAVE_VERSION - 1 });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.outdated).toBe(true);
+
+    const storage = memStorage();
+    const old = JSON.stringify({ ...raw, version: 3 });
+    storage.setItem('EM_save', old);
+    storage.setItem('EM_save_b1', old);
+    const sm = new SaveManager(storage);
+    const load = sm.load();
+    expect(load.ok).toBe(false);
+    if (load.ok) return;
+    expect(load.reason).toBe('outdated');
+    expect(storage.getItem('EM_save')).toBeNull();
+    expect(storage.getItem('EM_save_b1')).toBeNull();
+    expect(storage.getItem('EM_save_old')).toBe(old);
+    // próximo save grava o jogo novo normalmente
+    sm.save(new GameCore(createNewGame('novo')));
+    expect(sm.load().ok).toBe(true);
+  });
+
+  it('save com o prefixo antigo (th_) é aposentado: vai para EM_save_old e as chaves th_ somem', () => {
+    const storage = memStorage();
+    const old = JSON.stringify({ version: 4, savedAt: 1, state: {} });
+    storage.setItem('th_save', old);
+    storage.setItem('th_save_b1', old);
+    storage.setItem('th_ui_inv_sort', 'ilvl');
+    const load = new SaveManager(storage).load();
+    expect(load.ok).toBe(false);
+    if (load.ok) return;
+    expect(load.reason).toBe('outdated');
+    expect(storage.getItem('EM_save_old')).toBe(old);
+    for (const k of ['th_save', 'th_save_b1', 'th_ui_inv_sort']) expect(storage.getItem(k)).toBeNull();
   });
 
   it('save de versão futura é recusado', () => {

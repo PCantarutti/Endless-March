@@ -162,7 +162,7 @@ export class Hud {
           // só anuncia o que vale a pena (épico+)
           for (const it of ev.items) {
             if (RARITY_ORDER.indexOf(it.rarity) >= RARITY_ORDER.indexOf('epic')) {
-              this.toast(`${itemIcon(it.base, 32, it.id)} <span class="t-${it.rarity}">${itemName(it)}</span>`, 'loot');
+              this.toast(`${itemIcon(it, 32)} <span class="t-${it.rarity}">${itemName(it)}</span>`, 'loot');
             }
           }
           dirty = true;
