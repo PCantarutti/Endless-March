@@ -3,12 +3,12 @@
 // - Pré-cacheia o shell (página + manifest + ícones).
 // - Navegação: rede primeiro, cache quando offline (pegar o deploy novo quando
 //   houver rede evita "jogo velho" depois de um update).
-// - Assets mesmos-origem: cache primeiro (nomes com hash mudam a cada build,
-//   então cada URL é imutável — cache-first é seguro).
+// - Assets mesmos-origem: rede primeiro, cache offline. Os PNGs de public/
+//   não têm hash, então cache-first servia sprite velho com frames novos.
 // Bumpar VERSION apaga caches antigos no activate.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const VERSION = 'th-v1';
+const VERSION = 'th-v2';
 const SHELL = [
   './',
   './index.html',
@@ -53,17 +53,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // assets: cache primeiro, busca na rede e guarda a resposta
+  // assets: rede primeiro, guarda a resposta; offline cai no cache
   e.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
+    fetch(req)
+      .then((res) => {
         if (res.ok) {
           const copy = res.clone();
           caches.open(VERSION).then((c) => c.put(req, copy));
         }
         return res;
-      });
-    }),
+      })
+      .catch(() => caches.match(req)),
   );
 });
