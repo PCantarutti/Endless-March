@@ -92,6 +92,7 @@ if (corruptMsg || offlineSummary) {
 
 // ── autosave ─────────────────────────────────────────────────────────────────
 let lastSaveAt = 0;
+let lastAliveAt = Date.now(); // último core.tick (foreground ou background)
 const doSave = (): void => {
   lastSaveAt = Date.now();
   saveManager.save(core);
@@ -104,9 +105,9 @@ document.addEventListener('visibilitychange', () => {
     saveManager.save(core);
     return;
   }
-  // voltou a ficar visível: se passou muito tempo, simula o intervalo
-  const last = saveManager.lastSavedAt();
-  const elapsed = last ? (Date.now() - last) / 1000 : 0;
+  // voltou a ficar visível: o loop de background mantém o jogo andando; só
+  // simula o intervalo se nada rodou por muito tempo (PC dormiu, aba congelada)
+  const elapsed = (Date.now() - lastAliveAt) / 1000;
   if (elapsed <= 120) return;
   void (async () => {
     const res = await runOfflineSim(
@@ -168,6 +169,7 @@ void import('./ui/devLabPanel').then((m) => m.mountDevLabPanel(core));
 // wrapper no core.tick para os toasts e para o autosave por evento importante.
 const originalTick = core.tick.bind(core);
 core.tick = (dt: number) => {
+  lastAliveAt = Date.now();
   const events = originalTick(dt);
   hud.onEvents(events);
   inv.onEvents(events);
@@ -176,6 +178,38 @@ core.tick = (dt: number) => {
   }
   return events;
 };
+
+// ── jogo rodando em background ────────────────────────────────────────────────
+// Aba oculta: o navegador pausa o requestAnimationFrame (Phaser para). Timers de
+// Worker não sofrem o throttling pesado das abas ocultas, então um Worker mínimo
+// dá o pulso e o core avança aqui, em passos fixos de 0.25s de jogo.
+const BG_STEP = 0.25;
+let bgLast = 0;
+let bgAcc = 0;
+const pulse = new Worker(URL.createObjectURL(
+  new Blob(['setInterval(() => postMessage(0), 250)'], { type: 'text/javascript' }),
+));
+pulse.onmessage = () => {
+  const now = Date.now();
+  if (document.visibilityState !== 'hidden') { bgLast = 0; return; } // Phaser cuida
+  if (!bgLast) bgLast = now;
+  // ponytail: teto de 120s por pulso; acima disso o handler de visibilidade simula offline
+  bgAcc = Math.min(bgAcc + (now - bgLast) / 1000, 120);
+  bgLast = now;
+  const speed = core.state.settings.speed;
+  for (; bgAcc >= BG_STEP; bgAcc -= BG_STEP) core.tick(BG_STEP * speed);
+  if (now - lastSaveAt > 10_000) doSave();
+};
+
+// Chrome não congela abas que seguram um Web Lock (Memory Saver/freeze)
+void navigator.locks?.request('endless-march-alive', () => new Promise(() => undefined));
+
+// tela não apaga enquanto o jogo está visível (o navegador solta ao ocultar)
+const keepScreenOn = (): void => {
+  if (document.visibilityState === 'visible') void navigator.wakeLock?.request('screen').catch(() => undefined);
+};
+keepScreenOn();
+document.addEventListener('visibilitychange', keepScreenOn);
 }
 
 void boot();

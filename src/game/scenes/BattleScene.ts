@@ -82,6 +82,16 @@ export class BattleScene extends Phaser.Scene {
     this.events.on('shutdown', () => { this.vfx.destroy(); this.transition.destroy(); });
   }
 
+  private spawnEnemyView(enemy: { uid: number; typeId: string; x: number; isBoss: boolean; isElite: boolean }): void {
+    const def = enemyById(enemy.typeId);
+    // mini-chefe: 30% maior e com nome; chefão já é grande no manifesto
+    const view = new CharacterView(this, def.spriteId, enemy.x, GROUND_Y,
+      { facing: -1, hitTintOnly: true, scale: enemy.isElite ? 1.3 : undefined });
+    if (enemy.isBoss || enemy.isElite) view.setNameTag(def.name);
+    this.enemyViews.set(enemy.uid, view);
+    this.enemyDefs.set(enemy.uid, def);
+  }
+
   private buildParallax(biomeId: string): void {
     if (biomeId === this.currentBiome) return;
     this.currentBiome = biomeId;
@@ -159,9 +169,18 @@ export class BattleScene extends Phaser.Scene {
       prevX = e.x;
       queueOffset.set(e.uid, stack * 22 * Math.sign(e.x - world.heroX || 1));
     }
+    // o core andou sem a cena (aba oculta: loop de background em main.ts) e os
+    // eventos se perderam: views/fundo se reconciliam com o estado do mundo
+    this.buildParallax(this.core.getStageDef().biomeId);
+    if (this.exiting && world.phase !== 'stage_pause') { this.exiting = false; this.heroRun = 0; }
+    for (const e of world.enemies) if (!this.enemyViews.has(e.uid)) this.spawnEnemyView(e);
     for (const [uid, view] of this.enemyViews) {
       if (!alive.has(uid) && !view.isDead()) {
-        // morreu fora do fluxo de evento (segurança)
+        view.destroy();
+        this.enemyViews.delete(uid);
+        this.enemyLastX.delete(uid);
+        this.enemyDefs.delete(uid);
+        continue;
       }
       const enemy = world.enemies.find((e) => e.uid === uid);
       if (enemy) {
@@ -347,13 +366,7 @@ export class BattleScene extends Phaser.Scene {
       if (ev.type === 'combat.started' || ev.type === 'unit.died') defer = null;
       switch (ev.type) {
         case 'enemy.spawned': {
-          const def = enemyById(ev.enemy.typeId);
-          // mini-chefe: 30% maior e com nome; chefão já é grande no manifesto
-          const view = new CharacterView(this, def.spriteId, ev.enemy.x, GROUND_Y,
-            { facing: -1, hitTintOnly: true, scale: ev.enemy.isElite ? 1.3 : undefined });
-          if (ev.enemy.isBoss || ev.enemy.isElite) view.setNameTag(def.name);
-          this.enemyViews.set(ev.enemy.uid, view);
-          this.enemyDefs.set(ev.enemy.uid, def);
+          if (!this.enemyViews.has(ev.enemy.uid)) this.spawnEnemyView(ev.enemy);
           break;
         }
         case 'combat.started': {
