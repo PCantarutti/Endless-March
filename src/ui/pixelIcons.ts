@@ -28,6 +28,10 @@ export const ICONS: Record<string, string[]> = {
     '............', '..kkkkkkkk..', '.kbbbbbbbbk.', '.kbBbbbbBbk.', 'kkkkkkkkkkkk', 'kbbbkyykbbbk',
     'kbbbkyykbbbk', 'kBbbbkkbbbBk', 'kbbbbbbbbbbk', 'kBbbbbbbbbBk', 'kkkkkkkkkkkk', '............',
   ],
+  basket: [
+    '....kkkk....', '...k....k...', '..k......k..', 'kkkkkkkkkkkk', 'kyyyyyyyyyyk', '.kbBbBbBbBk.',
+    '.kBbBbBbBbk.', '.kbBbBbBbBk.', '..kBbBbBbk..', '..kbBbBbBk..', '..kkkkkkkk..', '............',
+  ],
   bag: [
     '............', '....kkkk....', '...kbkkbk...', '....kyyk....', '..kkbbbbkk..', '.kbbbbbbbbk.',
     'kbbbkkkkbbbk', 'kbbbkyykbbbk', 'kbbbbkkbbbbk', 'kBbbbbbbbbBk', '.kBBBBBBBBk.', '..kkkkkkkk..',

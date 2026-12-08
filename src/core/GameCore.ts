@@ -948,6 +948,7 @@ export class GameCore {
   private autoSellRarity(rarity: ItemInstance['rarity']): boolean {
     const threshold = this.state.automation.autoSellBelow;
     if (threshold === 'none') return false;
+    if (threshold === 'all') return true;
     return RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf(threshold);
   }
 
@@ -1042,17 +1043,16 @@ export class GameCore {
   /** Fila de eventos dos comandos do jogador (despejada no próximo tick). */
   private cmdEvents: CoreEvent[] = [];
 
-  equipItem(itemId: string): boolean {
+  /** Equipa um item do inventário. target: slot escolhido (arrastar até o
+   *  slot); sem ele, anel prefere slot vazio / o mais fraco. */
+  equipItem(itemId: string, target?: Slot): boolean {
     const idx = this.state.inventory.items.findIndex((i) => i.id === itemId);
     if (idx < 0) return false;
     const item = this.state.inventory.items[idx];
     const slots = acceptableSlots(item);
     if (slots.length === 0) return false;
-    // anel: prefere slot vazio; senão substitui ring1
-    let slot: Slot = slots[0];
-    if (slots.length > 1) {
-      slot = this.ringSlotFor();
-    }
+    if (target && !slots.includes(target)) return false;
+    const slot: Slot = target ?? (slots.length > 1 ? this.ringSlotFor() : slots[0]);
     const old = this.state.equipment[slot];
     this.state.inventory.items.splice(idx, 1);
     this.state.equipment[slot] = item;
@@ -1113,6 +1113,19 @@ export class GameCore {
     this.refreshStats();
     this.cmdEvents.push(...ev);
     return true;
+  }
+
+  /** Reordena o inventário (arrastar no grid): ids na ordem nova; ids
+   *  desconhecidos são ignorados e itens ausentes da lista vão para o fim. */
+  reorderInventory(orderIds: string[]): void {
+    const byId = new Map(this.state.inventory.items.map((i) => [i.id, i]));
+    const out: ItemInstance[] = [];
+    for (const id of orderIds) {
+      const it = byId.get(id);
+      if (it) { out.push(it); byId.delete(id); }
+    }
+    this.state.inventory.items = [...out, ...byId.values()];
+    this.cmdEvents.push({ type: 'state.dirty' });
   }
 
   private findInventoryItem(itemId: string): ItemInstance | undefined {
@@ -1307,7 +1320,7 @@ export class GameCore {
     return true;
   }
 
-  setAutoSellBelow(rarity: ItemInstance['rarity'] | 'none'): void {
+  setAutoSellBelow(rarity: ItemInstance['rarity'] | 'none' | 'all'): void {
     this.state.automation.autoSellBelow = rarity;
     this.cmdEvents.push({ type: 'state.dirty' });
   }

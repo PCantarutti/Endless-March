@@ -189,6 +189,21 @@ describe('Inventário e equipamento no GameCore', () => {
     }
   });
 
+  it("auto-vender 'all' vende até lendários", () => {
+    const core = new GameCore(createNewGame('auto-sell-all'));
+    core.setAutoSellBelow('all');
+    for (let i = 0; i < 20; i++) core.state.closedChests.push({ id: `chest_all_${i}`, kind: 'rare', stage: 100 });
+    const gold = core.state.economy.gold;
+    let sold = 0;
+    for (let i = 0; i < 20; i++) {
+      const res = core.openChest(`chest_all_${i}`);
+      if (!res.ok) throw new Error('baú deveria abrir');
+      for (const it of res.items) sold += sellValue(it.ilvl, it.rarity);
+    }
+    expect(core.state.inventory.items).toHaveLength(0);
+    expect(core.state.economy.gold).toBe(gold + sold);
+  });
+
   it('auto-equipar tem prioridade sobre auto-vender (e o item trocado é vendido)', () => {
     const chest = { id: 'chest_prio_1_rare', kind: 'rare' as const, stage: 5 };
     const setup = (): GameCore => {

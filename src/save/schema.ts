@@ -81,7 +81,7 @@ const GameState = z.object({
   upgrades: z.record(z.string(), z.number()),
   automation: z.object({
     autoEquip: z.boolean(),
-    autoSellBelow: z.union([Rarity, z.literal('none')]),
+    autoSellBelow: z.union([Rarity, z.literal('none'), z.literal('all')]),
     // campo novo: saves antigos entram com false (sem migração)
     autoOpenChests: z.boolean().default(false),
   }),

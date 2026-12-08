@@ -969,3 +969,30 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 .item-cell.r-legendary, .doll-slot.r-legendary, .tt-icon.r-legendary { border-image-source: url('../assets/ui/slot_legendary.png'); }
 .item-cell.empty { box-shadow: none; background: none; }
 .item-cell .ilvl { text-shadow: 1px 1px 0 var(--ol); }
+
+/* ── arrastar itens (segurar) ─────────────────────────────────────────── */
+.item-cell, .doll-slot { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drag-ghost {
+  position: fixed; z-index: 90; width: 54px; height: 54px; margin: 0;
+  pointer-events: none; transform: translate(-50%, -50%) scale(1.12);
+  filter: drop-shadow(3px 5px 0 rgba(0, 0, 0, 0.55));
+}
+.drag-src { opacity: 0.35; }
+.drop-ok { outline: 2px solid var(--ok); outline-offset: 2px; filter: brightness(1.25); }
+.drop-bad { outline: 2px solid var(--bad); outline-offset: 2px; }
+
+/* cesta de venda: aparece no canto do painel do Herói durante o arrasto */
+.sell-basket {
+  position: fixed; z-index: 85; width: 92px; padding: 8px 6px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: #2a1f1a; color: var(--gold); font-size: 16px; line-height: 1;
+  box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px #8a5414, 0 6px 0 4px rgba(0, 0, 0, 0.45);
+  animation: pop 0.15s steps(3); transition: transform 0.08s;
+}
+.sell-basket[hidden] { display: none; }
+.sell-basket .sb-label { font-family: var(--title); font-size: 8px; color: #fff3d6; }
+.sell-basket .sb-price { display: flex; align-items: center; gap: 3px; }
+.sell-basket.drop-ok { transform: scale(1.1); outline: none; box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px var(--ok), 0 6px 0 4px rgba(0, 0, 0, 0.45); }
+/* item travado / equipado: cesta acinzentada e translúcida, não aceita */
+.sell-basket.locked { filter: grayscale(1); opacity: 0.5; }
+.sell-basket.locked.drop-bad { outline: none; }

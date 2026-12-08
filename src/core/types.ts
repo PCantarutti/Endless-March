@@ -112,7 +112,8 @@ export interface EconomyState {
 
 export interface AutomationState {
   autoEquip: boolean;
-  autoSellBelow: Rarity | 'none';
+  /** vende abaixo desta raridade; 'all' vende tudo, inclusive lendários */
+  autoSellBelow: Rarity | 'none' | 'all';
   autoOpenChests: boolean;
 }
 

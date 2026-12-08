@@ -94,16 +94,24 @@ function glyphOf(item: ItemInstance, size = 48): string {
 }
 void ITEM_BASES;
 
-type SortMode = 'rarity' | 'ilvl' | 'power' | 'recent';
+type SortMode = 'rarity' | 'ilvl' | 'power' | 'recent' | 'manual';
+/** ordenação lembrada no navegador ('manual' = ordem montada arrastando) */
+const SORT_KEY = 'th_ui_inv_sort';
+const SORT_MODES: SortMode[] = ['rarity', 'ilvl', 'power', 'recent', 'manual'];
+function loadSort(): SortMode {
+  const v = localStorage.getItem(SORT_KEY) as SortMode | null;
+  return v && SORT_MODES.includes(v) ? v : 'rarity';
+}
 
 /** Níveis de auto-venda. O core guarda "vende abaixo de X" (autoSellBelow);
  *  a UI mostra o que de fato é vendido. */
-const AUTO_SELL: { value: Rarity | 'none'; label: string }[] = [
+const AUTO_SELL: { value: Rarity | 'none' | 'all'; label: string }[] = [
   { value: 'none', label: 'Nunca' },
   { value: 'uncommon', label: 'Comuns' },
   { value: 'rare', label: 'Até Incomuns' },
   { value: 'epic', label: 'Até Raros' },
   { value: 'legendary', label: 'Até Épicos' },
+  { value: 'all', label: 'Até Lendários' },
 ];
 /** raridades que pedem 2 cliques no "vender agora" */
 const CONFIRM_SELL = new Set<Rarity>(['epic', 'legendary']);
@@ -130,7 +138,12 @@ export class InventoryModal {
   private selectedId: string | null = null;
   private filterSlot = 'all';
   private filterRarity = 'all';
-  private sortMode: SortMode = 'rarity';
+  private sortMode: SortMode = loadSort();
+  /** arrastar item: pressionado (ainda não arrastando) e arrasto em curso */
+  private press: { el: HTMLElement; x: number; y: number; mouse: boolean; timer: number } | null = null;
+  private drag: { item: ItemInstance; fromSlot: Slot | null; src: HTMLElement; ghost: HTMLElement; over: HTMLElement | null } | null = null;
+  private suppressClick = false;
+  private basket!: HTMLElement;
   private opening = false;
   /** raridade aguardando o 2º clique de confirmação no "vender agora" */
   private confirmSell: Rarity | null = null;
@@ -156,6 +169,22 @@ export class InventoryModal {
 
     this.overlay.addEventListener('click', (e) => this.onClick(e));
     window.addEventListener('resize', this.onResize);
+    // arrastar: segurar o item (ou mover com o mouse apertado)
+    this.overlay.addEventListener('pointerdown', (e) => this.onPointerDown(e));
+    // o clique que encerra um arrasto não seleciona/equipa nada
+    this.overlay.addEventListener('click', (e) => {
+      if (!this.suppressClick) return;
+      this.suppressClick = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }, true);
+    this.overlay.addEventListener('contextmenu', (e) => {
+      if (this.press || this.drag) e.preventDefault(); // toque longo no celular
+    });
+    this.basket = document.createElement('div');
+    this.basket.className = 'sell-basket';
+    this.basket.hidden = true;
+    document.body.appendChild(this.basket);
     this.overlay.addEventListener('dblclick', (e) => this.onDblClick(e));
     this.overlay.addEventListener('change', (e) => this.onChange(e));
     this.overlay.addEventListener('mousemove', (e) => this.onMouseMove(e));
@@ -170,6 +199,7 @@ export class InventoryModal {
   /** Redesenhar troca o HTML inteiro: com um dropdown aberto ele fecharia e
    *  a escolha se perderia. Nesse caso o redesenho espera. */
   private canRender(): boolean {
+    if (this.drag) return false; // redesenhar trocaria o item arrastado
     const a = document.activeElement;
     return !(a instanceof HTMLSelectElement && this.overlay.contains(a));
   }
@@ -379,6 +409,7 @@ export class InventoryModal {
             <option value="ilvl" ${this.sortMode === 'ilvl' ? 'selected' : ''}>Ordem: iLvl</option>
             <option value="power" ${this.sortMode === 'power' ? 'selected' : ''}>Ordem: poder</option>
             <option value="recent" ${this.sortMode === 'recent' ? 'selected' : ''}>Ordem: mais novos</option>
+            <option value="manual" ${this.sortMode === 'manual' ? 'selected' : ''}>Ordem: manual</option>
           </select>
         </div>
         <div class="inv-grid">${cells + empties || '<div class="inv-empty">Nada com esse filtro</div>'}</div>
@@ -401,7 +432,8 @@ export class InventoryModal {
   private renderAutomation(): string {
     const auto = this.core.state.automation;
     const below = auto.autoSellBelow;
-    const sold = below === 'none' ? [] : RARITY_ORDER.filter((r) => RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(below));
+    const sold = below === 'none' ? [] : below === 'all' ? [...RARITY_ORDER]
+      : RARITY_ORDER.filter((r) => RARITY_ORDER.indexOf(r) < RARITY_ORDER.indexOf(below));
     const sellHelp = sold.length
       ? `Itens ${sold.map((r) => `<b class="t-${r}">${RARITY_NAMES[r]}</b>`).join(', ')} viram ouro na hora, sem ocupar espaço.`
         + (auto.autoEquip ? ' Antes, o que for melhor que o seu equipamento é equipado.' : '')
@@ -549,6 +581,7 @@ export class InventoryModal {
       case 'ilvl': items.sort((a, b) => b.ilvl - a.ilvl || byRarity(b) - byRarity(a)); break;
       case 'power': items.sort((a, b) => itemPower(b) - itemPower(a)); break;
       case 'recent': items.reverse(); break;
+      case 'manual': break; // ordem do array (montada arrastando)
     }
     return items;
   }
@@ -620,7 +653,7 @@ export class InventoryModal {
       }
       case 'autoequip': this.core.setAutoEquip(actEl.dataset.value === 'on'); this.render(); break;
       case 'autoopen': this.core.setAutoOpenChests(actEl.dataset.value === 'on'); this.render(); break;
-      case 'autosell': this.core.setAutoSellBelow(actEl.dataset.value as Rarity | 'none'); this.render(); break;
+      case 'autosell': this.core.setAutoSellBelow(actEl.dataset.value as Rarity | 'none' | 'all'); this.render(); break;
       case 'open-chest': if (id) void this.openChests([id]); break;
       case 'open-all': void this.openChests(this.core.state.closedChests.map((c) => c.id)); break;
       default: break;
@@ -641,7 +674,7 @@ export class InventoryModal {
     const act = target.dataset.act;
     if (act === 'filter-slot') { this.filterSlot = (target as HTMLSelectElement).value; this.render(); }
     else if (act === 'filter-rarity') { this.filterRarity = (target as HTMLSelectElement).value; this.render(); }
-    else if (act === 'sort') { this.sortMode = (target as HTMLSelectElement).value as SortMode; this.render(); }
+    else if (act === 'sort') { this.setSort((target as HTMLSelectElement).value as SortMode); this.render(); }
   }
 
   // ── tooltip comparativo ───────────────────────────────────────────────────
@@ -768,6 +801,161 @@ export class InventoryModal {
       </div>`;
     this.overlay.appendChild(el);
     setTimeout(() => el.remove(), 2600);
+  }
+
+  private setSort(mode: SortMode): void {
+    this.sortMode = mode;
+    localStorage.setItem(SORT_KEY, mode);
+  }
+
+  // ── arrastar e soltar ─────────────────────────────────────────────────────
+  // Segurar um item (220ms) ou movê-lo com o mouse apertado começa o arrasto.
+  // Soltar: slot do boneco = equipa · grid = muda a posição (ordem manual) ·
+  // cesta = vende. Item equipado arrastado para o grid = desequipa.
+
+  private onPointerDown(e: PointerEvent): void {
+    if (e.button !== 0 || this.drag) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.item-cell:not(.empty), .doll-slot.filled');
+    if (!el || !this.overlay.contains(el)) return;
+    const mouse = e.pointerType === 'mouse';
+    this.press = { el, x: e.clientX, y: e.clientY, mouse, timer: window.setTimeout(() => this.startDrag(), 220) };
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
+    window.addEventListener('touchmove', this.onTouchMove, { passive: false });
+  }
+
+  private onTouchMove = (e: TouchEvent): void => {
+    if (this.drag) e.preventDefault(); // arrastando: o dedo não rola a página
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (!this.drag) {
+      const p = this.press;
+      if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+      if (p.mouse) this.startDrag();      // mouse: mover já arrasta
+      else { this.endPress(); return; }   // toque: mexeu antes do tempo = rolagem
+    }
+    this.moveDrag(e.clientX, e.clientY);
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    const dragging = this.drag;
+    if (dragging && e.type === 'pointerup') this.drop(e.clientX, e.clientY);
+    this.endPress();
+    if (dragging) {
+      this.suppressClick = true;
+      setTimeout(() => { this.suppressClick = false; }); // só o click deste soltar
+    }
+  };
+
+  private endPress(): void {
+    if (this.press) clearTimeout(this.press.timer);
+    this.press = null;
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    window.removeEventListener('touchmove', this.onTouchMove);
+    if (this.drag) {
+      this.drag.ghost.remove();
+      this.drag.src.classList.remove('drag-src');
+      this.drag.over?.classList.remove('drop-ok', 'drop-bad');
+      this.drag = null;
+      this.basket.hidden = true;
+      this.render();
+    }
+  }
+
+  private startDrag(): void {
+    const p = this.press;
+    if (!p || this.drag) return;
+    clearTimeout(p.timer);
+    const fromSlot = p.el.classList.contains('doll-slot') ? p.el.dataset.slot as Slot : null;
+    const item = fromSlot ? this.core.state.equipment[fromSlot] : this.core.state.inventory.items.find((i) => i.id === p.el.dataset.id);
+    if (!item) { this.endPress(); return; }
+    this.hideTooltip();
+    const ghost = document.createElement('div');
+    ghost.className = `item-cell r-${item.rarity} drag-ghost`;
+    ghost.innerHTML = glyphOf(item);
+    document.body.appendChild(ghost);
+    p.el.classList.add('drag-src');
+    this.drag = { item, fromSlot, src: p.el, ghost, over: null };
+    // cesta de venda no canto de baixo do painel do Herói
+    const sellable = !fromSlot && !item.locked;
+    this.basket.className = `sell-basket${sellable ? '' : ' locked'}`;
+    this.basket.innerHTML = `${icon('basket', 36)}<span class="sb-label">${fromSlot ? 'Equipado' : item.locked ? 'Travado' : 'Vender'}</span>`
+      + (sellable ? `<span class="sb-price">${coin()} ${formatNum(sellValue(item.ilvl, item.rarity))}</span>` : '');
+    const inv = this.overlay.querySelector('.modal-panel.inv')!.getBoundingClientRect();
+    this.basket.hidden = false;
+    this.basket.style.left = `${inv.left + 18}px`;
+    this.basket.style.top = `${Math.min(window.innerHeight - this.basket.offsetHeight - 12, inv.bottom - this.basket.offsetHeight - 18)}px`;
+    this.moveDrag(p.x, p.y);
+  }
+
+  /** Zona sob o ponteiro e se o item pode cair nela. */
+  private dropZone(x: number, y: number): { el: HTMLElement; ok: boolean } | null {
+    const d = this.drag!;
+    const hit = document.elementFromPoint(x, y) as HTMLElement | null;
+    if (!hit) return null;
+    const basket = hit.closest<HTMLElement>('.sell-basket');
+    if (basket) return { el: basket, ok: !d.fromSlot && !d.item.locked };
+    const slot = hit.closest<HTMLElement>('.doll-slot');
+    if (slot && this.overlay.contains(slot)) {
+      return { el: slot, ok: !d.fromSlot && acceptableSlots(d.item).includes(slot.dataset.slot as Slot) };
+    }
+    const cell = hit.closest<HTMLElement>('.item-cell') ?? hit.closest<HTMLElement>('.inv-grid');
+    if (cell && this.overlay.contains(cell)) {
+      if (d.fromSlot) return { el: cell, ok: this.core.freeSlots() > 0 };
+      // reordenar só com o grid inteiro à vista (filtro esconderia posições)
+      return { el: cell, ok: this.filterSlot === 'all' && this.filterRarity === 'all' && cell !== d.src };
+    }
+    return null;
+  }
+
+  private moveDrag(x: number, y: number): void {
+    const d = this.drag;
+    if (!d) return;
+    d.ghost.style.left = `${x}px`;
+    d.ghost.style.top = `${y}px`;
+    const z = this.dropZone(x, y);
+    if (d.over && d.over !== z?.el) d.over.classList.remove('drop-ok', 'drop-bad');
+    d.over = z?.el ?? null;
+    if (z) {
+      z.el.classList.toggle('drop-ok', z.ok);
+      z.el.classList.toggle('drop-bad', !z.ok);
+    }
+  }
+
+  private drop(x: number, y: number): void {
+    const d = this.drag!;
+    const z = this.dropZone(x, y);
+    if (!z) return;
+    if (!z.ok) {
+      if (z.el.classList.contains('sell-basket')) this.toast(d.fromSlot ? 'Desequipe antes de vender' : 'Item travado: destrave para vender');
+      else if (z.el.classList.contains('doll-slot')) this.toast('Esse item não vai nesse slot');
+      else if (d.fromSlot) this.toast('Inventário cheio!');
+      return;
+    }
+    if (z.el.classList.contains('sell-basket')) {
+      const gold = this.core.sellItem(d.item.id);
+      if (this.selectedId === d.item.id) this.selectedId = null;
+      if (gold) this.toast(`Vendido por ${formatNum(gold)} de ouro`);
+    } else if (z.el.classList.contains('doll-slot')) {
+      this.core.equipItem(d.item.id, z.el.dataset.slot as Slot);
+      if (this.selectedId === d.item.id) this.selectedId = null;
+    } else if (d.fromSlot) {
+      this.core.unequipItem(d.fromSlot);
+    } else {
+      // nova posição: parte da ordem que está na tela e põe no lugar do alvo
+      const ids = this.filteredItems().map((i) => i.id);
+      const from = ids.indexOf(d.item.id);
+      const targetId = z.el.dataset.id;
+      const to = targetId ? ids.indexOf(targetId) : ids.length - 1; // vazio/fundo = fim
+      ids.splice(from, 1);
+      ids.splice(to < 0 ? ids.length : Math.min(to, ids.length), 0, d.item.id);
+      this.core.reorderInventory(ids);
+      this.setSort('manual');
+    }
   }
 
   private toast(msg: string): void {
