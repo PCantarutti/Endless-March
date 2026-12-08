@@ -334,8 +334,8 @@ export class StageMapModal {
     }).join('')
       + `<button data-tab="-1" class="${this.tab === -1 ? 'active' : ''} ${endlessUnlocked ? '' : 'disabled'}">`
       + `${endlessUnlocked ? '' : icon('lock', 12) + ' '}∞. Infinito</button>`
-      // campo de treino (ferramenta de dev: o painel de spawn só existe em DEV)
-      + (import.meta.env.DEV ? `<button data-tab="-2" class="${this.tab === -2 ? 'active' : ''}">Campo de treino</button>` : '');
+      // campo de treino (spawn de inimigos sob demanda, painel em devLabPanel)
+      + `<button data-tab="-2" class="${this.tab === -2 ? 'active' : ''}">Campo de treino</button>`;
 
     const header = `
       <header class="inv-head">

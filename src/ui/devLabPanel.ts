@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Painel do Campo de treino (só build DEV): botão "LAB" ou o Mapa abrem a fase 900,
+// Painel do Campo de treino: botão "LAB" ou o Mapa abrem a fase 900,
 // lista todos os inimigos (nome + sprite) para spawnar sob demanda e liga/
 // desliga vida infinita, ataque do herói e ataque dos inimigos.
 // ─────────────────────────────────────────────────────────────────────────────
