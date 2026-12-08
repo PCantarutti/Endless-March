@@ -1,14 +1,12 @@
 """Molduras de slot (inventário/equipamento) em pixel art 32x32, uma por raridade.
 
-Saída: src/assets/ui/slot_<raridade>.png (o Vite empacota via url() no CSS). Usadas no CSS como border-image
-9-slice (slice 6, escala 2x): os 6px de cada borda e os cantos mantêm o
-desenho; o centro (fundo rebaixado) estica.
+Saída: src/assets/ui/slot_<raridade>.png (o Vite empacota via url() no CSS).
+Usadas como border-image 9-slice (slice 4, escala 2x): a borda fina mantém o
+desenho e o centro (fundo com brilho suave) estica.
 
-Camadas da borda, de fora para dentro (luz vindo de cima/esquerda):
-  0 contorno escuro · 1 chanfro externo (claro em cima/esq., escuro embaixo/dir.)
-  2 faixa na cor da raridade · 3 chanfro interno invertido (cavidade)
-  4 contorno interno · 5 sombra do fundo rebaixado (só em cima/esq.)
-Cantos: placa 6x6 com rebite 3x3 iluminado.
+Estilo suave: borda fina (contorno escuro · linha da raridade com luz em
+cima/esquerda · linha escura da raridade · sombra interna) e fundo tingido
+pela raridade, mais claro no meio (degradê em 5 tons, sem serrilhado).
 
 Rodar: python tools/ui/slot_frames.py
 """
@@ -19,14 +17,14 @@ S = 32
 OL = (10, 7, 6)
 OUT = Path(__file__).resolve().parents[2] / 'src' / 'assets' / 'ui'
 
-# (escuro, base, claro, brilho, fundo rebaixado)
+# (escuro, base, claro, brilho, fundo)
 PALETTES = {
-    'empty':     ('#1e1815', '#3a302a', '#4f433b', '#66584d', '#17110e'),
-    'common':    ('#3a3633', '#6f6a65', '#a5a09a', '#e6e1da', '#221d1b'),
-    'uncommon':  ('#1d4a1a', '#3f8f34', '#63c74d', '#c4f5a8', '#13240f'),
-    'rare':      ('#173a70', '#2b6fc4', '#3c9cff', '#b4dcff', '#0f1a2e'),
-    'epic':      ('#3e1a55', '#7c3aa3', '#b55dd8', '#ecc2ff', '#1f0f2a'),
-    'legendary': ('#5a2a08', '#b8621c', '#ff9a3d', '#ffe48f', '#2a1608'),
+    'empty':     ('#2a221e', '#3d332d', '#4f433b', '#5e5047', '#1a1411'),
+    'common':    ('#3f3a36', '#8a847e', '#b5b0aa', '#e6e1da', '#2a2522'),
+    'uncommon':  ('#1f4a1b', '#4fae3e', '#7fd96a', '#c4f5a8', '#16301a'),
+    'rare':      ('#183a6e', '#3584e0', '#6cb6ff', '#b4dcff', '#13233f'),
+    'epic':      ('#3e1a55', '#9a4cc4', '#c987e6', '#ecc2ff', '#2a1438'),
+    'legendary': ('#5a2a08', '#e07f2a', '#ffb066', '#ffe48f', '#3a1f0c'),
 }
 
 
@@ -38,13 +36,25 @@ def shade(c, k):
     return tuple(max(0, min(255, round(v * k))) for v in c)
 
 
+def mix(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+
+
 def frame(name: str) -> Image.Image:
-    dark, base, light, hi, recess = map(rgb, PALETTES[name])
-    im = Image.new('RGBA', (S, S), recess + (255,))
+    dark, base, light, hi, bg = map(rgb, PALETTES[name])
+    im = Image.new('RGBA', (S, S))
     px = im.load()
 
+    # fundo: degradê radial suave (cantos escuros → meio claro), em 5 tons
+    edge, mid = shade(bg, 0.7), mix(bg, dark, 0.55)
+    c = (S - 1) / 2
+    for y in range(S):
+        for x in range(S):
+            d = ((x - c) ** 2 + ((y - c) * 1.15) ** 2) ** 0.5 / (c * 1.25)  # circular, achatado em cima
+            t = round((1 - min(1, d)) * 4) / 4
+            px[x, y] = mix(edge, mid, t) + (255,)
+
     def ring(d, top_left, bottom_right):
-        """anel a d px da borda; topo/esquerda numa cor, base/direita noutra"""
         for i in range(d, S - d):
             px[i, d] = top_left + (255,)
             px[d, i] = top_left + (255,)
@@ -52,27 +62,18 @@ def frame(name: str) -> Image.Image:
             px[S - 1 - d, i] = bottom_right + (255,)
 
     ring(0, OL, OL)
-    ring(1, light, dark)          # chanfro externo
-    ring(2, base, base)           # faixa da raridade
-    ring(3, dark, light)          # chanfro interno (cavidade)
-    ring(4, OL, OL)               # contorno interno
-    ring(5, shade(recess, 0.55), recess)  # sombra do rebaixo
+    ring(1, light, base)              # linha da raridade, luz em cima/esquerda
+    ring(2, dark, shade(dark, 0.8))   # linha escura da raridade
+    # sombra interna só em cima/esquerda (fundo levemente rebaixado)
+    for i in range(3, S - 3):
+        px[i, 3] = shade(edge, 0.6) + (255,)
+        px[3, i] = shade(edge, 0.6) + (255,)
 
-    # brilho no topo da faixa (reflexo do metal), fora dos cantos
-    for i in range(7, S - 7):
-        px[i, 2] = shade(base, 1.18) + (255,)
-
-    # cantos: placa 6x6 + rebite 3x3 (luz sempre de cima/esquerda)
-    plate = shade(dark, 0.85)
-    for cx, cy in ((0, 0), (S - 6, 0), (0, S - 6), (S - 6, S - 6)):
-        for y in range(6):
-            for x in range(6):
-                edge = x in (0, 5) or y in (0, 5)
-                px[cx + x, cy + y] = (OL if edge else plate) + (255,)
-        rv = [(hi, light, base), (light, base, dark), (base, dark, shade(dark, 0.6))]
-        for y in range(3):
-            for x in range(3):
-                px[cx + 1 + x + (1 if cx else 0), cy + 1 + y + (1 if cy else 0)] = rv[y][x] + (255,)
+    # cantos arredondados de 1px e brilho no canto de cima/esquerda
+    for x, y in ((1, 1), (S - 2, 1), (1, S - 2), (S - 2, S - 2)):
+        px[x, y] = OL + (255,)
+    px[2, 1] = hi + (255,)
+    px[1, 2] = hi + (255,)
     return im
 
 

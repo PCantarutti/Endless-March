@@ -955,14 +955,14 @@ body.compact .panel-row .inv { flex: 0 1 auto; width: 980px; min-width: 0; }
 body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 
 /* slots com moldura pixel art 32x32 por raridade (tools/ui/slot_frames.py):
-   border-image 9-slice, 6px de borda em escala 2x; o centro (fundo rebaixado)
-   vem da própria imagem (fill) */
+   border-image 9-slice, 4px de borda em escala 2x; o centro (fundo com brilho
+   suave) vem da própria imagem (fill) */
 .item-cell, .doll-slot {
   box-shadow: none;
   background: none;
   border-style: solid;
   border-width: 0;
-  border-image: url('../assets/ui/slot_empty.png') 6 fill / 12px stretch;
+  border-image: url('../assets/ui/slot_empty.png') 4 fill / 8px stretch;
   image-rendering: pixelated;
 }
 .item-cell.r-common, .doll-slot.r-common { border-image-source: url('../assets/ui/slot_common.png'); }
