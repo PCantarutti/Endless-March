@@ -908,9 +908,23 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 .devlab-msg { font-size: 14px; color: var(--muted); }
 
 /* inventário: baús / upgrades / mapa abrem num painel à direita do equipamento */
-.panel-row.has-extra::after { display: none; }
-.panel-row .inv-extra { flex: 0 1 452px; min-width: 0; }
+/* fora do fluxo: abrir o painel não mexe no Herói. left/width vêm do
+   InventoryModal.placeExtra() (ao lado do Herói, ou gaveta na borda direita). */
+.panel-row { position: relative; }
+.panel-row .inv-extra, .map-host { position: absolute; top: 0; max-height: 94vh; min-width: 0; z-index: 2; }
+.map-host { display: flex; }
 .inv-extra .inv-close { margin-left: auto; }
-.map-host { flex: 0 1 600px; min-width: 0; display: flex; }
 .map-host[hidden] { display: none; }
-.map-host .modal-panel.map-panel { width: auto; flex: 1; min-width: 0; }
+.map-host .modal-panel.map-panel { width: auto; flex: 1; min-width: 0; max-height: 94vh; }
+
+/* grade do inventário: colunas automáticas (≥54px) que preenchem a largura */
+.inv-grid { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); justify-content: stretch; }
+.item-cell { width: auto; height: auto; aspect-ratio: 1; }
+
+/* compacto: sem espaçador; o Herói ocupa a largura livre e os painéis extras
+   entram ao lado dele (borda esquerda fixa) */
+body.compact .panel-row { width: calc(100vw - 16px); max-width: none; }
+body.compact .panel-row::after { display: none; }
+body.compact .panel-row .modal-panel { width: auto; max-height: calc(100vh - 16px); }
+body.compact .panel-row .inv { flex: 1 1 452px; min-width: 0; }
+body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }

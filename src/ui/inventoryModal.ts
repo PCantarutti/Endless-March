@@ -155,6 +155,7 @@ export class InventoryModal {
     document.body.appendChild(this.tooltip);
 
     this.overlay.addEventListener('click', (e) => this.onClick(e));
+    window.addEventListener('resize', this.onResize);
     this.overlay.addEventListener('dblclick', (e) => this.onDblClick(e));
     this.overlay.addEventListener('change', (e) => this.onChange(e));
     this.overlay.addEventListener('mousemove', (e) => this.onMouseMove(e));
@@ -183,6 +184,8 @@ export class InventoryModal {
     this.overlay.hidden = false;
     this.render();
   }
+
+  private onResize = (): void => { if (this.open) this.placeExtra(); };
 
   close(): void {
     this.open = false;
@@ -248,6 +251,26 @@ export class InventoryModal {
     }
     if (this.extra === 'map' && mapHost.hidden) this.map.show();
     else if (this.extra !== 'map' && !mapHost.hidden) this.map.close();
+    this.placeExtra();
+  }
+
+  /** Painel extra fora do fluxo: colado à direita do Herói se couber; senão
+   *  gaveta na borda direita da tela (por cima). O Herói nunca se move. */
+  private placeExtra(): void {
+    const row = this.overlay.querySelector<HTMLElement>('.panel-row')!;
+    const inv = this.overlay.querySelector<HTMLElement>('.modal-panel.inv')!;
+    const el = this.extra === 'map' ? this.overlay.querySelector<HTMLElement>('.map-host')!
+      : this.extra ? this.overlay.querySelector<HTMLElement>('.inv-extra')! : null;
+    if (!el || this.overlay.hidden) return;
+    const want = this.extra === 'map' ? 600 : 452;
+    const GAP = 16, EDGE = 12; // EDGE: moldura (box-shadow) + respiro
+    const rowL = row.getBoundingClientRect().left;
+    const invR = inv.getBoundingClientRect().right;
+    const free = window.innerWidth - invR - GAP - EDGE * 2;
+    const w = free >= 320 ? Math.min(want, free) : Math.min(want, window.innerWidth - EDGE * 2);
+    const left = free >= 320 ? invR + GAP + EDGE : window.innerWidth - EDGE - w;
+    el.style.left = `${left - rowL}px`;
+    el.style.width = `${w}px`;
   }
 
   /** Painel lateral: ficha do herói (pergaminho), atributos e status. */
