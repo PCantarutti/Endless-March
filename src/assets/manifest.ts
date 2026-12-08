@@ -342,6 +342,7 @@ export const manifest: AssetManifest = {
     'vfx.chest': { kind: 'particles', color: '#ffcc33', count: 14, life: 600, speed: 100, gravity: -40 },
     'vfx.levelup': { kind: 'particles', color: '#66ffcc', count: 16, life: 700, speed: 90, gravity: -120 },
     'vfx.death': { kind: 'particles', color: '#999999', count: 12, life: 500, speed: 80, gravity: 200 },
+    'vfx.aoe': { kind: 'particles', color: '#ff9944', count: 14, life: 450, speed: 150, gravity: 80 },
   },
 
   itemIcons: {

@@ -2,6 +2,16 @@
 
 ## Estado atual
 
+**Etapa 6 CONCLUÍDA** (2026-12-08): balanceamento do loot (rampa linear
+`chestIlvlCap` `ilvlCap: {max: 100, fullStage: 115}`; venda/desmanche com
+`rarityValueMult` 1x→11x + frações 0.55/0.75) + polish: **sons procedurais**
+(`src/ui/audio.ts`, WebAudio chiptune, toggle nas Opções `settings.muted`,
+unlock na 1ª interação, suspend em aba oculta); **hitstop** no impacto
+(35/55ms + throttle 150ms) e shake em crit; **VFX por AttackKind** (projétil
+tingido por elemento em ranged, anel expansivo em aoe/whirlwind/deathExplode,
+novo `vfx.aoe`); **telemetria por fase** (`src/game/telemetry.ts`,
+`window.telemetry.dump()` só em DEV, não persiste); mobile (`touch-action` +
+alvos maiores em pointer:coarse). 119 testes vitest passando.
 **Etapa 5 concluída** (2026-12-07): upgrades com ouro (5, tabela
 `src/config/upgrades.ts`, `buyUpgrade` + aba **Upgrades** no modal do herói);
 prestígio (renascer rende 1 token/10 fases a partir da 30 → +5%/token em dano/vida/
@@ -25,6 +35,12 @@ fontes Press Start 2P + VT323 (@fontsource). **Guia para criar arte nova: `PIXEL
 auto-abrir baús, anel substitui o mais fraco, golem/buff atacam, DoT corre fora do combate.
 
 ## Decisões de arquitetura (não reverter sem motivo)
+
+- **Loot (Etapa 6):** iLevel de baú = `chestIlvlCap(fase)` (rampa linear com
+  botões `ilvlCap.max`/`ilvlCap.fullStage` em config/loot.ts; teto 100 a partir
+  da fase 115, ∞ sempre no teto). O sorteio de ilvl antigo foi removido — baús
+  já fechados passam a abrir com o loot novo (idempotente, sem migração).
+  Valor de item = `(ilvl+6) * rarityValueMult[rarity]`; venda 55% / desmanche 75%.
 
 - **Phaser 3** para render; core em `src/core` sem nenhuma dependência de DOM/Phaser
   (roda em node → testes e, na Etapa 3, Web Worker).
@@ -50,6 +66,16 @@ auto-abrir baús, anel substitui o mais fraco, golem/buff atacam, DoT corre fora
   bioma cicla a cada 10. `travelToStage` em fase ∞ exige desbloqueio e sempre volta
   ao ∞-1 (corrida nova). Recorde em `progress.endlessBest`, atualizado em
   `GameCore.updateEndlessRecord()` (morte e clear).
+- **Ranged atrás da fila (pós-Etapa 6, pedido do Pedro):** ranged nascem com
+  `BALANCE.hero.rangedSpawnBack` (150px) ATRÁS dos melee, param de andar em
+  `enemyRangedRange*0.95` na fase walking e seguram o alcance de ataque
+  (0.85×enemyRangedRange) para sempre — **nunca recuam** (decisão explícita:
+  quem avança é o herói). Luta engaja ranged do alcance próprio (≤184px),
+  melee só de perto.
+- **Laboratório de VFX (dev):** fase 900 com 1 inimigo de cada AttackKind
+  (`src/core/vfxLab.ts`, HP×150 fixo, dano base, todos com nome); abrir com
+  `window.vfxLab()` e sair com `window.exitVfxLab()` (só em build DEV).
+  Não conta pro recorde ∞. Bolt de projétil com voo de 260ms (visível).
 - **Upgrades (Etapa 5):** tabela `src/config/upgrades.ts` (id = chave em
   `state.upgrades`; custo `baseCost * costGrowth^nível`). As fórmulas de
   `computeHeroStats` já liam `upgrades.hp/damage/attackSpeed/goldFind/speed` —
@@ -69,6 +95,15 @@ auto-abrir baús, anel substitui o mais fraco, golem/buff atacam, DoT corre fora
 - **Tooltips de UI:** padrão `[data-tip]` em CSS puro (::after + setinha ::before,
   contorno pixel). Botão hoverado precisa de `z-index` próprio, senão o ::after é
   recortado pelo irmão seguinte.
+- **Som (Etapa 6):** `src/ui/audio.ts` sintetiza bips (oscilador + envelope,
+  receitas `RECIPES` por id do `audioManifest`) — sem arquivos. Throttle por id
+  (DoT não vira spam), `setMuted` vem de `settings.muted` (toggle nas Opções,
+  salvo). Contexto WebAudio só nasce após 1ª interação (autoplay) — não criar
+  som fora do fluxo `playSfx(id)`.
+- **Hitstop:** congela frame inteiro no `update` da cena (tempo REAL, nunca
+  altera o core — determinismo intacto); throttle 150ms evita stutter em 4x.
+- **Telemetria:** `telemetry` singleton alimentado pela cena (nunca pelo core);
+  buckets por fase, sem persistência no save.
 - **PiP da luta:** `src/ui/pictureInPicture.ts` — canvas Phaser via
   `captureStream(30)` → `<video>` escondido → `requestPictureInPicture`. Ao
   sair (leavepictureinpicture) o stream é descartado e refeito na próxima entrada.

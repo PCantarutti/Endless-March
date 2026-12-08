@@ -44,6 +44,15 @@ html, body {
   background-size: 16px 16px;
   -webkit-font-smoothing: none;
   font-smooth: never;
+  /* mobile: sem o delay de duplo-toque/zoom do navegador */
+  touch-action: manipulation;
+}
+
+/* telas de toque: alvos de toque um pouco maiores (o jogo é idle,
+   mas os botões de HUD/modal precisam de área confortável no celular) */
+@media (pointer: coarse) {
+  .hud-btn { min-height: 38px; min-width: 38px; }
+  button, select { min-height: 32px; }
 }
 
 #app {

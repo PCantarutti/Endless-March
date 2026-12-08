@@ -43,6 +43,9 @@ export const BALANCE = {
     stageWalkDistance: 1400,
     /** Distância entre spawns de inimigos (px). */
     enemySpacing: 130,
+    /** Extra de distância ATRÁS dos melee onde os ranged nascem e esperam
+     *  (estratégia: fila de frente = melee, atiradores no fundo). */
+    rangedSpawnBack: 150,
     /** Distância à frente do herói onde o próximo inimigo aparece (px).
      *  Fora da tela: a câmera deixa o herói em 35% de 960px → borda direita a
      *  ~624px; +margem p/ meia largura do maior sprite (chefe ~56px). */

@@ -6,14 +6,16 @@
 
 import Phaser from 'phaser';
 import type { GameCore } from '../../core/GameCore';
-import type { CoreEvent } from '../../core/events';
-import { enemyById } from '../../data/enemies';
+import type { CoreEvent, DamageKind } from '../../core/events';
+import { enemyById, type EnemyDef } from '../../data/enemies';
 import { CharacterView } from '../views/CharacterView';
 import { ParallaxView } from '../views/ParallaxView';
 import { Vfx } from '../views/Vfx';
 import { floatText } from '../views/FloatingText';
 import { preloadManifest, createPlaceholders } from '../AssetLoader';
 import { gameRef } from '../gameRef';
+import { playSfx } from '../../ui/audio';
+import { telemetry } from '../telemetry';
 
 const GROUND_Y = 300;
 
@@ -22,6 +24,8 @@ export class BattleScene extends Phaser.Scene {
   private heroView!: CharacterView;
   private enemyViews = new Map<number, CharacterView>();
   private enemyLastX = new Map<number, number>();
+  /** uid → definição do inimigo (tipo de ataque p/ VFX de projétil/aoe) */
+  private enemyDefs = new Map<number, EnemyDef>();
   private parallax!: ParallaxView;
   private vfx!: Vfx;
   private currentBiome = '';
@@ -31,6 +35,9 @@ export class BattleScene extends Phaser.Scene {
    *  (Não dá pra confiar em isDestroyed() no momento do respawn: a animação
    *  de morte é um tween que pode completar DEPOIS do respawn em 2x/4x.) */
   private heroPendingRespawn = false;
+  /** hitstop: congela o frame por alguns ms no impacto (sensação de peso) */
+  private hitstop = 0;
+  private lastHitstopAt = 0;
 
   constructor() {
     super('battle');
@@ -65,6 +72,15 @@ export class BattleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.1);
     const speed = this.core.state.settings.speed;
+
+    // hitstop: pausa curta no impacto (só real, nunca altera a simulação)
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      return;
+    }
+
+    telemetry.enterStage(this.core.state.progress.stage);
+    telemetry.tick(dt * speed);
 
     // 1. avança a simulação (velocidade 1x/2x/4x)
     const events = this.core.tick(dt * speed);
@@ -136,8 +152,18 @@ export class BattleScene extends Phaser.Scene {
     this.parallax.update(this.camX);
   }
 
+  /** Hitstop curto em impacto direto (não em DoT/cura) com throttle anti-stutter. */
+  private maybeHitstop(kind: DamageKind): void {
+    if (kind !== 'hit' && kind !== 'crit') return;
+    const now = performance.now();
+    if (now - this.lastHitstopAt < 150) return;
+    this.lastHitstopAt = now;
+    this.hitstop = kind === 'crit' ? 0.055 : 0.035;
+  }
+
   private handleEvents(events: CoreEvent[]): void {
     for (const ev of events) {
+      telemetry.onEvent(ev);
       switch (ev.type) {
         case 'enemy.spawned': {
           const def = enemyById(ev.enemy.typeId);
@@ -146,6 +172,7 @@ export class BattleScene extends Phaser.Scene {
             { facing: -1, hitTintOnly: true, scale: ev.enemy.isElite ? 1.3 : undefined });
           if (ev.enemy.isBoss || ev.enemy.isElite) view.setNameTag(def.name);
           this.enemyViews.set(ev.enemy.uid, view);
+          this.enemyDefs.set(ev.enemy.uid, def);
           break;
         }
         case 'combat.started': {
@@ -158,6 +185,7 @@ export class BattleScene extends Phaser.Scene {
               const ab = ev.abilityId;
               const color = ab === 'whirlwind' ? 'vfx.crit' : 'vfx.hit';
               this.vfx.play(color, this.heroView.sprite.x, GROUND_Y - 30);
+              if (ab === 'whirlwind') this.vfx.ring(this.heroView.sprite.x, GROUND_Y - 20, 0xffcc33);
             }
           } else {
             // inimigo: a view de QUEM atacou (pelo uid; antes era o 1º do mesmo tipo,
@@ -166,6 +194,19 @@ export class BattleScene extends Phaser.Scene {
               : [...this.enemyViews.values()].find((v) => v.spriteId === ev.actorId && !v.isDead());
             if (view && !view.isDead()) {
               view.play('attack', { onImpact: () => this.vfx.play('vfx.hit', this.heroView.sprite.x, GROUND_Y - 24) });
+              // VFX por tipo de ataque do inimigo
+              const def = ev.actorUid != null ? this.enemyDefs.get(ev.actorUid) : undefined;
+              if (def?.ranged) {
+                const colors: Record<string, number> = {
+                  burn: 0xff7733, chill: 0x88bbff, poison: 0x7ed957, bleed: 0xcc3333,
+                };
+                this.vfx.projectile(view.sprite.x, GROUND_Y - 26, this.heroView.sprite.x, GROUND_Y - 24,
+                  colors[def.attack] ?? 0xcccccc);
+              } else if (def?.attack === 'aoe') {
+                this.vfx.play('vfx.aoe', this.heroView.sprite.x, GROUND_Y - 20);
+                this.vfx.ring(this.heroView.sprite.x, GROUND_Y - 20, 0xff9944);
+                this.cameras.main.shake(90, 0.003);
+              }
             }
           }
           break;
@@ -179,7 +220,14 @@ export class BattleScene extends Phaser.Scene {
             } else {
               this.heroView.play('hit');
               floatText(this, this.heroView.sprite.x, GROUND_Y - 60, String(ev.amount), ev.kind);
-              if (ev.kind === 'crit') this.vfx.play('vfx.hit', this.heroView.sprite.x, GROUND_Y - 30);
+              if (ev.kind === 'crit') {
+                this.vfx.play('vfx.hit', this.heroView.sprite.x, GROUND_Y - 30);
+                playSfx('sfx.crit');
+                this.cameras.main.shake(70, 0.0035);
+              } else if (ev.kind === 'hit') {
+                playSfx('sfx.hit');
+              }
+              this.maybeHitstop(ev.kind);
             }
           } else {
             const uid = Number(ev.target.split(':')[1]);
@@ -190,7 +238,14 @@ export class BattleScene extends Phaser.Scene {
               } else {
                 view.play('hit');
                 floatText(this, view.sprite.x, GROUND_Y - 50, String(ev.amount), ev.kind, ev.kind === 'crit');
-                if (ev.kind === 'crit') this.vfx.play('vfx.crit', view.sprite.x, GROUND_Y - 30);
+                if (ev.kind === 'crit') {
+                  this.vfx.play('vfx.crit', view.sprite.x, GROUND_Y - 30);
+                  playSfx('sfx.crit');
+                  this.cameras.main.shake(70, 0.0035);
+                } else if (ev.kind === 'hit') {
+                  playSfx('sfx.hit');
+                }
+                this.maybeHitstop(ev.kind);
               }
             }
           }
@@ -201,14 +256,21 @@ export class BattleScene extends Phaser.Scene {
             this.heroView.play('death', { timeScale: this.core.state.settings.speed });
             this.heroPendingRespawn = true;
             this.vfx.play('vfx.death', this.heroView.sprite.x, GROUND_Y - 24);
+            playSfx('sfx.heroDeath');
           } else {
             const uid = Number(ev.target.split(':')[1]);
             const view = this.enemyViews.get(uid);
             if (view) {
               view.play('death');
               this.vfx.play('vfx.death', view.sprite.x, GROUND_Y - 20);
+              playSfx('sfx.death');
             }
-            if (ev.explodes) this.vfx.play('vfx.explode', this.heroView.sprite.x + 40, GROUND_Y - 20);
+            if (ev.explodes) {
+              this.vfx.play('vfx.explode', this.heroView.sprite.x + 40, GROUND_Y - 20);
+              this.vfx.ring(this.heroView.sprite.x + 40, GROUND_Y - 20, 0xff7733, 12);
+              playSfx('sfx.explode');
+              this.cameras.main.shake(120, 0.004);
+            }
           }
           break;
         }
@@ -227,10 +289,12 @@ export class BattleScene extends Phaser.Scene {
         case 'hero.leveledUp': {
           this.vfx.play('vfx.levelup', this.heroView.sprite.x, GROUND_Y - 30);
           floatText(this, this.heroView.sprite.x, GROUND_Y - 80, `NÍVEL ${ev.level}!`, 'heal');
+          playSfx('sfx.levelup');
           break;
         }
         case 'chest.dropped': {
           this.vfx.play('vfx.chest', this.heroView.sprite.x + 30, GROUND_Y - 20);
+          playSfx('sfx.chest');
           break;
         }
         case 'boss.special': {
@@ -239,6 +303,7 @@ export class BattleScene extends Phaser.Scene {
             floatText(this, view.sprite.x, GROUND_Y - 110, ev.name, 'crit', true);
             this.vfx.play('vfx.explode', this.heroView.sprite.x, GROUND_Y - 20);
             this.cameras.main.shake(180, 0.006);
+            playSfx('sfx.boss');
           }
           break;
         }
@@ -248,6 +313,7 @@ export class BattleScene extends Phaser.Scene {
           for (const view of this.enemyViews.values()) view.destroy();
           this.enemyViews.clear();
           this.enemyLastX.clear();
+          this.enemyDefs.clear();
           // renasceu? recria a view do herói (seja porque a morte já destruiu,
           // seja porque o tween de morte ainda está rodando — flag pendente)
           if (this.heroPendingRespawn || this.heroView.isDestroyed()) {

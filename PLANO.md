@@ -113,7 +113,7 @@ save no localStorage, sem backend.
 - [x] Chefe-por-fase e chefão-por-mapa: já existiam; a Etapa 4 conferiu via
       testes (mini-chefe em toda fase, chefão com ataques especiais)
 - [ ] Balanceamento fino do ∞ (tempo de kill, curva de loot) — acompanhar na Etapa 6
-- [ ] AttackKind visuais extras (ranged/aoe/shield/explodeOnDeath) — Etapa 6
+- [x] AttackKind visuais extras (ranged/aoe/shield/explodeOnDeath) — feito na Etapa 6
 
 ### ✅ Etapa 5 — Progressão e meta
 
@@ -143,15 +143,36 @@ save no localStorage, sem backend.
       a janela); **picture-in-picture** da tela de combate (canvas →
       `captureStream` → janela flutuante do sistema, botão de monitor no HUD)
 
-### ⬜ Etapa 6 — Polimento
+### ✅ Etapa 6 — Polimento (concluída)
 
-- [ ] Frames de impacto sincronizados (pausa/flash no hit casado com o evento de dano)
-- [ ] Mais partículas e VFX por tipo de ataque
-- [ ] Sons: player ligado ao `audioManifest` + mute nas configurações
-      (`settings.muted` existe, implementação não)
+- [x] Balanceamento (pedido do Pedro): iLevel dos itens de baú vem de uma
+      **rampa linear até o teto** (`chestIlvlCap`): fase 1 → nível 1, sobe ~1 a
+      cada 1,15 fases e **atinge o nível 100 na fase 115** (∞ sempre no teto);
+      knobs em `LOOT.ilvlCap` (`max: 100`, `fullStage: 115`)
+- [x] Valor de **venda/desmanche escala forte com a raridade**: curva
+      `rarityValueMult` 1x → 11x (antes 1x → 4,2x linear) + frações 0.55/0.75;
+      comum ficou ~10% melhor, lendário ~3x melhor
+- [x] **Frames de impacto**: hitstop curto (35ms hit / 55ms crit, throttle
+      150ms anti-st stutter) + shake de câmera em crítico; flash já existia
+- [x] **VFX por tipo de ataque**: projétil com cor por elemento (burn/chill/
+      poison/bleed) p/ inimigos ranged, anel expansivo em aoe (inimigo e
+      whirlwind), explosão com anel+shake em deathExplode; novo `vfx.aoe`
+- [x] **Sons procedurais** (WebAudio, `src/ui/audio.ts`): bips chiptune por
+      evento (hit/crit/morte/explosão/baú/levelup/chefão), throttle por id,
+      toggle **Sons** nas Opções (`settings.muted` salvo), unlock na 1ª
+      interação (autoplay) e suspend com a aba oculta
 - [x] Sprites reais no lugar dos placeholders, via manifesto (spritesheet/atlas) JÁ FEITO
-- [ ] Balanceamento global com telemetria de jogo
-- [ ] Mobile/touch e performance com a aba em segundo plano
+- [x] **Telemetria por fase** (`src/game/telemetry.ts`): tempo, kills, mortes,
+      dano dado/recebido, ouro/h e baús — `window.telemetry.dump()` em DEV
+      (console.table); não persiste no save
+- [x] **Mobile/touch**: `touch-action: manipulation` + alvos maiores em
+      `@media (pointer: coarse)`; segundo plano: áudio suspende + RAF do Phaser
+      pausa sozinho (simulação offline já cobria o intervalo)
+- [x] Pós-pedido (posicionamento): **ranged nascem atrás da fila melee**
+      (`rangedSpawnBack` 150px), param no alcance e **seguram a posição** —
+      nunca recuam; quem avança é o herói. Luta engaja ranged do alcance próprio
+- [x] Pós-pedido (ferramenta): **laboratório de VFX** — fase dev 900 com um
+      inimigo de cada AttackKind (`window.vfxLab()` / `window.exitVfxLab()`)
 
 ## 4. Bugs já corrigidos (não repetir)
 
@@ -174,7 +195,7 @@ save no localStorage, sem backend.
 ## 5. Comandos e estado atual
 
 - `npm run dev` — servidor de desenvolvimento
-- `npm test` — vitest (**106 testes** passando)
+- `npm test` — vitest (**113 testes** passando)
 - `npm run build` — build estático em `dist/`
 - Saves no localStorage: `th_save`, backups `th_save_b1..b3`, órfão `th_save_corrupt`
 - `python tools/pwa/make_icons.py` — regera os ícones PWA (arte em texto no script)

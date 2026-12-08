@@ -13,6 +13,8 @@ import { SettingsModal } from './ui/settingsModal';
 import { StageMapModal } from './ui/stageMapModal';
 import { PrestigeModal } from './ui/prestigeModal';
 import { togglePip } from './ui/pictureInPicture';
+import { setMuted, attachAudioUnlock, attachAudioVisibility } from './ui/audio';
+import { telemetry } from './game/telemetry';
 import { showWelcomeModal } from './ui/offlineModal';
 import { SaveManager } from './save/save';
 import { runOfflineSim } from './save/offlineClient';
@@ -71,6 +73,11 @@ const hud = new Hud(
 
 // modo compacto "taskbar" (janela estreita): a opção vem do save
 document.body.classList.toggle('compact', core.state.settings.compact);
+
+// som: mudo vem do save; contexto WebAudio só nasce na 1ª interação (autoplay)
+setMuted(core.state.settings.muted);
+attachAudioUnlock();
+attachAudioVisibility();
 
 // fonte pixel precisa estar carregada antes do Phaser desenhar texto no canvas
 await Promise.all([
@@ -147,6 +154,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 // expõe pro console em dev (debug/balanceamento)
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).core = core;
+  // balanceamento: window.telemetry.dump() → console.table por fase
+  (window as unknown as Record<string, unknown>).telemetry = telemetry;
+  // laboratório de VFX: um inimigo de cada golpe na fase 900
+  (window as unknown as Record<string, unknown>).vfxLab = () => core.enterDevLab();
+  (window as unknown as Record<string, unknown>).exitVfxLab = () => core.exitDevLab();
 }
 
 // eventos do core → HUD/modais: a cena consome no update(); aqui plugamos o

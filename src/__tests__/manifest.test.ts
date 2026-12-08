@@ -78,7 +78,7 @@ describe('Manifesto de assets', () => {
   });
 
   it('VFX usados pela cena existem no manifesto', () => {
-    for (const id of ['vfx.crit', 'vfx.hit', 'vfx.poison', 'vfx.bleed', 'vfx.explode', 'vfx.shield', 'vfx.stun', 'vfx.chest', 'vfx.levelup', 'vfx.death']) {
+    for (const id of ['vfx.crit', 'vfx.hit', 'vfx.poison', 'vfx.bleed', 'vfx.explode', 'vfx.shield', 'vfx.stun', 'vfx.chest', 'vfx.levelup', 'vfx.death', 'vfx.aoe']) {
       expect(manifest.vfx[id], id).toBeDefined();
     }
   });

@@ -10,6 +10,7 @@ import { SaveManager as SM } from '../save/save';
 import { downloadSave, readSaveFile, summarizeSave } from '../save/io';
 import type { SaveData } from '../save/schema';
 import { icon } from './pixelIcons';
+import { setMuted } from './audio';
 
 export interface SettingsCallbacks {
   onImport(data: SaveData): void;
@@ -100,7 +101,13 @@ export class SettingsModal {
               ${this.core.state.settings.compact ? 'Ligado' : 'Desligado'}
             </button>
           </div>
-          <div class="set-note">Espreme o HUD e faz o jogo preencher a janela inteira — bom para janela estreita ou segunda tela.</div>
+          <div class="set-row">
+            <label>Sons (bips de combate)</label>
+            <button data-act="sound" class="${this.core.state.settings.muted ? '' : 'active'}" data-tip="${this.core.state.settings.muted ? 'Som desligado' : 'Som ligado'}">
+              ${icon(this.core.state.settings.muted ? 'mute' : 'sound', 12)} ${this.core.state.settings.muted ? 'Desligado' : 'Ligado'}
+            </button>
+          </div>
+          <div class="set-note">Espreme o HUD e faz o jogo preencher a janela inteira — bom para janela estreita ou segunda tela. O som sintetiza bips chiptune (sem arquivos) e silencia com a aba oculta.</div>
         </section>
 
         <section class="set-section">
@@ -143,6 +150,13 @@ export class SettingsModal {
           this.close();
         }
         break;
+      case 'sound': {
+        this.core.state.settings.muted = !this.core.state.settings.muted;
+        setMuted(this.core.state.settings.muted);
+        this.sm.save(this.core); // salva já (a opção é do save)
+        this.render();
+        break;
+      }
       case 'compact': {
         this.core.state.settings.compact = !this.core.state.settings.compact;
         document.body.classList.toggle('compact', this.core.state.settings.compact);

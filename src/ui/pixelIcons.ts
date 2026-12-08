@@ -96,6 +96,16 @@ export const ICONS: Record<string, string[]> = {
     'kk..........', 'kgkkkkkk....', 'kgkrrrrrkk..', 'kgkrrwrrrrk.', 'kgkrrrrrrrk.', 'kgkrrrrrkk..',
     'kgkkkkkk....', 'kgk.........', 'kgk.........', 'kgk.........', 'kgk.........', 'kkk.........',
   ],
+  // alto-falante com ondas (w) = som ligado
+  sound: [
+    '............', '.....kk.....', '....ksk.....', '...kskk.....', '..kskkk.....', 'kkkskwk.w...',
+    'kkkskkk..w..', '..kskkk.w...', '...kskk.....', '....ksk.....', '.....kk.....', '............',
+  ],
+  // alto-falante com X vermelho = mudo
+  mute: [
+    '............', '.....kk.....', '....ksk.....', '...kskk.....', '..kskkk.....', 'kkkskk.r.r..',
+    'kkkskkkrkr..', '..kskk.r.r..', '...kskk.....', '....ksk.....', '.....kk.....', '............',
+  ],
   // picture-in-picture: janela grande + janelinha dourada no canto inferior direito
   pip: [
     '............', '.kkkkkkkkkk.', '.kswsssssgk.', '.ksssssssgk.', '.kssskkkkkk.', '.kssskyyyok.',

@@ -18,6 +18,7 @@ import { UPGRADES, UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { rollChestLoot } from './loot';
 import { itemPower, acceptableSlots } from './items';
 import { getStageDef, isEndless, endlessIndex, STANDARD_TOTAL, type StageDef } from './stageGen';
+import { VFX_LAB_STAGE, VFX_LAB_ROSTER } from './vfxLab';
 import { biomeById } from '../data/biomes';
 import { enemyById } from '../data/enemies';
 import { ABILITIES } from '../data/abilities';
@@ -127,7 +128,7 @@ export class GameCore {
 
   private buildWorld(): WorldState {
     const waves = this.stageDef.waves;
-    return {
+    const world: WorldState = {
       phase: 'walking',
       phaseTimer: 0,
       heroX: 0,
@@ -141,6 +142,13 @@ export class GameCore {
       sinceHit: 99,
       nextUid: 1,
     };
+    // laboratório de VFX (dev): uma onda com o roster fixo, nomes visíveis
+    if (this.state.progress.stage === VFX_LAB_STAGE) {
+      world.totalWaves = 1;
+      world.spawnQueue = VFX_LAB_ROSTER.map((id) => ({ typeId: id, isBoss: id.startsWith('boss_'), isElite: true }));
+      world.spawnTimer = 0.4;
+    }
+    return world;
   }
 
   private startWave(wave: number, ev: CoreEvent[]): void {
@@ -159,16 +167,23 @@ export class GameCore {
 
     this.trySpawn(dt, ev);
 
-    // inimigos já nascidos vêm ao encontro do herói (nascem fora da tela)
+    // inimigos já nascidos vêm ao encontro do herói (nascem fora da tela);
+    // ranged param de se aproximar em enemyRangedRange e ESPERAM atrás da fila melee
     for (const e of this.world.enemies) {
       if (e.effects.some((s) => s.type === 'stun')) continue;
-      e.x += Math.sign(this.world.heroX - e.x) * enemyById(e.typeId).speed * dt;
+      const def = enemyById(e.typeId);
+      const stopAt = def.ranged ? h.enemyRangedRange * 0.95 : 0;
+      const d = e.x - this.world.heroX;
+      if (Math.abs(d) > stopAt) e.x -= Math.sign(d) * def.speed * dt;
     }
 
-    // inimigo por perto? para de andar e luta
+    // inimigo por perto? para de andar e luta (ranged engajam do próprio alcance)
     const target = this.nearestEnemy();
-    if (target && Math.abs(target.x - this.world.heroX) <= h.attackRange + 14) {
-      this.world.phase = 'fighting';
+    if (target) {
+      const reach = enemyById(target.typeId).ranged ? h.enemyRangedRange : h.attackRange + 14;
+      if (Math.abs(target.x - this.world.heroX) <= reach + 14) {
+        this.world.phase = 'fighting';
+      }
     }
   }
 
@@ -263,13 +278,19 @@ export class GameCore {
     const stage = this.state.progress.stage;
     const mult = bossMultiplier(!!next.isBoss, next.isElite);
     // escala exponencial pela fase global + multiplicador de chefe/mini-chefe
-    const hp = Math.round(proceduralEnemyHp(def.hp, stage) * mult.hp);
-    const dmg = Math.round(proceduralEnemyDamage(def.damage, stage) * mult.dmg);
+    // (laboratório de VFX: HP alto fixo — dá tempo de ver cada VFX — e SEM
+    //  escala pela fase 900; o dano fica no base do def, o herói sobrevive)
+    const lab = stage === VFX_LAB_STAGE;
+    const hp = lab ? def.hp * 150 : Math.round(proceduralEnemyHp(def.hp, stage) * mult.hp);
+    const dmg = lab ? def.damage : Math.round(proceduralEnemyDamage(def.damage, stage) * mult.dmg);
 
     const enemy: WorldEnemy = {
       uid: this.world.nextUid++,
       typeId: def.id,
-      x: this.world.heroX + BALANCE.hero.spawnAhead + this.rng.float(0, BALANCE.hero.enemySpacing),
+      // ranged nascem MAIS atrás (fundo da fila) — estratégia de posicionamento
+      x: this.world.heroX + BALANCE.hero.spawnAhead
+        + (def.ranged ? BALANCE.hero.rangedSpawnBack : 0)
+        + this.rng.float(0, BALANCE.hero.enemySpacing),
       hp, maxHp: hp,
       damage: dmg,
       attackTimer: this.rng.float(0.3, def.attackInterval),
@@ -424,7 +445,8 @@ export class GameCore {
       }
     }
 
-    // movimento: aproxima até o alcance de ataque
+    // movimento: aproxima até o alcance de ataque. ranged param no alcance e
+    // SEGURAM a posição (decisão do Pedro: nunca recuam — quem avança é o herói)
     const reach = e.ranged ? BALANCE.hero.enemyRangedRange * 0.85 : BALANCE.hero.attackRange + 8;
     if (!stunned && dist > reach) {
       e.x += Math.sign(this.world.heroX - e.x) * def.speed * dt;
@@ -1092,11 +1114,43 @@ export class GameCore {
     return this.state.progress.highestStage >= STANDARD_TOTAL;
   }
 
-  /** Recorde do infinito: melhor fase ∞ alcançada (morte ou clear). */
+  /** Recorde do infinito: melhor fase ∞ alcançada (morte ou clear).
+   *  O laboratório de VFX (fase 900) não conta como progresso. */
   updateEndlessRecord(): void {
+    if (this.state.progress.stage === VFX_LAB_STAGE) return;
     if (!isEndless(this.state.progress.stage)) return;
     const idx = endlessIndex(this.state.progress.stage);
     if (idx > this.state.progress.endlessBest) this.state.progress.endlessBest = idx;
+  }
+
+  // ── Laboratório de VFX (ferramenta de dev; não persiste a saída) ──────────
+  private devLabPrev = 0;
+
+  /** Abre a fase-laboratório (um inimigo de cada golpe). Dev only via UI. */
+  enterDevLab(): boolean {
+    if (this.state.progress.stage === VFX_LAB_STAGE) return false;
+    if (!this.devLabPrev) this.devLabPrev = this.state.progress.stage;
+    this.state.progress.stage = VFX_LAB_STAGE;
+    this.stageDef = getStageDef(VFX_LAB_STAGE);
+    this.world = this.buildWorld();
+    this.heroStatuses = [];
+    this.state.hero.hp = this.stats.maxHp;
+    this.cmdEvents.push({ type: 'stage.started', stage: VFX_LAB_STAGE }, { type: 'state.dirty' });
+    return true;
+  }
+
+  /** Volta à fase em que o laboratório foi aberto. */
+  exitDevLab(): boolean {
+    if (this.state.progress.stage !== VFX_LAB_STAGE) return false;
+    const back = this.devLabPrev || this.state.progress.highestStage;
+    this.devLabPrev = 0;
+    this.state.progress.stage = back;
+    this.stageDef = getStageDef(back);
+    this.world = this.buildWorld();
+    this.heroStatuses = [];
+    this.state.hero.hp = this.stats.maxHp;
+    this.cmdEvents.push({ type: 'stage.started', stage: back }, { type: 'state.dirty' });
+    return true;
   }
 
   /** Viaja para uma fase já alcançada (tela do mapa). Recomeça a fase do início.
