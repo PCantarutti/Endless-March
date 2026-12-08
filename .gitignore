@@ -16,3 +16,6 @@ tools/knight/knight/
 .claude/settings.local.json
 .env
 .env.*
+
+# prévia ampliada das molduras de slot (tools/ui/slot_frames.py)
+tools/ui/slot_frames_preview.png

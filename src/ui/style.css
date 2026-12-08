@@ -953,3 +953,22 @@ body.compact .panel-row .modal-panel { width: auto; max-height: calc(100vh - 16p
 /* largura de antes (até 980px), encolhe em telas menores */
 body.compact .panel-row .inv { flex: 0 1 auto; width: 980px; min-width: 0; }
 body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
+
+/* slots com moldura pixel art 32x32 por raridade (tools/ui/slot_frames.py):
+   border-image 9-slice, 6px de borda em escala 2x; o centro (fundo rebaixado)
+   vem da própria imagem (fill) */
+.item-cell, .doll-slot {
+  box-shadow: none;
+  background: none;
+  border-style: solid;
+  border-width: 0;
+  border-image: url('../assets/ui/slot_empty.png') 6 fill / 12px stretch;
+  image-rendering: pixelated;
+}
+.item-cell.r-common, .doll-slot.r-common { border-image-source: url('../assets/ui/slot_common.png'); }
+.item-cell.r-uncommon, .doll-slot.r-uncommon { border-image-source: url('../assets/ui/slot_uncommon.png'); }
+.item-cell.r-rare, .doll-slot.r-rare { border-image-source: url('../assets/ui/slot_rare.png'); }
+.item-cell.r-epic, .doll-slot.r-epic { border-image-source: url('../assets/ui/slot_epic.png'); }
+.item-cell.r-legendary, .doll-slot.r-legendary { border-image-source: url('../assets/ui/slot_legendary.png'); }
+.item-cell.empty { box-shadow: none; background: none; }
+.item-cell .ilvl { text-shadow: 1px 1px 0 var(--ol); }
