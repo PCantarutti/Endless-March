@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { Rng } from '../core/rng';
 import { rollChestLoot } from '../core/loot';
-import { LOOT, itemValue, sellValue, dismantleValue, chestIlvlCap } from '../config/loot';
+import { LOOT, itemValue, sellValue, dismantleValue, chestIlvlCap, chestIlvlRange } from '../config/loot';
 import { RARITY_ORDER } from '../core/types';
 import type { Rarity } from '../core/types';
 
@@ -29,17 +29,23 @@ describe('Teto de ilvl por fase do baú (rampa até 100 na fase 115)', () => {
     }
   });
 
-  it('nenhum item sai acima do teto da sua fase', () => {
+  it('itens saem na faixa [teto - 10, teto] da sua fase, cobrindo a faixa', () => {
+    expect(chestIlvlRange(120)).toEqual([90, 100]);
+    expect(chestIlvlRange(5)).toEqual([1, 4]);
     const rng = new Rng('teto-ilvl');
     for (const stage of [1, 5, 17, 42, 115, 120, 250]) {
-      const cap = chestIlvlCap(stage);
+      const [lo, hi] = chestIlvlRange(stage);
+      const seen = new Set<number>();
       for (const kind of ['common', 'rare'] as const) {
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 200; i++) {
           for (const item of rollChestLoot(rng, kind, stage)) {
-            expect(item.ilvl).toBe(cap);
+            expect(item.ilvl).toBeGreaterThanOrEqual(lo);
+            expect(item.ilvl).toBeLessThanOrEqual(hi);
+            seen.add(item.ilvl);
           }
         }
       }
+      expect(seen.has(lo) && seen.has(hi)).toBe(true);
     }
   });
 

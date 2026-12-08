@@ -49,6 +49,9 @@ export const LOOT = {
    *  Rampa linear: fase 1 → nível 1, fase `fullStage` (115) → nível `max` (100);
    *  a partir daí (incluindo o ∞) todo baú solta o teto. Ver `chestIlvlCap`. */
   ilvlCap: { max: 100, fullStage: 115 },
+  /** cada item sorteia o nível em [teto - ilvlSpread, teto] (mínimo 1):
+   *  baú da fase 120 → itens nível 90 a 100 */
+  ilvlSpread: 10,
 
   /** preço de VENDA no nível 1 por raridade. Mantém a curva íngreme
    *  (comum → lendário ≈ 11x; cada raridade ≈ 1,7–2x a anterior).
@@ -107,6 +110,11 @@ export function expandCost(purchases: number): number {
  * Rampa linear fase→nível: min(1, fase × max/fullStage), teto `max`.
  * Fase 115 (e tudo depois, incluindo o ∞) já solta nível 100.
  */
+export function chestIlvlRange(stage: number): [number, number] {
+  const cap = chestIlvlCap(stage);
+  return [Math.max(1, cap - LOOT.ilvlSpread), cap];
+}
+
 export function chestIlvlCap(stage: number): number {
   const { max, fullStage } = LOOT.ilvlCap;
   return Math.max(1, Math.min(max, Math.round((stage * max) / fullStage)));

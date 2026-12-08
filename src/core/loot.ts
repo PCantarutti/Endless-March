@@ -5,7 +5,7 @@
 
 import type { Rng } from './rng';
 import type { BossSpecial, ItemInstance, ResistKind, StatKey } from './types';
-import { LOOT, chestIlvlCap } from '../config/loot';
+import { LOOT, chestIlvlRange } from '../config/loot';
 import { generateItem, rollRarity } from './items';
 import { RES_STAT } from './formulas';
 import { getStageDef } from './stageGen';
@@ -35,14 +35,15 @@ export function resistsForStage(stage: number): Set<StatKey> {
 
 export function rollChestLoot(rng: Rng, kind: 'common' | 'rare', stage: number): ItemInstance[] {
   const table = LOOT.chest[kind];
-  // teto por fase: rampa linear até nível 100 na fase 115 (config/loot.ts)
-  const ilvlBase = chestIlvlCap(stage);
+  // faixa por fase: teto em rampa linear até nível 100 na fase 115, piso 10
+  // níveis abaixo (config/loot.ts); cada item sorteia o seu
+  const [ilvlMin, ilvlMax] = chestIlvlRange(stage);
   const items: ItemInstance[] = [];
   const favored = resistsForStage(stage);
   for (let i = 0; i < table.items; i++) {
     const rarity = rollRarity(rng, table.rarityWeights as never, table.minRarity);
     items.push(generateItem(rng, {
-      ilvl: ilvlBase,
+      ilvl: rng.int(ilvlMin, ilvlMax),
       rarity,
       affixBonus: table.affixBonus,
       favored,
