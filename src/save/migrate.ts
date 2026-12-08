@@ -7,15 +7,36 @@
 
 import { validateSave, type SaveData } from './schema';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 3;
 
 export type Migration = (save: Record<string, unknown>) => Record<string, unknown>;
 
 /**
- * Registro de migrações. Vazio enquanto SAVE_VERSION = 1; quando sair a v2,
- * entrar aqui:  migrations[1] = (s) => ({ ...s, version: 2, state: {...} })
+ * Registro de migrações: migrations[N] leva um save da versão N para a N+1.
+ * A cadeia roda até SAVE_VERSION; saves de versão futura são recusados.
  */
-export const migrations: Record<number, Migration> = {};
+export const migrations: Record<number, Migration> = {
+  /** v1 → v2 (Etapa 4): mapa infinito — recorde em progress.endlessBest. */
+  1: (s) => {
+    const state = s.state as Record<string, unknown>;
+    const progress = state.progress as Record<string, unknown>;
+    return {
+      ...s,
+      version: 2,
+      state: { ...state, progress: { ...progress, endlessBest: 0 } },
+    };
+  },
+  /** v2 → v3 (Etapa 5): prestígio — controla as fases já contadas em tokens. */
+  2: (s) => {
+    const state = s.state as Record<string, unknown>;
+    const economy = state.economy as Record<string, unknown>;
+    return {
+      ...s,
+      version: 3,
+      state: { ...state, economy: { ...economy, prestigeClaimed: 0 } },
+    };
+  },
+};
 
 export type MigrateResult = { ok: true; data: SaveData } | { ok: false; error: string };
 

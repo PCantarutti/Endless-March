@@ -62,7 +62,8 @@ html, body {
 
 .px, .hud, .modal-panel, .toast, .inv-tooltip, .loot-results,
 button, select, .doll-slot, .item-cell, .inv-grid, .chest-card, .detail-item,
-.set-section, .welcome-grid > div, .attr-box, .loot-card, .bar, .stat-grid, .inv-card {
+.set-section, .welcome-grid > div, .attr-box, .loot-card, .bar, .stat-grid, .inv-card,
+.upg-row, .prest-stats > div, .prest-gain, .prest-locked {
   border: none;
   border-radius: 0;
   margin: var(--px);
@@ -244,7 +245,49 @@ input[type='checkbox']:checked {
 
 body.compact #app { max-width: none; }
 body.compact .hud { padding: 4px 8px; }
-body.compact .hud-biome { display: none; }
+body.compact .hud-biome, body.compact .hud-waves { display: none; }
+body.compact #app { padding: 2px; gap: 4px; }
+body.compact #game-container { padding-bottom: 2px; }
+body.compact #game-container canvas { box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px var(--panel); }
+/* compacto: modal grande, mas com margem — nunca ocupa 100vw/100vh
+   (100vw somado à margem pixel do mixin estourava a janela) */
+body.compact .modal-panel { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+body.compact .hud-btn.icon-btn img { width: 18px; height: 18px; }
+
+/* janela estreita sem o toggle: HUD se adapta sozinho */
+@media (max-width: 720px) {
+  .hud { flex-wrap: wrap; row-gap: 2px; }
+  .hud-biome { display: none; }
+  button { font-size: 8px; padding: 6px 8px; }
+}
+
+/* ── upgrades (aba do modal do herói, Etapa 5) ─────────────────────────── */
+
+.inv-upgrades { padding: 2px; }
+.upg-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.upg-gold { font-family: var(--title); font-size: 11px; color: var(--gold); display: inline-flex; align-items: center; gap: 6px; }
+.upg-list { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; padding: 2px; }
+.upg-row { display: flex; align-items: center; gap: 14px; background: var(--panel2); padding: 10px 14px; }
+.upg-info { flex: 1; min-width: 0; }
+.upg-name { font-family: var(--title); font-size: 10px; color: var(--text); }
+.upg-lv { color: var(--accent); margin-left: 6px; }
+.upg-desc { font-size: 17px; color: var(--muted); margin-top: 4px; }
+.upg-row button { flex: none; }
+
+/* ── modal de prestígio (Etapa 5) ──────────────────────────────────────── */
+
+.modal-panel.prest { width: min(600px, 94vw); }
+.prest-body { display: grid; gap: 4px; }
+.prest-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.prest-stats > div { background: var(--panel2); padding: 8px 10px; display: grid; gap: 4px; text-align: center; }
+.prest-stats span { font-size: 15px; color: var(--muted); text-transform: uppercase; }
+.prest-stats b { font-family: var(--title); font-size: 13px; color: var(--gold); }
+.prest-gain, .prest-locked { display: flex; align-items: center; gap: 10px; background: var(--panel2); padding: 10px 14px; margin-bottom: 10px; font-size: 19px; }
+.prest-gain b { color: var(--gold); }
+.prest-locked { color: var(--muted); }
+.prest-reset { display: grid; gap: 6px; font-size: 18px; margin-bottom: 12px; }
+.prest-reset .ok { color: var(--ok); font-family: var(--title); font-size: 9px; }
+.prest-reset .bad { color: var(--bad); font-family: var(--title); font-size: 9px; }
 
 /* ── modais ──────────────────────────────────────────────────────────── */
 
@@ -276,6 +319,57 @@ body.compact .hud-biome { display: none; }
 .inv-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--title); font-size: 13px; color: var(--gold); text-shadow: 2px 2px 0 var(--ol); }
 .inv-tabs { display: flex; gap: 4px; flex: 1; }
 .inv-close { font-size: 12px; padding: 6px 9px; }
+
+/* abas do modal do herói: só ícone (o rótulo vive no tooltip) */
+.tab-btn { padding: 6px 8px; }
+.tab-btn img { display: block; }
+/* o tooltip do botão hoverado precisa ficar ACIMA dos irmãos (senão o
+   ::after é recortado pelo botão seguinte) */
+.tab-btn:hover, .tab-btn:focus-visible { z-index: 82; }
+
+/* ── tooltip de UI: [data-tip] mostra o rótulo no hover ───────────────────
+   Pixel art: contorno em box-shadow (mesmo mixin dos painéis) + setinha,
+   fonte do jogo. pointer-events none pra não brigar com o mouse. */
+[data-tip] { position: relative; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 11px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  font-family: var(--title);
+  font-size: 8px;
+  line-height: 1;
+  color: var(--text);
+  background: var(--panel2);
+  padding: 7px 9px;
+  white-space: nowrap;
+  text-transform: none;
+  pointer-events: none;
+  animation: pop 0.12s steps(2);
+  box-shadow:
+    calc(var(--px) * -1) 0 0 0 var(--ol), var(--px) 0 0 0 var(--ol),
+    0 calc(var(--px) * -1) 0 0 var(--ol), 0 var(--px) 0 0 var(--ol),
+    inset var(--px) var(--px) 0 0 var(--hi);
+}
+[data-tip]:hover::before, [data-tip]:focus-visible::before {
+  content: '';
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 81;
+  border: 4px solid transparent;
+  border-top-color: var(--ol);
+  border-bottom: none;
+  pointer-events: none;
+}
+/* header do modal: o título encolhe antes de cortar as abas */
+.inv-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* tooltip do X (canto direito) alinha à direita p/ não sair da tela */
+.inv-close[data-tip]:hover::after, .inv-close[data-tip]:focus-visible::after { left: auto; right: -3px; transform: none; }
+.inv-close[data-tip]:hover::before, .inv-close[data-tip]:focus-visible::before { left: auto; right: 12px; transform: none; }
 
 h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0 10px; text-transform: uppercase; letter-spacing: 1px; }
 
@@ -749,3 +843,25 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
    empurrava a grade (7x54px) e criava scroll horizontal */
 .inv-grid, .panel-row .modal-panel { overflow-x: hidden; scrollbar-width: none; }
 .inv-grid::-webkit-scrollbar, .panel-row .modal-panel::-webkit-scrollbar { display: none; }
+
+/* -- aba 8 do mapa (modo infinito) -- */
+.map-panel .endless-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 24px;
+  text-align: center;
+}
+/* título da aba ∞: faixa vermelha do tema (o banner de pergaminho não se aplica) */
+.endless-box .map-title {
+  position: static;
+  width: auto; height: auto; margin: 0 auto 8px;
+  padding: 10px 18px;
+  background-image: none;
+  background: var(--ribbon);
+  box-shadow: inset 0 3px 0 var(--ribbon-hi), inset 0 -3px 0 var(--ribbon-sh),
+    -3px 0 0 0 var(--ol), 3px 0 0 0 var(--ol), 0 -3px 0 0 var(--ol), 0 3px 0 0 var(--ol);
+  color: var(--gold);
+}
+.endless-box p { max-width: 480px; }

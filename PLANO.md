@@ -1,7 +1,7 @@
 # Taskbar Hero — Plano e Progresso
 
 > Fonte única da verdade do que o jogo é, do que já foi construído e do que falta.
-> Atualizado ao fim de cada etapa. **Última atualização: 07/12/2026 (Etapa 3 concluída).**
+> Atualizado ao fim de cada etapa. **Última atualização: 07/12/2026 (Etapa 5 concluída).**
 
 ## 1. Visão
 
@@ -95,34 +95,53 @@ save no localStorage, sem backend.
       aba volta de segundo plano por muito tempo
 - [x] `GameCore.replaceState` para aplicar import/simulação sem recriar a cena
 
-### ⬜ Etapa 4 — Fases procedurais e conteúdo
+### ✅ Etapa 4 — Mapa infinito e conteúdo
 
-- [ ] Validar a geração procedural na prática (o gerador já existe em `stageGen`:
-      seed `stage-N-v2`, 15 fases por bioma: 1–14 terminam com mini-chefe, a 15ª com o chefão do bioma; ondas crescem a cada 2 fases)
-      e balancear o escalonamento além das fases predefinidas
-- [ ] Chefes com padrões de ataque reais (hoje: ciclo simples de 3 golpes) —
-      ataques telegrafados, fases de luta
-- [ ] Conferir todos os AttackKind em combate E visual: melee, ranged, aoe, buff,
-      dot, stun, shield, explodeOnDeath
-- [ ] Inimigos de elite: diferenciação visual + loot melhor
-- [ ] Mais inimigos por bioma (pools já existem em `data/biomes.ts`; meta: 15+
-      comuns ativos no conteúdo)
-- [ ] Variação de paleta/parallax por bioma nas fases procedurais
-- [ ] Balanceamento: tempo de kill por fase, curva de drop de baús, dificuldade
-      dos chefes
+- [x] Mapa infinito (∞): fases além de `STANDARD_TOTAL` (8 biomas × 15 = 120),
+      liberado ao concluir todos os mapas padrão; cada entrada começa corrida
+      nova do ∞-1 (`travelToStage` redireciona)
+- [x] Pool universal: todo inimigo comum dos biomas aparece nas fases ∞
+      (teste cobre 400 fases); mini-chefe no fim de toda fase; chefão de bioma
+      a cada 10 fases; bioma/parallax cicla a cada 10; seed `stage-N-v2-endless`
+- [x] Recorde: `progress.endlessBest`, salvo em **toda morte** e no clear, nunca
+      regrediu; visível no modal do mapa e no HUD (`rec ∞-N`)
+- [x] Aba **∞** no modal de mapa: recorde, posição atual, entrar/voltar; cadeada
+      até 120/120; título na faixa vermelha do tema (seguindo `PIXEL_ART.md`)
+- [x] Save v2 com a **primeira migração real** da cadeia (v1 → v2 ganha
+      `endlessBest: 0`), testada com save v1 autêntico
+- [x] Toast de desbloqueio do infinito + toast de morte no ∞ anunciando o recorde
+- [x] Chefe-por-fase e chefão-por-mapa: já existiam; a Etapa 4 conferiu via
+      testes (mini-chefe em toda fase, chefão com ataques especiais)
+- [ ] Balanceamento fino do ∞ (tempo de kill, curva de loot) — acompanhar na Etapa 6
+- [ ] AttackKind visuais extras (ranged/aoe/shield/explodeOnDeath) — Etapa 6
 
-### ⬜ Etapa 5 — Progressão e meta
+### ✅ Etapa 5 — Progressão e meta
 
-- [ ] Tela de level up: gastar pontos de atributo (o core tem `spendStatPoint`;
-      falta a interface)
-- [ ] Painel de upgrades comprados com ouro (o core tem `buyUpgrade`; falta a tela):
-      dano, vida, velocidade, ouro encontrado…
-- [ ] Prestígio: renascer com tokens e bônus permanentes (o core tem stub
-      `doPrestige`; falta UI e balanceamento)
-- [ ] Modo compacto "taskbar": toggle + layout para janela estreita
-      (CSS `body.compact` existe parcialmente)
-- [ ] PWA: manifest + service worker (instalável, cache offline)
-- [ ] Decidir se entra progressão de desbloqueio de habilidades nesta etapa
+- [x] Level up: gastar pontos de atributo — interface no modal do herói (Status →
+      Atributos com botão +; badge pulsante no HUD quando há pontos). O plano
+      citava `spendStatPoint` no core, que já existia
+- [x] Painel de upgrades comprados com ouro: 5 upgrades (dano, vida, velocidade
+      de ataque, ouro encontrado, movimento) em `src/config/upgrades.ts`,
+      `GameCore.buyUpgrade` e aba **Upgrades** no modal do herói
+- [x] Prestígio: renascer rende tokens (1 a cada 10 fases alcançadas, a partir da
+      fase 30) → bônus permanente de +5%/token em dano, vida, ouro e XP;
+      `economy.prestigeClaimed` impede farmar a mesma fase; modal com
+      confirmação dupla (botão 💀 no HUD) e `GameCore.doPrestige`
+- [x] Modo compacto "taskbar": toggle nas Opções (vale no save, classe
+      `body.compact` aplicada no boot) + media query para janela estreita
+- [x] PWA: `manifest.webmanifest` + ícones 192/512/maskable (pixel art do elmo
+      seguindo o `PIXEL_ART.md`, gerados por `tools/pwa/make_icons.py`) +
+      service worker `public/sw.js` (pré-cache do shell, rede-primeiro na
+      navegação, cache-primeiro nos assets; registrado só em produção)
+- [x] Save **v3** com a migração v2→v3 (`economy.prestigeClaimed: 0`), testada
+      com save v2 autêntico
+- [x] Decisão — progressão de desbloqueio de habilidades: **nada novo**; o
+      desbloqueio por nível já existe (`ABILITIES.unlockLevel` filtrado no core)
+- [x] Pós-pedido (UI): abas do modal do herói viraram **só ícone com tooltip**
+      (padrão `[data-tip]`, contorno pixel + setinha) — em janela estreita nada
+      é cortado; modais do compacto agora têm **margem** (antes `100vw` estourava
+      a janela); **picture-in-picture** da tela de combate (canvas →
+      `captureStream` → janela flutuante do sistema, botão de monitor no HUD)
 
 ### ⬜ Etapa 6 — Polimento
 
@@ -130,7 +149,7 @@ save no localStorage, sem backend.
 - [ ] Mais partículas e VFX por tipo de ataque
 - [ ] Sons: player ligado ao `audioManifest` + mute nas configurações
       (`settings.muted` existe, implementação não)
-- [ ] Sprites reais no lugar dos placeholders, via manifesto (spritesheet/atlas)
+- [x] Sprites reais no lugar dos placeholders, via manifesto (spritesheet/atlas) JÁ FEITO
 - [ ] Balanceamento global com telemetria de jogo
 - [ ] Mobile/touch e performance com a aba em segundo plano
 
@@ -155,9 +174,10 @@ save no localStorage, sem backend.
 ## 5. Comandos e estado atual
 
 - `npm run dev` — servidor de desenvolvimento
-- `npm test` — vitest (**68 testes** passando)
+- `npm test` — vitest (**106 testes** passando)
 - `npm run build` — build estático em `dist/`
 - Saves no localStorage: `th_save`, backups `th_save_b1..b3`, órfão `th_save_corrupt`
+- `python tools/pwa/make_icons.py` — regera os ícones PWA (arte em texto no script)
 
 ## 6. Como atualizar este arquivo
 

@@ -112,7 +112,9 @@ describe('Migração e validação', () => {
     const res = migrateSave(old);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.data.version).toBe(1);
+    // fake 0→1 + cadeia real 1→2 (endlessBest)
+    expect(res.data.version).toBe(SAVE_VERSION);
+    expect(res.data.state.progress.endlessBest).toBe(0);
     expect(res.data.state.seed).toBe(core.state.seed);
   });
 

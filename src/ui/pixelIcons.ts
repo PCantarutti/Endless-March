@@ -96,6 +96,11 @@ export const ICONS: Record<string, string[]> = {
     'kk..........', 'kgkkkkkk....', 'kgkrrrrrkk..', 'kgkrrwrrrrk.', 'kgkrrrrrrrk.', 'kgkrrrrrkk..',
     'kgkkkkkk....', 'kgk.........', 'kgk.........', 'kgk.........', 'kgk.........', 'kkk.........',
   ],
+  // picture-in-picture: janela grande + janelinha dourada no canto inferior direito
+  pip: [
+    '............', '.kkkkkkkkkk.', '.kswsssssgk.', '.ksssssssgk.', '.kssskkkkkk.', '.kssskyyyok.',
+    '.kssskyyyok.', '.kssskyyyok.', '.kkkkkyyyok.', '.....kyyyok.', '.....kkkkkk.', '............',
+  ],
 };
 
 /** Ícone + override de paleta por base de item (data/items.ts). */

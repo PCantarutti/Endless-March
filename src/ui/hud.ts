@@ -7,7 +7,7 @@ import type { GameCore } from '../core/GameCore';
 import type { CoreEvent } from '../core/events';
 import { BALANCE } from '../config/balance';
 import { xpToNext } from '../core/formulas';
-import { stageBiomeName, stageLabel } from '../core/stageGen';
+import { stageBiomeName, stageLabel, isEndless, STANDARD_TOTAL } from '../core/stageGen';
 import { RARITY_ORDER } from '../core/types';
 import { icon, itemIcon, chestIcon } from './pixelIcons';
 import { itemName } from '../core/items';
@@ -17,8 +17,18 @@ export class Hud {
   private speedButtons: HTMLElement[] = [];
   private elToasts: HTMLElement;
   private lastKey = '';
+  /** já anunciamos o desbloqueio do infinito? (não repete a cada refresh) */
+  private endlessAnnounced = false;
 
-  constructor(private root: HTMLElement, private core: GameCore, onToggleInventory?: () => void, onToggleSettings?: () => void, onToggleMap?: () => void) {
+  constructor(
+    private root: HTMLElement,
+    private core: GameCore,
+    onToggleInventory?: () => void,
+    onToggleSettings?: () => void,
+    onToggleMap?: () => void,
+    onTogglePrestige?: () => void,
+    onTogglePip?: () => void,
+  ) {
     root.innerHTML = `
       <div class="hud">
         <div class="hud-left">
@@ -38,6 +48,8 @@ export class Hud {
           <button class="hud-level" data-act="inv" title="Herói / atributos (I)">NV <span></span><span class="badge pulse"></span></button>
           <button class="hud-btn icon-btn" data-act="inv" title="Inventário (I)">${icon('bag', 24)}<span class="badge hud-chests"></span></button>
           <button class="hud-btn icon-btn" data-act="map" title="Mapa das fases (M)">${icon('map', 24)}</button>
+          <button class="hud-btn icon-btn" data-act="prestige" title="Prestígio — renascer com bônus permanente">${icon('skull', 24)}</button>
+          <button class="hud-btn icon-btn" data-act="pip" title="Luta em janela flutuante (picture-in-picture)">${icon('pip', 24)}</button>
           <button class="hud-btn icon-btn" data-act="settings" title="Configurações">${icon('gear', 24)}</button>
           <div class="hud-speed"></div>
         </div>
@@ -45,9 +57,16 @@ export class Hud {
       <div class="hud-toasts"></div>
     `;
     this.elToasts = this.q('.hud-toasts');
+    this.endlessAnnounced = core.state.progress.highestStage >= STANDARD_TOTAL;
     root.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act;
-      btn.addEventListener('click', () => (act === 'settings' ? onToggleSettings?.() : act === 'map' ? onToggleMap?.() : onToggleInventory?.()));
+      btn.addEventListener('click', () => {
+        if (act === 'settings') onToggleSettings?.();
+        else if (act === 'map') onToggleMap?.();
+        else if (act === 'prestige') onTogglePrestige?.();
+        else if (act === 'pip') onTogglePip?.();
+        else onToggleInventory?.();
+      });
     });
 
     const speedBox = this.q('.hud-speed');
@@ -69,7 +88,16 @@ export class Hud {
     const maxHp = this.core.getStats().maxHp;
 
     this.q('.hud-stage').textContent = `FASE ${stageLabel(progress.stage)}`;
-    this.q('.hud-biome').textContent = stageBiomeName(progress.stage) + (this.core.getStageDef().isBoss ? ' · Chefão' : '');
+    this.q('.hud-biome').textContent =
+      stageBiomeName(progress.stage)
+      + (this.core.getStageDef().isBoss ? ' · Chefão' : '')
+      + (isEndless(progress.stage) && progress.endlessBest > 0 ? ` · rec ∞-${progress.endlessBest}` : '');
+
+    // desbloqueio do mapa infinito (uma vez só)
+    if (!this.endlessAnnounced && progress.highestStage >= STANDARD_TOTAL) {
+      this.endlessAnnounced = true;
+      this.toast(`${icon('skull', 24)} <b>Mapas padrão concluídos!</b> Modo infinito liberado (aba ∞ no mapa)`, 'level');
+    }
     this.q('.hud-gold span').textContent = formatNum(economy.gold);
     this.q('.hud-level span').textContent = String(hero.level);
     this.q('.hud-level .badge').textContent = hero.statPoints > 0 ? `+${hero.statPoints}` : '';
@@ -122,7 +150,9 @@ export class Hud {
           dirty = true;
           break;
         case 'hero.died':
-          this.toast(`${icon('skull', 24)} Você morreu — recomeçando a fase`, 'death');
+          this.toast(isEndless(ev.stage)
+            ? `${icon('skull', 24)} Você morreu — recorde <b>∞-${this.core.state.progress.endlessBest}</b> salvo`
+            : `${icon('skull', 24)} Você morreu — recomeçando a fase`, 'death');
           dirty = true;
           break;
         case 'chest.opened':
@@ -136,6 +166,13 @@ export class Hud {
           break;
         case 'stage.completed':
         case 'stage.started':
+          dirty = true;
+          break;
+        case 'upgrade.bought':
+          dirty = true;
+          break;
+        case 'prestige.done':
+          this.toast(`${icon('skull', 24)} <b>Prestígio ${ev.level}!</b> +${ev.tokens} token${ev.tokens > 1 ? 's' : ''} — você está mais forte`, 'level');
           dirty = true;
           break;
         default:

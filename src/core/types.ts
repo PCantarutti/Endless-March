@@ -95,12 +95,16 @@ export interface ProgressState {
   wave: number;
   highestStage: number;
   retryFromStart: boolean;
+  /** melhor fase ∞ já alcançada (salvo na morte e no clear); 0 = nunca foi */
+  endlessBest: number;
 }
 
 export interface EconomyState {
   gold: number;
   prestigeTokens: number;
   prestigeLevel: number;
+  /** maior fase já contada em tokens de prestígio (evita farmar a mesma fase) */
+  prestigeClaimed: number;
 }
 
 export interface AutomationState {

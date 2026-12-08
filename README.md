@@ -174,11 +174,22 @@ ou spritesheet. A cena dispara por id nos eventos do core.
 - Fórmulas (XP, dano, escalonamento procedural, mitigação): `src/core/formulas.ts`
 - Conteúdo (inimigos, fases, biomas, habilidades): `src/data/`
 
+## Mapa infinito (∞)
+
+Ao concluir as 120 fases padrão (8 biomas × 15), a aba **∞** do mapa de fases
+(tecla M) é liberada. Cada entrada começa uma corrida nova do ∞-1:
+
+- todos os inimigos comuns dos biomas aparecem, em ondas que crescem sem limite;
+- toda fase fecha com um mini-chefe; a cada 10 fases, um chefão de bioma;
+- o **recorde** (`endlessBest`) é salvo em toda morte e aparece no mapa e no HUD;
+- o save é a versão 2: saves v1 migram sozinhos ao carregar.
+
 ## Roadmap (entregas por etapa)
 
 - [x] **1.** Setup + core + combate automático + manifesto com placeholders
 - [x] **2.** Loot: baús, raridades, afixos, modal de inventário/equipamento
 - [x] **3.** Save: localStorage, autosave, versionamento, exportar/importar, progresso offline
-- [ ] **4.** Fases procedurais, biomas, chefes, 15+ inimigos e ataques variados
+- [x] **4.** Mapa infinito (∞) liberado após 120/120 fases: pool universal de
+       inimigos, mini-chefe por fase, chefão a cada 10, recorde salvo em toda morte
 - [ ] **5.** Progressão: níveis, upgrades, prestígio, modo compacto, PWA
 - [ ] **6.** Polimento: animações, partículas, sons, balanceamento

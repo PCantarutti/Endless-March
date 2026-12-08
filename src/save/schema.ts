@@ -58,11 +58,14 @@ const GameState = z.object({
     wave: z.number().int().min(0),
     highestStage: z.number().int().min(1),
     retryFromStart: z.boolean(),
+    endlessBest: z.number().int().min(0),
   }),
   economy: z.object({
     gold: z.number().min(0),
     prestigeTokens: z.number().min(0),
     prestigeLevel: z.number().min(0),
+    // campo novo (Etapa 5): saves antigos migram v2→v3 com 0
+    prestigeClaimed: z.number().int().min(0).default(0),
   }),
   equipment: z.object({
     weapon: ItemInstance.nullable(), helm: ItemInstance.nullable(), chest: ItemInstance.nullable(),

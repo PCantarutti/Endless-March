@@ -8,7 +8,7 @@
 import type { GameCore } from '../core/GameCore';
 import { BIOMES } from '../data/biomes';
 import { enemyById } from '../data/enemies';
-import { firstStageOfBiome, getStageDef, stageInfo, stageLabel, STAGES_PER_BIOME } from '../core/stageGen';
+import { firstStageOfBiome, getStageDef, isEndless, endlessIndex, stageInfo, stageLabel, STAGES_PER_BIOME, STANDARD_TOTAL } from '../core/stageGen';
 import { Rng } from '../core/rng';
 import { icon } from './pixelIcons';
 import { sepiaProp, type MapProp } from '../game/sceneryArt';
@@ -300,8 +300,8 @@ export class StageMapModal {
   show(): void {
     this.open = true;
     const cur = this.core.state.progress.stage;
-    this.tab = stageInfo(cur).biomeIndex;
-    this.selected = cur;
+    this.tab = isEndless(cur) ? -1 : stageInfo(cur).biomeIndex;
+    this.selected = isEndless(cur) ? STANDARD_TOTAL : cur;
     this.scrollToSel = true;
     this.overlay.hidden = false;
     this.render();
@@ -321,15 +321,32 @@ export class StageMapModal {
     const panel = this.overlay.querySelector('.map-panel')!;
     const prevScroll = panel.querySelector('.map-scroll')?.scrollTop ?? 0;
     const { stage: cur, highestStage: top } = this.core.state.progress;
+    const endlessUnlocked = top >= STANDARD_TOTAL;
+
+    const tabs = BIOMES.map((b, i) => {
+      const locked = firstStageOfBiome(i, this.loop()) > top;
+      return `<button data-tab="${i}" class="${i === this.tab ? 'active' : ''}" ${locked ? 'disabled' : ''}>`
+        + `${locked ? icon('lock', 12) + ' ' : ''}${i + 1}. ${b.name}</button>`;
+    }).join('')
+      + `<button data-tab="-1" class="${this.tab === -1 ? 'active' : ''} ${endlessUnlocked ? '' : 'disabled'}">`
+      + `${endlessUnlocked ? '' : icon('lock', 12) + ' '}∞. Infinito</button>`;
+
+    const header = `
+      <header class="inv-head">
+        <h2>${icon('map', 24)} Mapa</h2>
+        <div class="inv-tabs"></div>
+        <button data-act="close" class="inv-close" title="Fechar (Esc)">X</button>
+      </header>
+      <div class="inv-tabs map-tabs">${tabs}</div>`;
+
+    if (this.tab === -1) {
+      panel.innerHTML = header + this.endlessHtml();
+      return;
+    }
+
     const loop = this.loop();
     const first = firstStageOfBiome(this.tab, loop);
     const biome = BIOMES[this.tab];
-
-    const tabs = BIOMES.map((b, i) => {
-      const locked = firstStageOfBiome(i, loop) > top;
-      return `<button data-tab="${i}" class="${i === this.tab ? 'active' : ''}" ${locked ? 'disabled' : ''}>`
-        + `${locked ? icon('lock', 12) + ' ' : ''}${i + 1}. ${b.name}</button>`;
-    }).join('');
 
     const pts = NODES.map((n) => `${n.x},${n.y}`);
     const doneCount = Math.max(0, Math.min(STAGES_PER_BIOME, top - first + 1));
@@ -346,12 +363,7 @@ export class StageMapModal {
     }).join('');
 
     panel.innerHTML = `
-      <header class="inv-head">
-        <h2>${icon('map', 24)} Mapa</h2>
-        <div class="inv-tabs"></div>
-        <button data-act="close" class="inv-close" title="Fechar (Esc)">X</button>
-      </header>
-      <div class="inv-tabs map-tabs">${tabs}</div>
+      ${header}
       <div class="map-scroll">
         <div class="map-title" style="background-image:url(${banner()})">${biome.name}${loop ? ` · Ciclo ${loop + 1}` : ''}</div>
         <div class="map-sheet" style="width:${PW * PX}px;height:${PH * PX}px;background-image:url(${parchment(this.tab)})">
@@ -373,6 +385,31 @@ export class StageMapModal {
     } else {
       scroll.scrollTop = prevScroll;
     }
+  }
+
+  /** Aba ∞: recorde, posição atual e entrar/voltar no mapa infinito. */
+  private endlessHtml(): string {
+    const { stage: cur, highestStage: top, endlessBest } = this.core.state.progress;
+    const unlocked = top >= STANDARD_TOTAL;
+    if (!unlocked) {
+      return `
+        <div class="map-scroll"><div class="endless-box">
+          <div class="map-title">${icon('lock', 24)} Modo Infinito</div>
+          <p>Liberado ao concluir todos os mapas padrão.</p>
+          <p class="muted">Progresso: <b>${Math.min(top, STANDARD_TOTAL)}/${STANDARD_TOTAL}</b> fases</p>
+        </div></div>`;
+    }
+    const inEndless = isEndless(cur);
+    return `
+      <div class="map-scroll"><div class="endless-box">
+        <div class="map-title">${icon('skull', 24)} Modo Infinito</div>
+        <p>Todos os inimigos dos biomas, em ondas que não param de crescer.
+           Cada fase fecha com um mini-chefe; a cada 10 fases, um chefão de bioma.</p>
+        <p>Recorde: <b>${endlessBest > 0 ? `∞-${endlessBest}` : '—'}</b>
+           <span class="muted">(salvo em toda morte)</span></p>
+        ${inEndless ? `<p class="muted">Você está em <b>∞-${endlessIndex(cur)}</b>.</p>` : ''}
+        <button class="gold" data-act="enter-endless">${inEndless ? 'Recomeçar do ∞-1' : 'Entrar no modo infinito (∞-1)'}</button>
+      </div></div>`;
   }
 
   private infoHtml(): string {
@@ -406,8 +443,14 @@ export class StageMapModal {
       if (this.core.travelToStage(this.selected)) this.close();
       return;
     }
+    if (btn.dataset.act === 'enter-endless') {
+      if (this.core.travelToStage(STANDARD_TOTAL + 1)) this.close();
+      return;
+    }
     if (btn.dataset.tab) {
-      this.tab = Number(btn.dataset.tab);
+      const next = Number(btn.dataset.tab);
+      if (next === -1) { this.tab = -1; this.render(); return; }
+      this.tab = next;
       const { stage: cur, highestStage: top } = this.core.state.progress;
       const first = firstStageOfBiome(this.tab, this.loop());
       this.selected = stageInfo(cur).biomeIndex === this.tab ? cur : Math.min(top, first + STAGES_PER_BIOME - 1);

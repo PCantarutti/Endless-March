@@ -88,6 +88,14 @@ export const BALANCE = {
     chestDropChance: 0.03,
   },
 
+  /** Prestígio (Etapa 5): renascer com tokens = bônus permanente. */
+  prestige: {
+    /** fase mínima para o 1º token (o resto está em loot.ts: tokens = fase/10) */
+    minStage: 30,
+    /** % de bônus permanente por token (dano, vida, ouro e XP) */
+    perTokenPct: 5,
+  },
+
   /** Save / offline (usado a partir da Etapa 3). */
   save: {
     autosaveMs: 10_000,

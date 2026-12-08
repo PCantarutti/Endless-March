@@ -19,4 +19,6 @@ export interface StageDef {
   isBoss: boolean;
   /** fase normal (termina com mini-chefe) */
   isElite: boolean;
+  /** mapa infinito (fase além dos mapas padrão) */
+  endless?: boolean;
 }

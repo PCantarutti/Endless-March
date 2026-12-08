@@ -14,9 +14,10 @@ import {
 } from './formulas';
 import { RARITY_ORDER } from './types';
 import { LOOT, sellValue, dismantleValue, expandCost } from '../config/loot';
+import { UPGRADES, UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { rollChestLoot } from './loot';
 import { itemPower, acceptableSlots } from './items';
-import { getStageDef, type StageDef } from './stageGen';
+import { getStageDef, isEndless, endlessIndex, STANDARD_TOTAL, type StageDef } from './stageGen';
 import { biomeById } from '../data/biomes';
 import { enemyById } from '../data/enemies';
 import { ABILITIES } from '../data/abilities';
@@ -37,8 +38,8 @@ export function createNewGame(seed?: string): GameState {
       statPoints: 0,
       abilities: ['power_strike', 'whirlwind', 'execute'],
     },
-    progress: { stage: 1, wave: 0, highestStage: 1, retryFromStart: false },
-    economy: { gold: 0, prestigeTokens: 0, prestigeLevel: 0 },
+    progress: { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: 0 },
+    economy: { gold: 0, prestigeTokens: 0, prestigeLevel: 0, prestigeClaimed: 0 },
     equipment: { weapon: null, helm: null, chest: null, gloves: null, boots: null, ring1: null, ring2: null, amulet: null },
     inventory: { capacity: 24, items: [] },
     closedChests: [],
@@ -221,6 +222,7 @@ export class GameCore {
     } else if (this.world.phase === 'stage_pause') {
       this.state.progress.stage += 1;
       this.state.progress.highestStage = Math.max(this.state.progress.highestStage, this.state.progress.stage);
+      this.updateEndlessRecord();
       this.stageDef = getStageDef(this.state.progress.stage);
       this.world = this.buildWorld();
       ev.push({ type: 'stage.started', stage: this.state.progress.stage });
@@ -619,6 +621,7 @@ export class GameCore {
     if (this.state.hero.hp <= 0) {
       this.state.hero.hp = 0;
       this.state.meta.deaths += 1;
+      this.updateEndlessRecord(); // recorde do infinito salvo em TODA morte
       this.heroStatuses = [];
       ev.push({ type: 'unit.died', target: 'hero', isEnemy: false });
       ev.push({ type: 'hero.died', stage: this.state.progress.stage });
@@ -713,8 +716,116 @@ export class GameCore {
       this.state.hero.level,
       this.state.upgrades,
       equipmentBonus(this.state.equipment),
+      this.state.economy.prestigeTokens,
     );
     return this.stats;
+  }
+
+  // ── Upgrades (Etapa 5) ─────────────────────────────────────────────────────
+
+  upgradeDefs(): readonly (typeof UPGRADES)[number][] {
+    return UPGRADES;
+  }
+
+  upgradeLevel(id: string): number {
+    return this.state.upgrades[id] ?? 0;
+  }
+
+  /** Custo do próximo nível de um upgrade (0 se não existe ou está no teto). */
+  upgradeCostFor(id: string): number {
+    const def = UPGRADE_BY_ID[id];
+    if (!def) return 0;
+    const lvl = this.upgradeLevel(id);
+    if (def.maxLevel !== undefined && lvl >= def.maxLevel) return 0;
+    return upgradeCost(def, lvl);
+  }
+
+  isUpgradeMaxed(id: string): boolean {
+    const def = UPGRADE_BY_ID[id];
+    return !!def && def.maxLevel !== undefined && this.upgradeLevel(id) >= def.maxLevel;
+  }
+
+  /** Compra 1 nível de upgrade com ouro. Retorna false se não pode pagar. */
+  buyUpgrade(id: string): boolean {
+    const def = UPGRADE_BY_ID[id];
+    if (!def || this.isUpgradeMaxed(id)) return false;
+    const cost = this.upgradeCostFor(id);
+    if (this.state.economy.gold < cost) return false;
+    const level = this.upgradeLevel(id) + 1;
+    this.state.economy.gold -= cost;
+    this.state.upgrades[id] = level;
+    this.refreshStats();
+    this.cmdEvents.push(
+      { type: 'upgrade.bought', upgrade: id, level, cost },
+      { type: 'state.dirty' },
+    );
+    return true;
+  }
+
+  // ── Prestígio (Etapa 5) ────────────────────────────────────────────────────
+
+  /**
+   * Tokens que o prestígio atual renderia: 1 a cada 10 fases alcançadas,
+   * descontando o que já foi contado (prestigeClaimed — não se farme a mesma fase).
+   * Abaixo da fase mínima (BALANCE.prestige.minStage) não rende nada.
+   */
+  prestigeGain(): number {
+    if (this.state.progress.highestStage < BALANCE.prestige.minStage) return 0;
+    const per10 = Math.floor(this.state.progress.highestStage / 10);
+    const claimed = Math.floor(this.state.economy.prestigeClaimed / 10);
+    return Math.max(0, per10 - claimed);
+  }
+
+  /** Dá para renascer agora? (>= 1 token a receber) */
+  canPrestige(): boolean {
+    return this.prestigeGain() >= 1;
+  }
+
+  /**
+   * Renascer: ganha tokens, sobe o nível de prestígio e zera herói/ouro/
+   * upgrades/inventário/equipamento/fases. Mantém: tokens, nível de prestígio,
+   * recorde do infinito, automação, opções e estatísticas da conta.
+   * O bônus permanente vem dos tokens em computeHeroStats (+5%/token).
+   */
+  doPrestige(): boolean {
+    const gain = this.prestigeGain();
+    if (gain < 1) return false;
+    const s = this.state;
+    const prevBest = s.progress.highestStage;
+
+    // economia/meta
+    s.economy.prestigeTokens += gain;
+    s.economy.prestigeLevel += 1;
+    s.economy.prestigeClaimed = prevBest;
+    s.economy.gold = 0;
+
+    // herói zerado
+    s.hero = {
+      level: 1, xp: 0, hp: BALANCE.hero.baseHp,
+      attributes: { forca: 5, agilidade: 5, vitalidade: 5, sorte: 5 },
+      statPoints: 0,
+      abilities: ['power_strike', 'whirlwind', 'execute'],
+    };
+    // progresso zerado (recorde ∞ sobrevive — é troféu)
+    s.progress = { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: s.progress.endlessBest };
+    // pertences zerados
+    s.upgrades = {};
+    s.equipment = { weapon: null, helm: null, chest: null, gloves: null, boots: null, ring1: null, ring2: null, amulet: null };
+    s.inventory = { capacity: LOOT.inventory.startCapacity, items: [] };
+    s.closedChests = [];
+
+    // reconstrói mundo/stats (mesmo caminho do replaceState)
+    this.stats = this.recomputeStats();
+    this.stageDef = getStageDef(s.progress.stage);
+    this.world = this.buildWorld();
+    this.heroStatuses = [];
+    this.healAccum = 0;
+    this.cmdEvents.push(
+      { type: 'prestige.done', tokens: gain, level: s.economy.prestigeLevel },
+      { type: 'stage.started', stage: s.progress.stage },
+      { type: 'state.dirty' },
+    );
+    return true;
   }
 
   /** Recalcula stats (chamado depois de equipar/comprar upgrade). */
@@ -976,9 +1087,28 @@ export class GameCore {
     this.cmdEvents.push({ type: 'state.dirty' }); // salva já (não espera o autosave)
   }
 
-  /** Viaja para uma fase já alcançada (tela do mapa). Recomeça a fase do início. */
+  /** O mapa infinito está liberado? (todos os mapas padrão concluídos) */
+  endlessUnlocked(): boolean {
+    return this.state.progress.highestStage >= STANDARD_TOTAL;
+  }
+
+  /** Recorde do infinito: melhor fase ∞ alcançada (morte ou clear). */
+  updateEndlessRecord(): void {
+    if (!isEndless(this.state.progress.stage)) return;
+    const idx = endlessIndex(this.state.progress.stage);
+    if (idx > this.state.progress.endlessBest) this.state.progress.endlessBest = idx;
+  }
+
+  /** Viaja para uma fase já alcançada (tela do mapa). Recomeça a fase do início.
+   *  Fase ∞: exige desbloqueio e sempre começa corrida nova do ∞-1. */
   travelToStage(stage: number): boolean {
-    if (!Number.isInteger(stage) || stage < 1 || stage > this.state.progress.highestStage) return false;
+    if (!Number.isInteger(stage) || stage < 1) return false;
+    if (isEndless(stage)) {
+      if (!this.endlessUnlocked()) return false;
+      stage = STANDARD_TOTAL + 1;
+    } else if (stage > this.state.progress.highestStage) {
+      return false;
+    }
     this.state.progress.stage = stage;
     this.stageDef = getStageDef(stage);
     this.world = this.buildWorld();

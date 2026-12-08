@@ -93,6 +93,17 @@ export class SettingsModal {
         </section>
 
         <section class="set-section">
+          <h3>Exibição</h3>
+          <div class="set-row">
+            <label>Modo compacto (taskbar)</label>
+            <button data-act="compact" class="${this.core.state.settings.compact ? 'active' : ''}">
+              ${this.core.state.settings.compact ? 'Ligado' : 'Desligado'}
+            </button>
+          </div>
+          <div class="set-note">Espreme o HUD e faz o jogo preencher a janela inteira — bom para janela estreita ou segunda tela.</div>
+        </section>
+
+        <section class="set-section">
           <h3>Progresso offline</h3>
           <div class="set-row">
             <label>Teto de tempo simulado:
@@ -132,6 +143,13 @@ export class SettingsModal {
           this.close();
         }
         break;
+      case 'compact': {
+        this.core.state.settings.compact = !this.core.state.settings.compact;
+        document.body.classList.toggle('compact', this.core.state.settings.compact);
+        this.sm.save(this.core); // salva já (a opção é do save)
+        this.render();
+        break;
+      }
       case 'reset':
         if (!this.pendingReset) {
           this.pendingReset = true;

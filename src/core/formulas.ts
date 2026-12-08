@@ -120,29 +120,35 @@ export function equipmentBonus(equipment: Record<Slot, ItemInstance | null>): Pa
   return sum;
 }
 
-/** Stats derivados do herói: base + atributos + upgrades + equipamento. */
+/**
+ * Stats derivados do herói: base + atributos + upgrades + equipamento.
+ * `prestigeTokens` dá o bônus permanente do prestígio: +perTokenPct% de dano,
+ * vida e XP por token (e o mesmo em ouro encontrado), aplicado por cima de tudo.
+ */
 export function computeHeroStats(
   attributes: { forca: number; agilidade: number; vitalidade: number; sorte: number },
   level: number,
   upgrades: Record<string, number>,
   bonus: Partial<Record<StatKey, number>> = {},
+  prestigeTokens = 0,
 ): HeroStats {
   const h = BALANCE.hero;
   const b = bonus;
+  const pMult = 1 + (BALANCE.prestige.perTokenPct * prestigeTokens) / 100;
   return {
-    maxHp: Math.round(heroMaxHp(attributes.vitalidade, upgrades.hp ?? 0) + (b.hp ?? 0)),
-    damage: Math.round(heroDamage(attributes.forca, upgrades.damage ?? 0) + (b.damage ?? 0)),
+    maxHp: Math.round((heroMaxHp(attributes.vitalidade, upgrades.hp ?? 0) + (b.hp ?? 0)) * pMult),
+    damage: Math.round((heroDamage(attributes.forca, upgrades.damage ?? 0) + (b.damage ?? 0)) * pMult),
     armor: Math.round(attributes.vitalidade + (b.armor ?? 0)),
     critChance: Math.min(0.75, heroCritChance(h.baseCritChance, attributes.sorte) + (b.critChance ?? 0) / 100),
     critMult: h.baseCritMult + (b.critMult ?? 0) / 100,
     dodge: Math.min(0.4, h.baseDodge + attributes.agilidade * 0.002 + (b.dodge ?? 0) / 100),
     attackSpeed: heroAttackSpeed(h.baseAttackInterval, (upgrades.attackSpeed ?? 0) * 2 + (b.attackSpeed ?? 0)),
     lifeSteal: b.lifeSteal ?? 0,
-    goldFind: (upgrades.goldFind ?? 0) * 5 + (b.goldFind ?? 0),
+    goldFind: (upgrades.goldFind ?? 0) * 5 + (b.goldFind ?? 0) + BALANCE.prestige.perTokenPct * prestigeTokens,
     chestChance: b.chestChance ?? 0,
     luck: attributes.sorte + (b.luck ?? 0),
     moveSpeed: h.moveSpeed * (1 + attributes.agilidade * 0.01 + (upgrades.speed ?? 0) * 0.02 + (b.moveSpeed ?? 0) / 100),
-    xpGain: 1 + (b.xpGain ?? 0) / 100,
+    xpGain: 1 + (b.xpGain ?? 0) / 100 + (BALANCE.prestige.perTokenPct * prestigeTokens) / 100,
     res: Object.fromEntries((Object.keys(RES_STAT) as ResistKind[]).map((k) =>
       [k, Math.min(RES_CAP, (b[RES_STAT[k]] ?? 0) / 100)])) as Record<ResistKind, number>,
   };

@@ -121,7 +121,7 @@ export class InventoryModal {
   private overlay: HTMLElement;
   private tooltip: HTMLElement;
   private open = false;
-  private tab: 'equip' | 'chests' = 'equip';
+  private tab: 'equip' | 'chests' | 'upgrades' = 'equip';
   private selectedId: string | null = null;
   private filterSlot = 'all';
   private filterRarity = 'all';
@@ -188,7 +188,8 @@ export class InventoryModal {
   onEvents(events: CoreEvent[]): void {
     if (!this.open || this.opening) return;
     const interesting = events.some((e) =>
-      e.type.startsWith('item.') || e.type === 'chest.opened' || e.type === 'inventory.expanded' || e.type === 'gold.gained');
+      e.type.startsWith('item.') || e.type === 'chest.opened' || e.type === 'inventory.expanded'
+      || e.type === 'gold.gained' || e.type === 'upgrade.bought' || e.type === 'prestige.done');
     if (!interesting) return;
     if (this.canRender()) this.render();
     else this.pendingRender = true;
@@ -206,12 +207,13 @@ export class InventoryModal {
       <header class="inv-head">
         <h2>${icon('bag', 24)} Herói</h2>
         <div class="inv-tabs">
-          <button data-act="tab-equip" class="${this.tab === 'equip' ? 'active' : ''}">${icon('sword', 12)} Equipamento</button>
-          <button data-act="tab-chests" class="${this.tab === 'chests' ? 'active' : ''}">${icon('chest', 12)} Baús (${chests})</button>
+          <button data-act="tab-equip" class="tab-btn ${this.tab === 'equip' ? 'active' : ''}" data-tip="Equipamento" aria-label="Equipamento">${icon('sword', 20)}</button>
+          <button data-act="tab-chests" class="tab-btn ${this.tab === 'chests' ? 'active' : ''}" data-tip="Baús (${chests})" aria-label="Baús">${icon('chest', 20)}</button>
+          <button data-act="tab-upgrades" class="tab-btn ${this.tab === 'upgrades' ? 'active' : ''}" data-tip="Upgrades" aria-label="Upgrades">${icon('up', 20)}</button>
         </div>
-        <button data-act="close" class="inv-close" title="Fechar (I / Esc)">X</button>
+        <button data-act="close" class="inv-close" data-tip="Fechar (I / Esc)" aria-label="Fechar">X</button>
       </header>
-      ${this.tab === 'equip' ? this.renderEquip() : this.renderChests()}
+      ${this.tab === 'equip' ? this.renderEquip() : this.tab === 'chests' ? this.renderChests() : this.renderUpgrades()}
     `;
     const grid = panel.querySelector('.inv-grid');
     if (grid) grid.scrollTop = gridScroll;
@@ -433,6 +435,37 @@ export class InventoryModal {
       </div>`;
   }
 
+  /** Aba Upgrades: melhorias permanentes compradas com ouro. */
+  private renderUpgrades(): string {
+    const gold = this.core.state.economy.gold;
+    const rows = this.core.upgradeDefs().map((def) => {
+      const lvl = this.core.upgradeLevel(def.id);
+      const maxed = this.core.isUpgradeMaxed(def.id);
+      const cost = this.core.upgradeCostFor(def.id);
+      const afford = !maxed && gold >= cost;
+      return `
+        <div class="upg-row">
+          ${icon(def.icon, 32)}
+          <div class="upg-info">
+            <div class="upg-name">${def.name} <span class="upg-lv">Nv ${lvl}${def.maxLevel ? `/${def.maxLevel}` : ''}</span></div>
+            <div class="upg-desc">${def.perLevel}</div>
+          </div>
+          ${maxed
+            ? `<button disabled>Máximo</button>`
+            : `<button data-act="buy-upgrade" data-id="${def.id}" class="${afford ? 'gold' : ''}" ${afford ? '' : 'disabled'}>${coin()} ${cost}</button>`}
+        </div>`;
+    }).join('');
+    return `
+      <div class="inv-upgrades">
+        <div class="upg-bar">
+          <h3 class="inv-title">${icon('up', 12)} Upgrades <span class="dim">· permanentes para esta vida</span></h3>
+          <span class="upg-gold">${coin()} ${gold}</span>
+        </div>
+        <div class="upg-list">${rows}</div>
+        <div class="set-note">Os upgrades são zerados pelo <b>prestígio</b> — mas os tokens ganhos dão bônus permanente.</div>
+      </div>`;
+  }
+
   /** Item é melhor (poder) que o equipado no slot que ele ocuparia? */
   private isUpgrade(item: ItemInstance): boolean {
     const slots = acceptableSlots(item);
@@ -491,6 +524,11 @@ export class InventoryModal {
       case 'attr': this.core.spendStatPoint(actEl.dataset.attr as AttributeKey); this.render(); break;
       case 'tab-equip': this.tab = 'equip'; this.render(); break;
       case 'tab-chests': this.tab = 'chests'; this.render(); break;
+      case 'tab-upgrades': this.tab = 'upgrades'; this.render(); break;
+      case 'buy-upgrade':
+        if (!this.core.buyUpgrade(actEl.dataset.id ?? '')) this.toast('Ouro insuficiente');
+        this.render();
+        break;
       case 'equip': if (id) { this.core.equipItem(id); this.selectedId = null; this.render(); } break;
       case 'lock': if (id) { this.core.toggleLock(id); this.render(); } break;
       case 'sell': if (id) { this.core.sellItem(id); this.selectedId = null; this.render(); } break;

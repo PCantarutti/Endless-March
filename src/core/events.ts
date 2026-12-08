@@ -34,4 +34,6 @@ export type CoreEvent =
   | { type: 'xp.gained'; amount: number }
   | { type: 'hero.leveledUp'; level: number; pointsGained: number }
   | { type: 'hero.died'; stage: number }
+  | { type: 'upgrade.bought'; upgrade: string; level: number; cost: number }
+  | { type: 'prestige.done'; tokens: number; level: number }
   | { type: 'state.dirty' };

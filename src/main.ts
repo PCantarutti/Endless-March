@@ -11,6 +11,8 @@ import { Hud } from './ui/hud';
 import { InventoryModal } from './ui/inventoryModal';
 import { SettingsModal } from './ui/settingsModal';
 import { StageMapModal } from './ui/stageMapModal';
+import { PrestigeModal } from './ui/prestigeModal';
+import { togglePip } from './ui/pictureInPicture';
 import { showWelcomeModal } from './ui/offlineModal';
 import { SaveManager } from './save/save';
 import { runOfflineSim } from './save/offlineClient';
@@ -59,7 +61,16 @@ const settings = new SettingsModal(core, saveManager, {
 });
 const hudRoot = document.getElementById('hud-root')!;
 const map = new StageMapModal(core);
-const hud = new Hud(hudRoot, core, () => inv.toggle(), () => settings.toggle(), () => map.toggle());
+const prestige = new PrestigeModal(core);
+const hud = new Hud(
+  hudRoot, core,
+  () => inv.toggle(), () => settings.toggle(), () => map.toggle(),
+  () => prestige.toggle(),
+  () => void togglePip(),
+);
+
+// modo compacto "taskbar" (janela estreita): a opção vem do save
+document.body.classList.toggle('compact', core.state.settings.compact);
 
 // fonte pixel precisa estar carregada antes do Phaser desenhar texto no canvas
 await Promise.all([
@@ -121,8 +132,17 @@ window.addEventListener('keydown', (e) => {
     inv.close();
     settings.close();
     map.close();
+    prestige.close();
   }
 });
+
+// PWA: registra o service worker só no build de produção (em dev o Vite
+// serve tudo dinâmico; cache offline atrapalharia o hot reload)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const register = (): void => { navigator.serviceWorker.register('./sw.js').catch(() => undefined); };
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
+}
 
 // expõe pro console em dev (debug/balanceamento)
 if (import.meta.env.DEV) {
