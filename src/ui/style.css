@@ -254,7 +254,9 @@ input[type='checkbox']:checked {
 
 body.compact #app { max-width: none; }
 body.compact .hud { padding: 4px 8px; }
-body.compact .hud-biome, body.compact .hud-waves { display: none; }
+body.compact .hud-stage-box { gap: 2px; }
+body.compact .hud-biome { font-size: 14px; line-height: 1; }
+body.compact .hud-waves i { width: 6px; height: 6px; }
 body.compact #app { padding: 2px; gap: 4px; }
 body.compact #game-container { padding-bottom: 2px; }
 body.compact #game-container canvas { box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px var(--panel); }
@@ -266,7 +268,7 @@ body.compact .hud-btn.icon-btn img { width: 18px; height: 18px; }
 /* janela estreita sem o toggle: HUD se adapta sozinho */
 @media (max-width: 720px) {
   .hud { flex-wrap: wrap; row-gap: 2px; }
-  .hud-biome { display: none; }
+  .hud-biome { font-size: 14px; line-height: 1; }
   button { font-size: 8px; padding: 6px 8px; }
 }
 
