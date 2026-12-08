@@ -60,6 +60,7 @@ export class CharacterView {
   private hitTintOnly: boolean;
   private attackCount = 0;
   private hitTimer?: Phaser.Time.TimerEvent;
+  private snapCache = new Map<string, { x: number; y: number }>();
 
   /** Ponto do corpo em fração da altura (0 = pé, 1 = topo), em coords de mundo.
    *  fx: fração da largura para a FRENTE (lado para onde olha). */
@@ -67,6 +68,31 @@ export class CharacterView {
     return {
       x: this.sprite.x + this.facing * this.spriteW * this.scaleVal * fx,
       y: this.baseY - this.spriteH * this.scaleVal * fy,
+    };
+  }
+
+  /** Como bodyPoint, mas grudado no pixel opaco mais próximo do frame atual:
+   *  VFX de status (fogo, gelo...) fica na arte, não no ar entre asa e espada. */
+  bodyPointOnPixels(fy: number, fx = 0): { x: number; y: number } {
+    const p = this.bodyPoint(fy, fx);
+    const f = this.sprite.frame;
+    const alpha = alphaOf(this.scene, this.sprite.texture.key);
+    if (!alpha) return p;
+    const s = this.scaleVal, flip = this.sprite.flipX;
+    const ck = `${f.name}|${fy}|${fx}|${flip ? 1 : 0}`;
+    let loc = this.snapCache.get(ck);
+    if (!loc) {
+      // mundo → coords locais do frame (origem 0.5,1); ponto calculado no baseY
+      let lx = Math.round((p.x - this.sprite.x) / s + f.width / 2);
+      const ly = Math.round((p.y - this.baseY) / s + f.height);
+      if (flip) lx = f.width - 1 - lx;
+      loc = nearestOpaque(alpha, f, lx, ly) ?? { x: lx, y: ly };
+      this.snapCache.set(ck, loc);
+    }
+    const lx = flip ? f.width - 1 - loc.x : loc.x;
+    return {
+      x: this.sprite.x + (lx - f.width / 2) * s,
+      y: this.sprite.y + (loc.y - f.height) * s,
     };
   }
 
@@ -364,4 +390,50 @@ export class CharacterView {
     this.hpFill.destroy();
     this.nameTag?.destroy();
   }
+}
+// ── alpha das texturas (para grudar VFX nos pixels da arte) ──────────────────
+
+interface AlphaMap { w: number; data: Uint8ClampedArray }
+const alphaMaps = new Map<string, AlphaMap | null>();
+
+/** Lê o alpha da textura inteira uma vez (canvas) e guarda. */
+function alphaOf(scene: Phaser.Scene, key: string): AlphaMap | null {
+  if (alphaMaps.has(key)) return alphaMaps.get(key)!;
+  let map: AlphaMap | null = null;
+  const img = scene.textures.get(key).getSourceImage() as CanvasImageSource & { width: number; height: number };
+  if (img && img.width && img.height) {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (ctx) {
+      ctx.drawImage(img, 0, 0);
+      const rgba = ctx.getImageData(0, 0, c.width, c.height).data;
+      const data = new Uint8ClampedArray(c.width * c.height);
+      for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3];
+      map = { w: c.width, data };
+    }
+  }
+  alphaMaps.set(key, map);
+  return map;
+}
+
+/** Pixel opaco mais próximo de (lx, ly) dentro do frame, em coords do frame.
+ *  ponytail: busca em anéis quadrados O(r²); resultado fica em cache por frame. */
+function nearestOpaque(a: AlphaMap, f: Phaser.Textures.Frame, lx: number, ly: number): { x: number; y: number } | null {
+  const W = f.width, H = f.height;
+  const op = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && a.data[(f.cutY + y) * a.w + f.cutX + x] > 160;
+  const maxR = Math.max(W, H);
+  for (let r = 0; r <= maxR; r++) {
+    let best: { x: number; y: number } | null = null, bd = Infinity;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (!op(lx + dx, ly + dy)) continue;
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { x: lx + dx, y: ly + dy }; }
+      }
+    }
+    if (best) return best;
+  }
+  return null;
 }

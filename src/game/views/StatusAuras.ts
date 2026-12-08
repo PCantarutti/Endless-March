@@ -55,7 +55,9 @@ export class StatusAuras {
         byType.set(type, a);
       }
       a.sprites.forEach((s, i) => {
-        const p = view.bodyPoint(a!.points[i][0], a!.points[i][1]);
+        // stun (acima da cabeça) e shield (envolve o corpo) ficam fora da arte
+        const [fy, fx] = a!.points[i];
+        const p = type === 'stun' || type === 'shield' ? view.bodyPoint(fy, fx) : view.bodyPointOnPixels(fy, fx);
         s.setPosition(p.x, p.y).setScale(scale);
       });
     }
