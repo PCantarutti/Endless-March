@@ -28,6 +28,8 @@ export type CoreEvent =
   | { type: 'item.locked'; item: ItemInstance; locked: boolean }
   | { type: 'item.lost'; item: ItemInstance; reason: 'full' }
   | { type: 'chest.opened'; chestId: string; kind: ChestKind; items: ItemInstance[]; info: ChestItemInfo[] }
+  /** itens de baú que de fato chegaram (inventário/equipado/vendido): avisos de loot */
+  | { type: 'loot.arrived'; items: ItemInstance[] }
   | { type: 'inventory.full' }
   | { type: 'inventory.expanded'; capacity: number }
   | { type: 'gold.gained'; amount: number }

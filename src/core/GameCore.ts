@@ -45,6 +45,7 @@ export function createNewGame(seed?: string): GameState {
     equipment: emptyEquipment(),
     inventory: { capacity: 24, items: [] },
     closedChests: [],
+    pendingLoot: [],
     collection: [],
     upgrades: {},
     automation: { autoEquip: false, autoSellBelow: 'none', autoOpenChests: false },
@@ -73,6 +74,8 @@ export class GameCore {
     this.stats = this.recomputeStats();
     this.stageDef = getStageDef(this.state.progress.stage);
     this.world = this.buildWorld();
+    // página fechou no meio da animação de um baú: entrega o que ficou pendente
+    if (this.state.pendingLoot?.length) this.claimLoot();
     this.state.hero.hp = Math.min(this.state.hero.hp, this.stats.maxHp);
     if (this.state.hero.hp <= 0) this.state.hero.hp = this.stats.maxHp;
   }
@@ -308,6 +311,14 @@ export class GameCore {
       this.startWave(this.world.wave + 1, ev);
       this.world.phase = 'walking';
     } else if (this.world.phase === 'stage_pause') {
+      // loop (farm): fase concluída recomeça em vez de avançar
+      if (!this.inLab() && this.loopActive()) {
+        this.stageDef = getStageDef(this.state.progress.stage);
+        this.world = this.buildWorld();
+        ev.push({ type: 'stage.started', stage: this.state.progress.stage });
+        ev.push({ type: 'state.dirty' });
+        return;
+      }
       this.state.progress.stage += 1;
       this.state.progress.highestStage = Math.max(this.state.progress.highestStage, this.state.progress.stage);
       this.updateEndlessRecord();
@@ -322,6 +333,29 @@ export class GameCore {
       this.world.phase = 'walking';
       ev.push({ type: 'stage.started', stage: this.state.progress.stage });
     }
+  }
+
+  /** Fase já concluída (abaixo da mais alta alcançada, ou com tempo registrado). */
+  isStageCompleted(stage: number): boolean {
+    return stage < this.state.progress.highestStage || this.bestTime(stage) !== undefined;
+  }
+
+  /** Dá pra pôr a fase atual em loop? (só fase concluída, fora do treino) */
+  canLoop(): boolean {
+    return !this.inLab() && this.isStageCompleted(this.state.progress.stage);
+  }
+
+  /** Loop ligado E valendo na fase atual. */
+  loopActive(): boolean {
+    return !!this.state.progress.loop && this.canLoop();
+  }
+
+  /** Liga/desliga o loop da fase atual (ligar só em fase concluída). */
+  setLoop(on: boolean): boolean {
+    if (on && !this.canLoop()) return false;
+    this.state.progress.loop = on;
+    this.cmdEvents.push({ type: 'state.dirty' });
+    return true;
   }
 
   /** Melhor tempo (s de jogo) já feito na fase, se houver. */
@@ -997,7 +1031,9 @@ export class GameCore {
   // ── Inventário / equipamento / baús (Etapa 2) ─────────────────────────────
 
   freeSlots(): number {
-    return Math.max(0, this.state.inventory.capacity - this.state.inventory.items.length);
+    // itens ainda na animação do baú reservam espaço
+    const reserved = this.state.pendingLoot?.length ?? 0;
+    return Math.max(0, this.state.inventory.capacity - this.state.inventory.items.length - reserved);
   }
 
   private autoSellRarity(rarity: ItemInstance['rarity']): boolean {
@@ -1031,7 +1067,7 @@ export class GameCore {
    * animação só apresenta o que já foi decidido. deferDust: a UI credita o pó
    * quando o item chega na mochila (claimDust); sem ele, o pó entra na hora.
    */
-  openChest(chestId: string, opts: { deferDust?: boolean } = {}):
+  openChest(chestId: string, opts: { deferDust?: boolean; deferItems?: boolean } = {}):
     { ok: true; items: ItemInstance[]; info: ChestItemInfo[] } | { ok: false; reason: 'not_found' | 'full' } {
     const idx = this.state.closedChests.findIndex((c) => c.id === chestId);
     if (idx < 0) return { ok: false, reason: 'not_found' };
@@ -1040,7 +1076,7 @@ export class GameCore {
     // loot derivado de (seed do jogo, id do baú): o MESMO baú solta sempre os
     // mesmos itens, em qualquer sessão — independente do estado do rng global.
     const lootRng = new Rng(`${this.state.seed}|${chest.id}`);
-    const items = rollChestLoot(lootRng, chest.kind, chest.stage, chest.force);
+    const items = rollChestLoot(lootRng, chest.kind, chest.stage, chest.force, this.stats.luck);
 
     // simula a colocação antes de aplicar (transacional)
     // auto-equipar tem prioridade: item melhor que o equipado é equipado mesmo
@@ -1068,13 +1104,44 @@ export class GameCore {
     const info = items.map((item) => this.commitChestItem(item, seen));
     if (!opts.deferDust) this.claimDust(info.reduce((s, i) => s + i.po, 0));
     const ev: CoreEvent[] = [];
-    for (const item of items) {
+    if (opts.deferItems) {
+      // tela de baús: os itens só entram quando a animação os entrega (claimLoot)
+      (this.state.pendingLoot ??= []).push(...items);
+    } else {
+      for (const item of items) this.placeChestItem(item, ev);
+      ev.push({ type: 'loot.arrived', items });
+    }
+    ev.push({ type: 'chest.opened', chestId: chest.id, kind: chest.kind, items, info });
+    ev.push({ type: 'state.dirty' });
+    this.refreshStats();
+    this.cmdEvents.push(...ev);
+    return { ok: true, items, info };
+  }
+
+  /** Entrega itens de baú que estavam na animação (todos, se ids omitido). */
+  claimLoot(ids?: readonly string[]): void {
+    const pending = this.state.pendingLoot ?? [];
+    if (!pending.length) return;
+    const want = ids ? new Set(ids) : null;
+    const items = want ? pending.filter((i) => want.has(i.id)) : pending.slice();
+    if (!items.length) return;
+    this.state.pendingLoot = want ? pending.filter((i) => !want.has(i.id)) : [];
+    const ev: CoreEvent[] = [];
+    for (const item of items) this.placeChestItem(item, ev);
+    ev.push({ type: 'loot.arrived', items }, { type: 'state.dirty' });
+    this.refreshStats();
+    this.cmdEvents.push(...ev);
+  }
+
+  /** Coloca um item de baú: auto-equipa, auto-vende ou vai pro inventário. */
+  private placeChestItem(item: ItemInstance, ev: CoreEvent[]): void {
+    {
       const slot = this.autoEquipSlot(item);
       if (!slot && this.autoSellRarity(item.rarity)) {
         const gold = sellValue(item.ilvl, item.rarity);
         this.state.economy.gold += gold;
         ev.push({ type: 'item.sold', item, gold, reason: 'auto' });
-        continue;
+        return;
       }
       if (slot) {
         const old = this.state.equipment[slot];
@@ -1095,11 +1162,6 @@ export class GameCore {
         ev.push({ type: 'item.gained', item });
       }
     }
-    ev.push({ type: 'chest.opened', chestId: chest.id, kind: chest.kind, items, info });
-    ev.push({ type: 'state.dirty' });
-    this.refreshStats();
-    this.cmdEvents.push(...ev);
-    return { ok: true, items, info };
   }
 
   /** Coleção (base|raridade) + comparação com o equipado no mesmo slot. */
@@ -1441,6 +1503,8 @@ export class GameCore {
     this.stats = this.recomputeStats();
     this.stageDef = getStageDef(this.state.progress.stage);
     this.world = this.buildWorld();
+    // página fechou no meio da animação de um baú: entrega o que ficou pendente
+    if (this.state.pendingLoot?.length) this.claimLoot();
     this.heroStatuses = [];
     this.healAccum = 0;
     this.cmdEvents.push({ type: 'stage.started', stage: this.state.progress.stage });

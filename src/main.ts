@@ -16,6 +16,7 @@ import { togglePip } from './ui/pictureInPicture';
 import { setMuted, applyVolumes, attachAudioUnlock, attachAudioVisibility, tone, noise, arp, tick, hum } from './ui/audio';
 import { ChestStage } from './ui/chestStage';
 import { mountTooltips } from './ui/tooltip';
+import { mountLoopButton } from './ui/loopButton';
 import { telemetry } from './game/telemetry';
 import { showWelcomeModal } from './ui/offlineModal';
 import { SaveManager } from './save/save';
@@ -102,6 +103,8 @@ createGame('game-container', core);
 // baús empilhados no teto da janela de combate + palco das aberturas
 const chestStage = new ChestStage(core, (msg) => hud.toast(msg, 'info'), hud);
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).chestStage = chestStage;
+// loop de fase (farm): botão dentro da janela de combate
+mountLoopButton(core);
 
 if (corruptMsg || offlineSummary || resetMsg) {
   showWelcomeModal({ corruptMsg, resetMsg, offline: offlineSummary, title: resetMsg ? 'Novo começo!' : undefined });

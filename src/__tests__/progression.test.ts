@@ -201,3 +201,22 @@ describe('Tetos: nível 100 e atributos 100', () => {
     expect(core.spendStatPoint('forca')).toBe(false);
   });
 });
+
+describe('loop de fase (farm)', () => {
+  it('fase concluída em loop recomeça; sem loop avança; não liga em fase nova', async () => {
+    const { GameCore, createNewGame } = await import('../core/GameCore');
+    const core = new GameCore(createNewGame('loop'));
+    core.state.progress.highestStage = 3;
+    core.travelToStage(2);
+    expect(core.canLoop()).toBe(true);
+    expect(core.setLoop(true)).toBe(true);
+    const endStage = (): void => { core.world.phase = 'stage_pause'; core.world.phaseTimer = 0; core.tick(0.01); };
+    endStage();
+    expect(core.state.progress.stage).toBe(2); // recomeçou
+    core.setLoop(false);
+    endStage();
+    expect(core.state.progress.stage).toBe(3); // avançou
+    expect(core.canLoop()).toBe(false); // fase 3 ainda não foi concluída
+    expect(core.setLoop(true)).toBe(false);
+  });
+});

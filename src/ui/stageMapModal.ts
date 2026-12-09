@@ -444,6 +444,11 @@ export class StageMapModal {
     const pool = [...new Set(enemies.filter((e) => !e.isBoss && !e.elite).map((e) => enemyById(e.typeId).name))];
     const status = s === cur ? 'Você está aqui' : s < top ? 'Concluída' : s === top ? 'Liberada' : 'Bloqueada';
     const action = s <= top && s !== cur ? `<button class="gold" data-act="go">Ir para a fase</button>` : '';
+    // loop (farm): só em fase concluída; na atual liga/desliga, em outra viaja já em loop
+    const looping = s === cur && this.core.loopActive();
+    const loopBtn = this.core.isStageCompleted(s)
+      ? `<button class="map-loop ${looping ? 'on' : ''}" data-act="loop-stage" data-tip="${looping ? 'Loop ligado: a fase recomeça ao terminar' : s === cur ? 'Repetir esta fase em loop (farm)' : 'Ir para a fase e repetir em loop (farm)'}">${icon('loop', 24)} ${looping ? 'Em loop' : 'Repetir fase'}</button>`
+      : '';
     return `
       <div class="map-info">
         <div class="map-info-text">
@@ -451,7 +456,7 @@ export class StageMapModal {
           <div>${def.waves.length} ondas · ${def.isBoss ? `<b class="t-legendary">Chefão: ${chiefName}</b>` : `Mini-chefe: <b class="t-epic">${chiefName}</b>`}</div>
           <div class="muted">Inimigos: ${pool.join(', ')}</div>
         </div>
-        ${action}
+        <div class="map-info-actions">${action}${loopBtn}</div>
       </div>`;
   }
 
@@ -463,6 +468,16 @@ export class StageMapModal {
     if (btn.dataset.act === 'close') { this.close(); return; }
     if (btn.dataset.act === 'go') {
       if (this.core.travelToStage(this.selected)) this.close();
+      return;
+    }
+    if (btn.dataset.act === 'loop-stage') {
+      if (this.selected === this.core.state.progress.stage) {
+        this.core.setLoop(!this.core.loopActive());
+        this.render();
+      } else if (this.core.travelToStage(this.selected)) {
+        this.core.setLoop(true);
+        this.close();
+      }
       return;
     }
     if (btn.dataset.act === 'enter-training') {

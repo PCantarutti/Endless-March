@@ -29,7 +29,9 @@ export function clampStatPoints(points: number, attributes: Record<string, numbe
 
 export function xpToNext(level: number): number {
   const x = BALANCE.xp;
-  return Math.round(x.base * Math.pow(x.growth, level - 1) + x.perLevel * level);
+  const fade = level <= x.earlyPlateau ? 1 : Math.max(0, (x.earlyUntil - level) / (x.earlyUntil - x.earlyPlateau));
+  const early = 1 + x.earlyMult * fade;
+  return Math.round((x.base * Math.pow(x.growth, level - 1) + x.perLevel * level) * early);
 }
 
 /** Ouro dropped por um inimigo da fase `stage`, com variação. */
@@ -169,7 +171,8 @@ export function computeHeroStats(
     critChance: Math.min(0.75, heroCritChance(h.baseCritChance, attributes.sorte) + (b.critChance ?? 0) / 100),
     critMult: h.baseCritMult + (b.critMult ?? 0) / 100,
     dodge: Math.min(0.4, h.baseDodge + attributes.agilidade * 0.002 + (b.dodge ?? 0) / 100),
-    attackSpeed: heroAttackSpeed(h.baseAttackInterval, (upgrades.attackSpeed ?? 0) * 2 + (b.attackSpeed ?? 0)),
+    attackSpeed: heroAttackSpeed(h.baseAttackInterval, (upgrades.attackSpeed ?? 0) * 2 + (b.attackSpeed ?? 0))
+      * (1 + attributes.agilidade * h.agiAttackSpeed),
     lifeSteal: b.lifeSteal ?? 0,
     goldFind: (upgrades.goldFind ?? 0) * 5 + (b.goldFind ?? 0) + BALANCE.prestige.perTokenPct * prestigeTokens,
     chestChance: (b.chestChance ?? 0) + (upgrades.chestChance ?? 0) * 0.25,

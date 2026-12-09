@@ -52,6 +52,14 @@ export const LOOT = {
     debugTrincaEpic: 0.7,
   },
 
+  /** SORTE (atributo + afixos/anéis): só muda as CHANCES, decididas ao abrir o baú.
+   *  - raridade: em toda faixa/baú, cada nível de raridade acima de comum tem o peso
+   *    multiplicado por (1 + sorte × rarityPerPoint)^nível (incomum ^1 … lendário ^4);
+   *  - trinca ("sorte sobre sorte"): no baú lendário, cada faixa depois da 1ª tem
+   *    chance sorte × trincaRepeatPerPoint (teto trincaRepeatCap) de repetir a cor da
+   *    faixa anterior; senão sorteia normalmente (o teto deixa espaço pra diferirem). */
+  luck: { rarityPerPoint: 0.003, trincaRepeatPerPoint: 0.003, trincaRepeatCap: 0.45 },
+
   /** afixos por raridade (0 a 4) */
   affixesByRarity: {
     common: 0,

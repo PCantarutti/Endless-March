@@ -68,13 +68,25 @@ export function rollChestRarity(
   return rng.weighted(cands, w);
 }
 
+/** Pesos de raridade com a sorte aplicada (cada nível de raridade pesa mais). */
+export function luckWeights(weights: Record<Rarity, number>, luck: number): Record<Rarity, number> {
+  if (!(luck > 0)) return weights;
+  const f = 1 + luck * LOOT.luck.rarityPerPoint;
+  return Object.fromEntries(RARITY_ORDER.map((r, i) => [r, (weights[r] ?? 0) * Math.pow(f, i)])) as Record<Rarity, number>;
+}
+
+/** Chance de uma faixa do baú lendário repetir a cor da faixa anterior (com teto). */
+export function trincaRepeatChance(luck: number): number {
+  return Math.min(LOOT.luck.trincaRepeatCap, Math.max(0, luck) * LOOT.luck.trincaRepeatPerPoint);
+}
+
 /** Trinca: as 3 faixas do lendário com a mesma raridade (o 4º item é o bônus). */
 export function isTrinca(items: readonly ItemInstance[]): boolean {
   return items.length >= 3 && items[0].rarity === items[1].rarity && items[1].rarity === items[2].rarity;
 }
 
 /** force: só dev — as 3 faixas do lendário nesta raridade (testar a trinca). */
-export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number, force?: Rarity): ItemInstance[] {
+export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number, force?: Rarity, luck = 0): ItemInstance[] {
   // faixa por fase: teto em rampa linear até nível 100 na fase 115, piso 10
   // níveis abaixo (config/loot.ts); cada item sorteia o seu
   const [ilvlMin, ilvlMax] = chestIlvlRange(stage);
@@ -84,8 +96,17 @@ export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number, force?: 
   if (kind === 'legendary') {
     // 1 item por faixa (armas / armaduras / relíquias), na ordem das faixas
     const L = LOOT.legendary;
+    const accepted = new Set(sets.flatMap((s) => s.rarities));
+    let prev: Rarity | null = null;
     for (const reel of L.reels) {
-      const rarity = force ?? rollChestRarity(rng, reel.rarityWeights, null, sets, true);
+      // sorte de trinca: chance de repetir a cor da faixa anterior, se esta faixa
+      // aceita essa raridade (a faixa 3 só repete épico/lendário). Sorteio extra só
+      // com sorte > 0 (sem sorte, a sequência do rng é a mesma de sempre).
+      const canRepeat: boolean = !force && prev !== null && luck > 0 && (reel.rarityWeights[prev] ?? 0) > 0
+        && (!accepted.size || accepted.has(prev));
+      const repeat: boolean = canRepeat && rng.next() < trincaRepeatChance(luck);
+      const rarity: Rarity = force ?? (repeat && prev ? prev : rollChestRarity(rng, luckWeights(reel.rarityWeights, luck), null, sets, true));
+      prev = rarity;
       items.push(generateItem(rng, {
         ilvl: rng.int(ilvlMin, ilvlMax), rarity, slot: reel.slots.length ? rng.pick(reel.slots) : null,
         affixBonus: L.affixBonus, favored, sets, setWeights,
@@ -102,7 +123,7 @@ export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number, force?: 
   }
   const table = LOOT.chest[kind];
   for (let i = 0; i < table.items; i++) {
-    const rarity = rollChestRarity(rng, table.rarityWeights, table.minRarity, sets);
+    const rarity = rollChestRarity(rng, luckWeights(table.rarityWeights, luck), table.minRarity, sets);
     items.push(generateItem(rng, {
       ilvl: rng.int(ilvlMin, ilvlMax),
       rarity,

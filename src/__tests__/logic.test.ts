@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Rng } from '../core/rng';
 import { GameCore, createNewGame } from '../core/GameCore';
 import { generateItem, itemPower } from '../core/items';
-import { ICONS, itemArtUrl } from '../ui/pixelIcons';
+import { ICONS, ICON_SIZE, itemArtUrl } from '../ui/pixelIcons';
 import { SETS } from '../data/sets';
 import { ITEM_BASES } from '../data/items';
 
@@ -54,7 +54,7 @@ describe('Melhorias de lógica', () => {
       }
     }
     for (const [name, rows] of Object.entries(ICONS)) {
-      const n = name.startsWith('i_') ? 32 : 12;
+      const n = ICON_SIZE[name] ?? (name.startsWith('i_') ? 32 : 12);
       expect(rows.length, name).toBe(n);
       for (const r of rows) expect(r.length, `${name}: "${r}"`).toBe(n);
     }

@@ -982,6 +982,7 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 .chest-overlay { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 35; }
 .chest-overlay.pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
 body.chest-hover { cursor: pointer; }
+body.chest-grab, body.chest-grab * { cursor: grabbing !important; }
 .chest-bar { position: fixed; z-index: 36; transform: translateX(-50%); display: flex; gap: 6px; }
 .chest-bar[hidden], .chest-bar button[hidden] { display: none; }
 .chest-bar b { font-weight: normal; opacity: 0.8; }
@@ -1056,3 +1057,28 @@ body.small-screen .devlab-chests { bottom: 52px; }
 .chest-fab-menu button[hidden] { display: none; }
 .chest-fab-menu b { font-weight: normal; opacity: 0.8; margin-left: auto; padding-left: 6px; }
 .chest-fab:hover .chest-fab-menu, .chest-fab.open .chest-fab-menu { display: flex; }
+
+/* botão de loop (farm), canto de cima à direita dentro da janela de combate */
+.loop-btn { position: fixed; z-index: 37; padding: 4px; }
+.loop-btn[hidden] { display: none; }
+.loop-btn img { filter: grayscale(1) brightness(0.8); }
+.loop-btn.on { background: var(--gold); --hi: #fff0a0; --sh: #a8741a; }
+.loop-btn.on img { filter: none; animation: loop-spin 1.2s steps(4) infinite; }
+@keyframes loop-spin { to { transform: rotate(360deg); } }
+.map-info-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.map-loop.on { background: var(--gold); --hi: #fff0a0; --sh: #a8741a; color: #2a1a00; }
+
+/* inventário: Ctrl+clique marca vários (ação em massa / arrastar pra cesta) */
+.item-cell.multi { outline: 2px solid var(--r-rare); outline-offset: -2px; filter: brightness(1.2); }
+.item-cell.multi::after {
+  content: '✓'; position: absolute; top: 1px; right: 3px; font-family: var(--title); font-size: 8px;
+  color: #fff; text-shadow: 1px 1px 0 var(--ol); pointer-events: none;
+}
+.multi-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.multi-bar b { font-family: var(--title); font-size: 9px; color: var(--r-rare); }
+.multi-bar button { padding: 6px 8px; font-size: 8px; }
+.drag-count {
+  position: absolute; right: -6px; bottom: -6px; min-width: 16px; padding: 2px 4px;
+  font-family: var(--title); font-size: 8px; color: #fff; background: var(--r-rare);
+  box-shadow: 0 0 0 2px var(--ol); text-align: center;
+}

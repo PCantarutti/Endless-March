@@ -90,13 +90,22 @@ export class ChestStage implements Stage {
     window.addEventListener('pointerdown', (e) => this.onPointer(e), true);
     window.addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / this.s, y: e.clientY / this.s };
+      this.pile.drag(e.clientX / this.s, e.clientY / this.s);
       document.body.classList.toggle('chest-hover', !!this.hit(e.clientX, e.clientY));
     });
     // roda do mouse: a grade da esteira rola (a página não)
     window.addEventListener('wheel', (e) => {
       if (this.anim?.wheel?.(e.deltaY, e.clientX / this.s, e.clientY / this.s)) e.preventDefault();
     }, { passive: false });
-    const stopHold = (): void => { clearTimeout(this.holdTimer); };
+    const stopHold = (): void => {
+      clearTimeout(this.holdTimer);
+      this.pile.release();
+      document.body.classList.remove('chest-grab');
+    };
+    // botão direito em cima de um baú: agarra (sem menu do navegador)
+    window.addEventListener('contextmenu', (e) => {
+      if (this.pile.holding || this.hit(e.clientX, e.clientY)) e.preventDefault();
+    });
     window.addEventListener('pointerup', stopHold);
     window.addEventListener('pointercancel', stopHold);
     // abrir em massa: comuns primeiro, raros no fim; lendários num lote próprio
@@ -211,6 +220,15 @@ export class ChestStage implements Stage {
 
   private onPointer(e: PointerEvent): void {
     if (document.querySelector('.modal-overlay:not([hidden])')) return; // modal aberto por cima
+    if (e.button === 2) {
+      const g = this.hit(e.clientX, e.clientY);
+      if (g && this.pile.grab(g.id, e.clientX / this.s, e.clientY / this.s)) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.body.classList.add('chest-grab');
+      }
+      return;
+    }
     const a = this.anim;
     if (a) {
       // durante a animação: clique acelera; no fim, fecha. Escurecida (raro+)
@@ -262,7 +280,7 @@ export class ChestStage implements Stage {
   /** Abre de verdade (core sorteia e aplica) e só então anima o resultado. */
   private open(p: PileHit): void {
     this.close(false);
-    const res = this.core.openChest(p.id, { deferDust: true });
+    const res = this.core.openChest(p.id, { deferDust: true, deferItems: true });
     if (!res.ok) {
       this.toast(res.reason === 'full' ? 'Inventário cheio — baú não abriu' : 'Baú não encontrado');
       return;
@@ -302,7 +320,7 @@ export class ChestStage implements Stage {
     for (const id of ids) {
       const kind = this.core.state.closedChests.find((c) => c.id === id)?.kind;
       if (!kind) continue;
-      const res = this.core.openChest(id, { deferDust: true });
+      const res = this.core.openChest(id, { deferDust: true, deferItems: true });
       if (!res.ok) {
         if (res.reason === 'full') { this.toast('Inventário cheio — o resto dos baús ficou fechado'); this.queue = []; break; }
         continue;
@@ -365,7 +383,9 @@ export class ChestStage implements Stage {
     const direct = a.info.filter((_, i) => !ids.has(a.items[i].id));
     if (direct.length) {
       this.core.claimDust(direct.reduce((n, i) => n + i.po, 0));
-      this.hud.bagArrive(a.items.filter((it) => !ids.has(it.id)).map((it) => it.id));
+      const arrived = a.items.filter((it) => !ids.has(it.id)).map((it) => it.id);
+      this.core.claimLoot(arrived); // itens só entram (e avisam) ao chegar na mochila
+      this.hud.bagArrive(arrived);
     }
     this.anim = null;
     this.fx.dimTarget = 0;
@@ -378,6 +398,7 @@ export class ChestStage implements Stage {
       f.t += dt;
       if (f.t < T) continue;
       this.core.claimDust(f.info.po);
+      this.core.claimLoot([f.item.id]);
       this.hud.bagArrive([f.item.id]);
       tone(1000 + rIdx(f.item) * 150, 0.05, 'square', 0.03);
       if (f.info.po) tone(1600, 0.04, 'triangle', 0.03, 0, 0.04);
@@ -476,9 +497,12 @@ export class ChestStage implements Stage {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.W, this.H);
     this.o.clearRect(0, 0, this.tx.width, this.tx.height);
+    // a pilha fica FORA do tremor de tela: o shake é da animação de abertura;
+    // aplicado na pilha, todos os baús pareciam quicar a cada impacto
+    this.shakeOff = [0, 0];
+    this.drawPile();
     this.shakeOff = this.fx.offset();
     c.translate(...this.shakeOff);
-    this.drawPile();
     if (this.fx.dim > 0) {
       c.fillStyle = `rgba(0,0,0,${this.fx.dim})`;
       c.fillRect(-10, -10, this.W + 20, this.H + 20);

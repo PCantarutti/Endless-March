@@ -79,6 +79,7 @@ const GameState = z.object({
     retryFromStart: z.boolean(),
     endlessBest: z.number().int().min(0),
     bestTimes: z.record(z.string(), z.number().min(0)).optional(),
+    loop: z.boolean().optional().catch(undefined),
   }),
   economy: z.object({
     gold: z.number().min(0),
@@ -100,6 +101,7 @@ const GameState = z.object({
     items: z.array(ItemInstance),
   }),
   closedChests: z.array(ChestInstance),
+  pendingLoot: z.array(ItemInstance).default([]),
   collection: z.array(z.string()).default([]),
   upgrades: z.record(z.string(), z.number()),
   automation: z.object({

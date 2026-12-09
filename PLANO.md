@@ -208,6 +208,9 @@ save no localStorage, sem backend.
 - [x] Tooltip único pro jogo todo (`src/ui/tooltip.ts`): todo `[data-tip]`/`[title]` no balão
       pixel; fora dos painéis, não pisca quando o modal re-renderiza com o combate
 - [x] Segurar "+" de atributo / comprar upgrade repete cada vez mais rápido (`HOLD` no modal)
+- [x] **Loop de fase (farm):** botão ↻ no canto de cima à direita da janela de combate e
+      "Repetir fase" no mapa; só em fase concluída. Ligado, ao concluir a fase o herói recomeça
+      a mesma (`progress.loop`, `GameCore.setLoop/canLoop/loopActive`)
 - Knobs: `src/config/chests.ts` (timings, cores, pó, pilha, fly) e `LOOT.legendary`
 - Dev: `dropChests(n, kind)`, `devTrinca()` (ou BAÚS → Trinca), `chestStage`, `chestSfx`
 
@@ -239,7 +242,7 @@ save no localStorage, sem backend.
 ## 5. Comandos e estado atual
 
 - `npm run dev` — servidor de desenvolvimento
-- `npm test` — vitest (**166 testes** passando)
+- `npm test` — vitest (**168 testes** passando)
 - `npm run build` — build estático em `dist/`
 - Saves no localStorage: `th_save`, backups `th_save_b1..b3`, órfão `th_save_corrupt`
 - `python tools/pwa/make_icons.py` — regera os ícones PWA (arte em texto no script)

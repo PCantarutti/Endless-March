@@ -29,6 +29,9 @@ export const BALANCE = {
     /** Curva do bônus de velocidade: (1 + bônus%)^curva. 1,5 → +100% = 2,8x, +300% = 8x
      *  (linear deixava +300% lento demais na tela). */
     moveSpeedCurve: 1.5,
+    /** agilidade: +velocidade de ataque por ponto, multiplicada DEPOIS do teto de 60%
+     *  (o upgrade Golpes Rápidos sozinho já chega no teto; assim a agilidade vale) */
+    agiAttackSpeed: 0.002,
     /** Teto do bônus somado de velocidade de movimento (agilidade + upgrade + itens), em %. */
     moveSpeedMaxPct: 300,
     /** Distância em px em que o herói para pra lutar. */
@@ -66,8 +69,14 @@ export const BALANCE = {
      *  A parcela linear pesa no começo (antes o herói chegava ao nível 5 ainda na
      *  1ª fase) e some no fim (o exponencial domina perto do nível 100). */
     base: 25,
-    growth: 1.21,
+    growth: 1.206,
     perLevel: 80,
+    /** começo mais lento: o custo é multiplicado por 1 + earlyMult até o nível
+     *  earlyPlateau e depois cai em linha reta até ×1 no earlyUntil. Meta medida
+     *  em simulação: nível 50 em ~24h e nível 100 em ~120h de jogo contínuo. */
+    earlyMult: 120,
+    earlyPlateau: 50,
+    earlyUntil: 70,
     /** nível máximo do herói */
     maxLevel: 100,
     /** pontos de atributo: 4 por nível até o 84 e 3 depois → 83×4 + 16×3 = 380,
@@ -92,7 +101,7 @@ export const BALANCE = {
     dmgGrowth: 1.04,
     /** a partir da fase do hpLateFrom o dano cresce mais rápido: a dificuldade do fim
      *  é sobreviver (golpes fortes), não matar esponjas de vida */
-    dmgGrowthLate: 1.0716,
+    dmgGrowthLate: 1.101,
   },
 
   /** Estrutura das fases */

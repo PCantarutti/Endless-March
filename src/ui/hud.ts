@@ -196,8 +196,8 @@ export class Hud {
             : `${icon('skull', 24)} Você morreu — recomeçando a fase`, 'death');
           dirty = true;
           break;
-        case 'chest.opened':
-          // só anuncia o que vale a pena (épico+)
+        case 'loot.arrived':
+          // só anuncia o que vale a pena (épico+), quando o item de fato chega
           for (const it of ev.items) {
             if (RARITY_ORDER.indexOf(it.rarity) >= RARITY_ORDER.indexOf('epic')) {
               this.toast(`${itemIcon(it, 32)} <span class="t-${it.rarity}">${itemName(it)}</span>`, 'loot');

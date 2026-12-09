@@ -29,9 +29,9 @@ const SLOT_GHOST: Record<Slot, string> = {
 
 const ATTRS: { key: AttributeKey; name: string; icon: string; hint: string }[] = [
   { key: 'forca', name: 'Força', icon: 'sword', hint: '+2 dano' },
-  { key: 'agilidade', name: 'Agilidade', icon: 'bolt', hint: '+esquiva, +vel. ataque/mov.' },
+  { key: 'agilidade', name: 'Agilidade', icon: 'bolt', hint: '+0,2% vel. ataque, +esquiva, +vel. mov.' },
   { key: 'vitalidade', name: 'Vitalidade', icon: 'heart', hint: '+12 vida, +1 armadura' },
-  { key: 'sorte', name: 'Sorte', icon: 'clover', hint: '+crítico, +sorte no loot' },
+  { key: 'sorte', name: 'Sorte', icon: 'clover', hint: '+crítico, +raridade e trinca nos baús' },
 ];
 
 const coin = (): string => icon('coin', 12);
@@ -142,6 +142,8 @@ export class InventoryModal {
   private extra: 'upgrades' | 'map' | null = null;
   private map!: StageMapModal;
   private selectedId: string | null = null;
+  /** Ctrl+clique: vários itens marcados (vender/desmanchar/arrastar pra cesta juntos) */
+  private multi = new Set<string>();
   private filterSlot = 'all';
   private filterRarity = 'all';
   private sortMode: SortMode = loadSort();
@@ -199,6 +201,7 @@ export class InventoryModal {
     this.basket.hidden = true;
     document.body.appendChild(this.basket);
     this.overlay.addEventListener('dblclick', (e) => this.onDblClick(e));
+    window.addEventListener('keydown', this.onKey, true); // antes do Esc/teclas globais
     this.overlay.addEventListener('change', (e) => this.onChange(e));
     this.overlay.addEventListener('mousemove', (e) => this.onMouseMove(e));
     this.overlay.addEventListener('mouseleave', () => this.hideTooltip());
@@ -234,6 +237,7 @@ export class InventoryModal {
     this.open = false;
     this.overlay.hidden = true;
     this.hideTooltip();
+    this.multi.clear();
   }
 
   isOpen(): boolean {
@@ -244,7 +248,7 @@ export class InventoryModal {
   onEvents(events: CoreEvent[]): void {
     if (!this.open) return;
     const interesting = events.some((e) =>
-      e.type.startsWith('item.') || e.type === 'chest.opened' || e.type === 'inventory.expanded'
+      e.type.startsWith('item.') || e.type === 'chest.opened' || e.type === 'loot.arrived' || e.type === 'inventory.expanded'
       || e.type === 'gold.gained' || e.type === 'upgrade.bought' || e.type === 'prestige.done');
     if (!interesting) return;
     if (this.canRender()) this.render();
@@ -383,7 +387,7 @@ export class InventoryModal {
 
     const cellHtml = (item: ItemInstance | null, i: number): string => {
       if (!item) return `<div class="item-cell empty" data-index="${i}"></div>`;
-      const sel = item.id === this.selectedId ? ' sel' : '';
+      const sel = (item.id === this.selectedId ? ' sel' : '') + (this.multi.has(item.id) ? ' multi' : '');
       return `<div class="item-cell r-${item.rarity}${sel}${item.locked ? ' locked' : ''}" data-id="${item.id}" data-index="${i}">
         ${glyphOf(item)}
         <span class="ilvl">${item.ilvl}</span>
@@ -498,8 +502,24 @@ export class InventoryModal {
   }
 
   private renderDetail(): string {
+    // itens marcados que saíram do inventário (vendidos/equipados) saem da seleção
+    const inInv = new Map(this.core.state.inventory.items.map((i) => [i.id, i]));
+    for (const id of this.multi) if (!inInv.has(id)) this.multi.delete(id);
+    if (this.multi.size) {
+      const sel = [...this.multi].map((id) => inInv.get(id)!), free = sel.filter((i) => !i.locked);
+      const gold = free.reduce((n, i) => n + sellValue(i.ilvl, i.rarity), 0);
+      const dust = free.reduce((n, i) => n + dismantleValue(i.ilvl, i.rarity), 0);
+      return `
+        <div class="multi-bar">
+          <b>${sel.length} selecionado${sel.length > 1 ? 's' : ''}</b>${sel.length > free.length ? ` <span class="dim">(${sel.length - free.length} travado${sel.length - free.length > 1 ? 's' : ''} fica${sel.length - free.length > 1 ? 'm' : ''})</span>` : ''}
+          <button data-act="multi-sell" class="gold" ${free.length ? '' : 'disabled'}>Vender ${coin()} ${formatNum(gold)}</button>
+          <button data-act="multi-dismantle" ${free.length ? '' : 'disabled'}>${icon('hammer', 12)} ${coin()}${formatNum(dust)}</button>
+          <button data-act="multi-clear" data-tip="Limpar a seleção (Esc)">X</button>
+        </div>
+        <span class="dim">Arraste um dos marcados até a cesta pra vender todos.</span>`;
+    }
     const item = this.core.state.inventory.items.find((i) => i.id === this.selectedId);
-    if (!item) return '<span class="dim">Clique num item para ver ações · duplo clique equipa · clique no equipado para tirar.</span>';
+    if (!item) return '<span class="dim">Clique: ações · Duplo clique ou Shift+clique: equipa · Ctrl+clique: marca vários (Ctrl+A: todos) · Alt+clique: trava · clique no equipado pra tirar.</span>';
     const power = itemPower(item);
     return `
       <div class="detail-item r-${item.rarity}">
@@ -620,7 +640,21 @@ export class InventoryModal {
     const dollSlot = target.closest('.doll-slot') as HTMLElement | null;
 
     if (cell) {
-      this.selectedId = cell.dataset.id ?? null;
+      const id = cell.dataset.id;
+      const me = e as MouseEvent;
+      if (!id) return;
+      if (me.shiftKey) { // equipa rápido
+        if (!this.core.equipItem(id)) this.toast('Esse item não pode ser equipado');
+        this.selectedId = null; this.multi.delete(id);
+      } else if (me.ctrlKey || me.metaKey) { // marca/desmarca pra ação em massa
+        if (this.multi.has(id)) this.multi.delete(id); else this.multi.add(id);
+        this.selectedId = null;
+      } else if (me.altKey) { // trava/destrava
+        this.core.toggleLock(id);
+      } else {
+        this.selectedId = id;
+        this.multi.clear();
+      }
       this.render();
       return;
     }
@@ -678,6 +712,16 @@ export class InventoryModal {
       case 'autoequip': this.core.setAutoEquip(actEl.dataset.value === 'on'); this.render(); break;
       case 'autoopen': this.core.setAutoOpenChests(actEl.dataset.value === 'on'); this.render(); break;
       case 'autosell': this.core.setAutoSellBelow(actEl.dataset.value as Rarity | 'none' | 'all'); this.render(); break;
+      case 'multi-sell': this.sellMulti(); break;
+      case 'multi-dismantle': {
+        let gold = 0;
+        for (const mid of this.multi) gold += this.core.dismantleItem(mid);
+        this.multi.clear();
+        if (gold) this.toast(`Desmanchados por ${formatNum(gold)} de ouro`);
+        this.render();
+        break;
+      }
+      case 'multi-clear': this.multi.clear(); this.render(); break;
       default: break;
     }
   }
@@ -888,10 +932,14 @@ export class InventoryModal {
       }
     }
     // cesta de venda logo abaixo do painel do Herói, alinhada à direita
-    const sellable = !fromSlot && !item.locked;
+    // arrastando um dos marcados: leva o grupo (a cesta vende todos os destravados)
+    const group = !fromSlot && this.multi.has(item.id) && this.multi.size > 1 ? this.groupItems() : null;
+    if (group) ghost.insertAdjacentHTML('beforeend', `<span class="drag-count">${this.multi.size}</span>`);
+    const sellable = group ? group.length > 0 : !fromSlot && !item.locked;
+    const price = group ? group.reduce((n, i) => n + sellValue(i.ilvl, i.rarity), 0) : sellValue(item.ilvl, item.rarity);
     this.basket.className = `sell-basket${sellable ? '' : ' locked'}`;
-    this.basket.innerHTML = `<span class="sb-icon">${icon('basket', 60)}</span><span class="sb-label">${fromSlot ? 'Equipado' : item.locked ? 'Travado' : 'Vender'}</span>`
-      + (sellable ? `<span class="sb-price">${coin()} ${formatNum(sellValue(item.ilvl, item.rarity))}</span>` : '');
+    this.basket.innerHTML = `<span class="sb-icon">${icon('basket', 60)}</span><span class="sb-label">${fromSlot ? 'Equipado' : group ? `Vender ${group.length}` : item.locked ? 'Travado' : 'Vender'}</span>`
+      + (sellable ? `<span class="sb-price">${coin()} ${formatNum(price)}</span>` : '');
     const inv = this.overlay.querySelector('.modal-panel.inv')!.getBoundingClientRect();
     this.basket.hidden = false;
     const bw = this.basket.offsetWidth, bh = this.basket.offsetHeight;
@@ -908,7 +956,10 @@ export class InventoryModal {
     const hit = document.elementFromPoint(x, y) as HTMLElement | null;
     if (!hit) return null;
     const basket = hit.closest<HTMLElement>('.sell-basket');
-    if (basket) return { el: basket, ok: !d.fromSlot && !d.item.locked };
+    if (basket) {
+      const group = !d.fromSlot && this.multi.has(d.item.id) && this.multi.size > 1;
+      return { el: basket, ok: group ? this.groupItems().length > 0 : !d.fromSlot && !d.item.locked };
+    }
     const slot = hit.closest<HTMLElement>('.doll-slot');
     if (slot && this.overlay.contains(slot)) {
       return { el: slot, ok: !d.fromSlot && acceptableSlots(d.item).includes(slot.dataset.slot as Slot) };
@@ -949,7 +1000,9 @@ export class InventoryModal {
       else if (d.fromSlot) this.toast('Inventário cheio!');
       return;
     }
-    if (z.el.classList.contains('sell-basket')) {
+    if (z.el.classList.contains('sell-basket') && this.multi.has(d.item.id) && this.multi.size > 1) {
+      this.sellMulti();
+    } else if (z.el.classList.contains('sell-basket')) {
       const gold = this.core.sellItem(d.item.id);
       if (this.selectedId === d.item.id) this.selectedId = null;
       if (gold) this.toast(`Vendido por ${formatNum(gold)} de ouro`);
@@ -977,6 +1030,37 @@ export class InventoryModal {
       localStorage.setItem(POS_KEY, JSON.stringify(this.pos));
     }
   }
+
+  /** Marcados que podem ser vendidos (destravados e ainda no inventário). */
+  private groupItems(): ItemInstance[] {
+    return this.core.state.inventory.items.filter((i) => this.multi.has(i.id) && !i.locked);
+  }
+
+  private sellMulti(): void {
+    let gold = 0, n = 0;
+    for (const it of this.groupItems()) { gold += this.core.sellItem(it.id); n++; }
+    this.multi.clear();
+    this.selectedId = null;
+    if (n) this.toast(`${n} vendido${n > 1 ? 's' : ''} por ${formatNum(gold)} de ouro`);
+    this.render();
+  }
+
+  /** Ctrl+A: marca todos os itens à vista (respeita os filtros). Esc: limpa. */
+  private onKey = (e: KeyboardEvent): void => {
+    if (!this.open) return;
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      for (const el of this.overlay.querySelectorAll<HTMLElement>('.inv-grid .item-cell[data-id]')) this.multi.add(el.dataset.id!);
+      this.selectedId = null;
+      this.render();
+    } else if (e.key === 'Escape' && this.multi.size) {
+      e.stopImmediatePropagation(); // 1º Esc limpa a seleção; o próximo fecha o modal
+      this.multi.clear();
+      this.render();
+    }
+  };
 
   private toast(msg: string): void {
     const el = document.createElement('div');

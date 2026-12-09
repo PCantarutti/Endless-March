@@ -52,16 +52,11 @@ export const CHEST_FX = {
     spin: 0.3,
     /** velocidade de impacto (px por passo) que levanta poeira e faz baque */
     thudSpeed: 3,
-    /** quique depois de pousar (a 1ª queda usa restitution) */
-    settledBounce: 0,
-    /** passos (16ms) quase parado até dormir; o padrão do matter é 60 */
-    sleepFrames: 20,
-    /** acordado há mais que isto (s) e mais lento que settleSpeed → dorme (corta a cadeia) */
-    settleTime: 0.8, settleSpeed: 1.2,
-    /** baú aberto: acorda os vizinhos até esta distância (× largura do baú) acima/ao lado */
-    wakeRadius: 1.6,
     /** pulinho do baú clicado (px por passo) */
     hop: 3,
+    /** botão direito agarra o baú: fração da distância ao mouse percorrida por
+     *  passo e velocidade máxima (px por passo) — mais alto = mais pancada */
+    grabPull: 0.35, grabMax: 18,
     /** durante uma abertura, baús em cima da janela ficam com este brilho (0..1) */
     focusDim: 0.35,
     /** tempo da transição do escurecimento (s) */

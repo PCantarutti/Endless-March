@@ -124,6 +124,9 @@ export interface ProgressState {
   endlessBest: number;
   /** melhor tempo (s de jogo) por fase; opcional = saves antigos valem sem migração */
   bestTimes?: Record<string, number>;
+  /** fase em loop (farm): ao concluir, recomeça a mesma fase em vez de avançar.
+   *  Só vale em fase já concluída. Opcional = saves antigos valem sem migração */
+  loop?: boolean;
 }
 
 export interface EconomyState {
@@ -166,6 +169,9 @@ export interface GameState {
   equipment: Record<Slot, ItemInstance | null>;
   inventory: { capacity: number; items: ItemInstance[] };
   closedChests: ChestInstance[];
+  /** itens de baús já abertos que ainda estão na animação (entram ao chegar na
+   *  mochila; ao carregar o jogo, entram direto). Reservam espaço no inventário. */
+  pendingLoot: ItemInstance[];
   /** coleção: chaves `base|raridade` já obtidas */
   collection: string[];
   upgrades: Record<string, number>;

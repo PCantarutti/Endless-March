@@ -45,7 +45,9 @@ heart: [
 
 ### Regras de tamanho (obrigatórias)
 
-- **Ícones de UI: exatamente 12x12.**
+- **Ícones de UI: exatamente 12x12.** Exceção só com entrada em `ICON_SIZE`
+  (`pixelIcons.ts`): hoje só o `loop` (24x24), a referência do Pedro, cujas setas
+  somem em 12x12.
 - **Ícones de item (`i_*`): 32x32**, gerados por receita (seção 4.2). Não se
   digita a grade de 32 à mão.
 - O teste em `logic.test.ts` exige 12x12 na UI, 32x32 nos itens e que todo item

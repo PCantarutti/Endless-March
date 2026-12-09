@@ -19,8 +19,40 @@ export const PALETTE: Record<string, string> = {
   ...ITEM_PALETTE,
 };
 
+/** Ícones de UI fora do padrão 12x12 (exceção documentada no PIXEL_ART.md). */
+export const ICON_SIZE: Record<string, number> = { loop: 24 };
+
 export const ICONS: Record<string, string[]> = {
   ...ITEM_ICONS,
+  // loop (24x24, exceção em ICON_SIZE): a pixel art de referência do Pedro (duas
+  // setas curvas formando um círculo), reduzida da imagem original. Em 12x12 as
+  // setas somem, por isso fica em 24.
+  loop: [
+    '............k...........',
+    '...........kyk..........',
+    '.........kkkyyk.........',
+    '.......kkyyyyyyk........',
+    '......kyyyyyyyyykkk.....',
+    '.....kyyyyyyyyykkyyk....',
+    '....kyyyykkkyykkyyyyk...',
+    '...kyyyyk..kyk..kyyyk...',
+    '...kyyyk....k....kyyyk..',
+    '..kyyyk..........kyyyk..',
+    '..kyyyk...........kyyk..',
+    '..kyyyk...........kyyk..',
+    '..kyyyk..........kyyyk..',
+    '..kyyyk..........kyyyk..',
+    '..kyyyk..........kyyyk..',
+    '..kyyyk....k.....kyyk...',
+    '...kyyyk..kyk...kyyyk...',
+    '...kyyyykkyyykkkyyyk....',
+    '....kyyykyyyyyyyyyyk....',
+    '.....kkkyyyyyyyyyyk.....',
+    '........kyyyyyyykk......',
+    '.........kyyykkk........',
+    '..........kyk...........',
+    '...........k............',
+  ],
   // pó: montinho lilás com brilhos
   dust: [
     '............', '.....w......', '....kvk.....', '...kvpvk..w.', '....kpk..kvk', '.w...k....k.',
