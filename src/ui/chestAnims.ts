@@ -68,6 +68,7 @@ export const rCol = (it: { rarity: Rarity }): string => CHEST_RARITY[rIdx(it)].c
 
 /** Selo: "NOVO!" amarelo piscando ou "+X PÓ" lilás. */
 export function badge(s: Stage, info: ChestItemInfo, x: number, y: number, t: number, size = 3.5): void {
+  if (!info.novo && info.po <= 0) return; // sem selo (baús do roguelike)
   if (info.novo) { if (Math.floor(t * 6) % 4) s.txt('NOVO!', x, y, size, '#ffe040'); }
   else s.txt(`+${info.po} PÓ`, x, y, size, '#c8a0ff');
 }

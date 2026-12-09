@@ -503,7 +503,7 @@ export class BattleScene extends Phaser.Scene {
               timeScale: this.core.getStats().attackSpeed,
               onImpact: () => {
                 this.vfx.slash(this.heroView.sprite.x + 34, GROUND_Y - 34);
-                playSfx('sfx.swing');
+                playSfx('sfx.sword'); // cavaleiro ataca de espada
                 this.vfx.impact(this.heroView.sprite.x + 44, GROUND_Y - 30);
               },
             });
@@ -543,6 +543,7 @@ export class BattleScene extends Phaser.Scene {
                   }
                   const p = this.heroView.bodyPoint(0.55, 0.2);
                   this.vfx.impact(p.x, p.y);
+                  if (def?.weapon === 'sword' || def?.weapon === 'dagger') playSfx(`sfx.${def.weapon}`); // arma do monstro (dados)
                   if (def?.attack === 'aoe') {
                     this.vfx.wave(this.heroView.sprite.x, GROUND_Y);
                     this.vfx.play('vfx.aoe', this.heroView.sprite.x, GROUND_Y - 20);
@@ -559,6 +560,7 @@ export class BattleScene extends Phaser.Scene {
           if (ev.target === 'hero') {
             if (ev.kind === 'dodge') {
               floatText(this, this.heroView.sprite.x, GROUND_Y - 60, '0', 'dodge');
+              playSfx('sfx.dodge');
             } else if (ev.kind === 'heal') {
               floatText(this, this.heroView.sprite.x, GROUND_Y - 60, String(ev.amount), 'heal');
             } else {
@@ -579,6 +581,7 @@ export class BattleScene extends Phaser.Scene {
             if (view && !view.isDead()) {
               if (ev.kind === 'dodge') {
                 floatText(this, view.sprite.x, GROUND_Y - 50, '0', 'dodge');
+                playSfx('sfx.dodge');
               } else {
                 view.play('hit');
                 floatText(this, view.sprite.x, GROUND_Y - 50, String(ev.amount), ev.kind, ev.kind === 'crit');
@@ -640,6 +643,8 @@ export class BattleScene extends Phaser.Scene {
           const p = ev.effect === 'stun' ? who.bodyPoint(1.05) : who.bodyPoint(0.5);
           if (pop[ev.effect]) this.vfx.impact(p.x, p.y, pop[ev.effect], 1.2);
           else if (map[ev.effect]) this.vfx.play(map[ev.effect], p.x, p.y);
+          // som do status pegando (buffDamage = Fúria, que já toca o próprio som)
+          if (ev.effect !== 'buffDamage') playSfx(`sfx.st.${ev.effect}`);
           break;
         }
         case 'hero.leveledUp': {
@@ -651,6 +656,14 @@ export class BattleScene extends Phaser.Scene {
         case 'chest.dropped': {
           this.vfx.play('vfx.chest', this.heroView.sprite.x + 30, GROUND_Y - 20);
           playSfx('sfx.chest');
+          break;
+        }
+        case 'reaction': {
+          const view = this.enemyViews.get(ev.uid);
+          if (view && !view.isDead()) {
+            floatText(this, view.sprite.x, GROUND_Y - view.bodyHeight() - 30, ev.name, 'crit', true);
+            this.vfx.ring(view.sprite.x, GROUND_Y - 20, ev.color);
+          }
           break;
         }
         case 'boss.special': {
@@ -685,8 +698,11 @@ export class BattleScene extends Phaser.Scene {
           this.exiting = false;
           if (!this.core.inLab()) {
             const stage = ev.stage;
-            const card = (): void => this.transition.showCard(stageBiomeName(stage),
-              stageLabel(stage) + (this.core.getStageDef().isBoss ? ' · CHEFÃO' : ''), this.core.bestTime(stage));
+            const custom = this.core.hooks?.card(); // modo Roguelike: letreiro próprio
+            const card = (): void => (custom
+              ? this.transition.showCard(custom.title, custom.sub, undefined)
+              : this.transition.showCard(stageBiomeName(stage),
+                stageLabel(stage) + (this.core.getStageDef().isBoss ? ' · CHEFÃO' : ''), this.core.bestTime(stage)));
             const wait = this.deathUntil - this.time.now;
             if (wait > 0) {
               // renasceu ainda com a tela de morte: o letreiro vem quando ela some

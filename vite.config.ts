@@ -1,6 +1,7 @@
 import { defineConfig, normalizePath, type Plugin } from 'vite';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { spriteFix } from './tools/pixelfix/vitePlugin';
 
 /**
  * Só no `npm run dev`: as telas de dev (items.html, monsters.html) fazem POST
@@ -46,5 +47,6 @@ export default defineConfig({
       (d) => Array.isArray(d.bases) && Array.isArray(d.sets) && isObj(d.art)),
     jsonWriter('monster-data', 'src/data/monsterData.json',
       (d) => ['scale', 'stats', 'spawn', 'bosses', 'elites', 'eliteScale', 'waves', 'sprite', 'summon', 'specials', 'specialMult'].every((k) => isObj(d[k]))),
+    spriteFix(), // ajuste de sprite (reconstrução da pixel art) nas telas de dev
   ],
 });

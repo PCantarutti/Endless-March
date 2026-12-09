@@ -6,6 +6,7 @@
 import { formatNum } from './hud';
 import type { OfflineSummary } from '../core/offline';
 import { icon, chestIcon } from './pixelIcons';
+import { closeOverlay } from './modalFx';
 
 export interface WelcomeInfo {
   corruptMsg?: string | null;
@@ -64,6 +65,7 @@ export function showWelcomeModal(info: WelcomeInfo): void {
 }
 
 export function hideWelcomeModal(): void {
-  overlay?.remove();
+  const el = overlay;
   overlay = null;
+  if (el) closeOverlay(el, () => el.remove());
 }

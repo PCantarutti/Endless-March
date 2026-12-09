@@ -12,6 +12,7 @@ import { downloadSave, readSaveFile, summarizeSave } from '../save/io';
 import type { SaveData } from '../save/schema';
 import { icon } from './pixelIcons';
 import { AUDIO_CHANNELS, getVolume, playSfx, setMuted, setVolume, tone } from './audio';
+import { openOverlay, closeOverlay } from './modalFx';
 
 export interface SettingsCallbacks {
   onImport(data: SaveData): void;
@@ -52,13 +53,13 @@ export class SettingsModal {
   show(): void {
     this.open = true;
     this.pendingImport = null;
-    this.overlay.hidden = false;
+    openOverlay(this.overlay);
     this.render();
   }
 
   close(): void {
     this.open = false;
-    this.overlay.hidden = true;
+    closeOverlay(this.overlay);
   }
 
   isOpen(): boolean {

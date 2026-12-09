@@ -18,6 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import monsters from './monsters.json';
+import heroes from './heroes.json';
 import { MONSTER_DATA } from '../data/monsterData';
 
 export type AnimName ='idle' | 'walk' | 'attack' | 'cast' | 'hit' | 'death' | (string & {});
@@ -73,6 +74,10 @@ export interface CharacterDef {
   image?: string;
   /** área de hitbox em px (alinhada ao anchor) */
   hitbox: { w: number; h: number };
+  /** px da textura por unidade de arte (padrão 1). As spritesheets reconstruídas
+   *  (tools/pixelfix) saem com 2: 1 px do jogo na escala 2. scale, hitbox e offsets
+   *  continuam em unidades de arte; a view desenha a textura com scale / res. */
+  res?: number;
   /** corpo ajustado na tela de dev: substitui a hitbox (spritesheet) ou o
    *  tamanho da textura (arte estática) na barra de vida e na distância */
   body?: { w: number; h: number };
@@ -154,38 +159,40 @@ export function enemyChar(tint: string, w: number, h: number, boss = false): Cha
   };
 }
 
-// Golem: public/assets/enemy_rock_golem.png, 8 frames 128x144 (corpo ~72x96,
-// pés na última linha). 0-3 andando, 4-7 golpe no chão (ergue, desce,
-// impacto, guarda). Gerada por tools/golem/build.py. Arte olha p/ direita.
-function golemChar(scale: number): CharacterDef {
-  return {
-    source: { kind: 'spritesheet', file: 'assets/enemy_rock_golem.png', frameWidth: 128, frameHeight: 144 },
-    anchor: { x: 0.5, y: 1 },
-    scale,
-    hitbox: { w: 72, h: 96 },
-    animations: {
-      idle: { frames: [7], fps: 4, loop: true },
-      walk: { frames: [0, 1, 2, 3], fps: 7, loop: true },
-      // frames repetidos = segura a pose (ergue longo, desce rápido, impacto longo)
-      attack: { frames: [4, 4, 4, 5, 5, 6, 6, 6, 7, 7], fps: 7, loop: false, hitFrame: 5, returnTo: 'idle' },
-      hit: { frames: [7], fps: 10, loop: false, returnTo: 'idle' },
-      death: { frames: [6], fps: 4, loop: false },
-    },
-  };
-}
+// Golem de Pedra: arte própria (tools/golem, recortada e reconstruída pelo build dos
+// monstros), 8 frames: 0-3 andando, 4-7 golpe no chão (ergue, desce, impacto,
+// guarda), sem quadro parado. Mesma pasta e mesmo monsters.json dos outros.
+const GOLEM_ANIMS: Partial<Record<AnimName, AnimDef>> = {
+  idle: { frames: [7], fps: 4, loop: true },
+  walk: { frames: [0, 1, 2, 3], fps: 7, loop: true },
+  // frames repetidos = segura a pose (ergue longo, desce rápido, impacto longo)
+  attack: { frames: [4, 4, 4, 5, 5, 6, 6, 6, 7, 7], fps: 7, loop: false, hitFrame: 5, returnTo: 'idle' },
+  hit: { frames: [7], fps: 10, loop: false, returnTo: 'idle' },
+  death: { frames: [6], fps: 4, loop: false },
+};
+/** monstros com quadros fora do padrão de 9 (arte própria) */
+const CUSTOM_ANIMS: Record<string, Partial<Record<AnimName, AnimDef>>> = { rock_golem: GOLEM_ANIMS };
+
+// Heróis: public/assets/heroes/<id>.png (+ <id>_portrait.png), dados em heroes.json
+// (gerados pelo build de cada herói, ex.: tools/knight/build_v2.py; tela de dev heroes.html).
+export interface HeroMeta { fw: number; fh: number; res: number; portrait: { w: number; h: number } }
+export const HEROES = heroes as Record<string, HeroMeta>;
+export const heroSheetUrl = (id: string): string => `assets/heroes/${id}.png`;
+export const heroPortraitUrl = (id: string): string => `assets/heroes/${id}_portrait.png`;
 
 // Monstros: public/assets/monsters/<id>.png, 9 frames (0-3 andando, 4-7 atacando:
 // prepara, golpe, impacto, volta; 8 parado), arte olhando p/ direita, pés na última linha.
 // Gerados por tools/monsters/build.py, que também escreve monsters.json.
-interface MonsterMeta { fw: number; fh: number; hitbox: { w: number; h: number }; attackFps: number }
+interface MonsterMeta { fw: number; fh: number; res?: number; hitbox: { w: number; h: number }; attackFps: number }
 
 function monsterChar(id: string, m: MonsterMeta): CharacterDef {
   return {
     source: { kind: 'spritesheet', file: `assets/monsters/${id}.png`, frameWidth: m.fw, frameHeight: m.fh },
     anchor: { x: 0.5, y: 1 },
     scale: 2, // mesma densidade de pixel do cavaleiro (inteira: 1.5 deixava pixels desiguais)
+    res: m.res,
     hitbox: m.hitbox,
-    animations: {
+    animations: CUSTOM_ANIMS[id] ?? {
       idle: { frames: [8], fps: 4, loop: true },
       walk: { frames: [0, 1, 2, 3], fps: 7, loop: true },
       // frames repetidos seguram a pose; attackFps (do build) faz o golpe caber no intervalo de ataque
@@ -202,13 +209,13 @@ export const manifest: AssetManifest = {
   version: 1,
 
   characters: {
-    // Cavaleiro v2: public/assets/hero_knight_v2.png, 20 frames 70x55, pés na última
-    // linha. Gerada por tools/knight/build_v2.py (parado C, andar B, ataques A/B, morte B).
-    // A versão anterior (hero_knight.png, 33 frames 96x112, tools/knight/build.py) fica no repo.
+    // Cavaleiro: public/assets/heroes/knight.png, 20 frames (tamanho e res em heroes.json),
+    // pés na última linha. Gerada por tools/knight/build_v2.py (parado C, andar B, ataques A/B, morte B).
     'hero.knight': {
-      source: { kind: 'spritesheet', file: 'assets/hero_knight_v2.png', frameWidth: 70, frameHeight: 55 },
+      source: { kind: 'spritesheet', file: heroSheetUrl('knight'), frameWidth: HEROES.knight.fw, frameHeight: HEROES.knight.fh },
       anchor: { x: 0.5, y: 1 },
       scale: 2,
+      res: HEROES.knight.res,
       // largura/altura do CORPO (não do frame): usada p/ barra de HP e distância de combate
       hitbox: { w: 42, h: 54 },
       animations: {
@@ -232,7 +239,6 @@ export const manifest: AssetManifest = {
     'enemy.cave_bat': enemyChar('#6b5b8a', 20, 14),
     'enemy.skeleton': enemyChar('#e8e4d0', 24, 34),
     'enemy.cave_spider': enemyChar('#3d2f4d', 26, 16),
-    'enemy.rock_golem': golemChar(1),
     'enemy.dark_acolyte': enemyChar('#4a3b6b', 24, 34),
     'enemy.sand_scorpion': enemyChar('#d4a24e', 28, 16),
     'enemy.mummy': enemyChar('#cfc39a', 26, 36),

@@ -14,7 +14,7 @@ import '@fontsource/press-start-2p';
 import './itemEditor.css';
 import './monsterEditor.css';
 import { MONSTER_DATA as data, eliteKey, SUMMON_DEFAULT, type SpriteTune, type SummonRule } from '../data/monsterData';
-import { ENEMIES, BASE_STATS, type EnemyDef, type EditableStat } from '../data/enemies';
+import { ENEMIES, BASE_STATS, type EnemyDef, type EditableStat, type Weapon } from '../data/enemies';
 import { BIOMES, BASE_POOLS, BASE_BOSSES, applyMonsterSpawns } from '../data/biomes';
 import { manifest, BASE_SCALE, eliteScale, applySpriteTune } from '../assets/manifest';
 import { getStageDef, stageLabel, waveCountFor, firstStageOfBiome, STAGES_PER_BIOME, STANDARD_TOTAL } from '../core/stageGen';
@@ -28,6 +28,8 @@ import { SaveManager } from '../save/save';
 import { createGame } from '../game/Game';
 import { setMuted } from '../ui/audio';
 import { thumb } from '../ui/devLabPanel';
+import { spriteFixEvent, spriteFixHtml } from './spriteFix';
+import monsterSheets from '../assets/monsters.json';
 
 type Role = 'normal' | 'elite' | 'boss';
 type View = 'monsters' | 'chiefs' | 'stages' | 'curve' | 'specials';
@@ -38,6 +40,15 @@ const SPECIALS: [BossSpecial, string][] = [
   ['plague', 'Praga'], ['inferno', 'Chuva de Fogo'], ['frostNova', 'Nevasca'], ['enrage', 'Fúria'],
   ['iceRain', 'Chuva de Gelo'], ['meteor', 'Meteoro'], ['acidRain', 'Chuva Ácida'], ['lightning', 'Relâmpago'],
 ];
+/** botões "No cavaleiro" da prévia: aplica o efeito pra ver e ouvir */
+const HERO_FX: [kind: 'poison' | 'bleed' | 'burn' | 'chill' | 'stun' | 'shield' | 'heroShield' | 'dodge', label: string, title: string][] = [
+  ['poison', 'Veneno', 'aplica veneno no cavaleiro'], ['bleed', 'Sangramento', 'aplica sangramento no cavaleiro'],
+  ['burn', 'Queimadura', 'aplica queimadura no cavaleiro'], ['chill', 'Congelar', 'aplica congelamento no cavaleiro'],
+  ['stun', 'Atordoar', 'atordoa o cavaleiro'], ['dodge', 'Esquiva', 'o cavaleiro esquiva de um golpe'],
+  ['heroShield', 'Escudo', 'bolha de escudo no cavaleiro (só visual: no jogo o escudo é de monstro)'],
+  ['shield', 'Escudo no monstro', 'escudo no 1º monstro em campo'],
+];
+const WEAPON_NAMES: Record<Weapon, string> = { blunt: 'pancada', sword: 'espada', dagger: 'adaga' };
 const ROLE_NAMES: Record<Role, string> = { normal: 'normal', elite: 'mini-chefe', boss: 'chefão' };
 
 const all = (): EnemyDef[] => Object.values(ENEMIES);
@@ -421,6 +432,7 @@ function detailHtml(): string {
   const hits = appearances(e.id);
   const ref = ui.refStage ?? hits[0]?.stage ?? 1;
   const es = eliteScale(e.spriteId);
+  const sheetId = e.spriteId.replace(/^enemy\./, ''); // public/assets/monsters/<id>.png
 
   const where = e.boss
     ? `<div class="dim">Chefão da 15ª fase de cada bioma marcado. Para tirar de um bioma, marque outro chefão nele (ou escolha o chefe em "Chefes de fase").</div>
@@ -479,6 +491,7 @@ function detailHtml(): string {
       ${fld('dodge', 'Esquiva %', num('data-stat="dodge" data-pct', +(e.dodge * 100).toFixed(1), 0, 95, 1), `${b.dodge * 100}`)}
       ${fld('critChance', 'Crítico %', num('data-stat="critChance" data-pct', +(e.critChance * 100).toFixed(1), 0, 100, 1), `${b.critChance * 100}`)}
       ${fld('attack', 'Tipo de ataque', `<select data-stat="attack">${ATTACKS.map((a) => opt(a, a, e.attack)).join('')}</select>`, b.attack)}
+      ${fld('weapon', 'Som do golpe', `<select data-stat="weapon">${(['blunt', 'sword', 'dagger'] as const).map((w) => opt(w, WEAPON_NAMES[w], e.weapon ?? 'blunt')).join('')}</select>`, WEAPON_NAMES[b.weapon ?? 'blunt'])}
       ${fld('ranged', 'Distância', `<span class="ck"><input type="checkbox" data-stat="ranged" ${e.ranged ? 'checked' : ''}> ataca de longe</span>`, b.ranged ? 'sim' : 'não')}
     </div>
 
@@ -512,6 +525,9 @@ function detailHtml(): string {
     <div class="dim">Corpo na tela: ${Math.round(bodyW * sc)}×${Math.round(bodyH * sc)} px
       (herói: ${Math.round(hero.hitbox.w * (hero.scale ?? 1))}×${Math.round(hero.hitbox.h * (hero.scale ?? 1))})</div>
     `)}
+
+    ${sheetId in monsterSheets ? fold('pixel', 'Reconstruir sprite', `${(monsterSheets as Record<string, { res?: number }>)[sheetId].res ? 'reconstruído' : 'original'}`,
+      spriteFixHtml('monster', sheetId)) : ''}
 
     ${fold('where', 'Onde aparece', mine.length ? mine.map(biomeName).join(', ') : '<span class="bad">nenhum bioma</span>', where)}
     <h4>Fases e ondas (1ª volta) <span class="dim">· ${hits.length} fases · clique p/ ver a onda na prévia · ♦ mini-chefe ★ chefão</span></h4>
@@ -662,6 +678,9 @@ function previewControlsHtml(): string {
     <div class="grp toggles">
       ${tog('enemiesAttack', 'Monstros atacam')}${tog('heroAttacks', 'Herói ataca')}${tog('walkIn', 'Entrar andando')}${tog('summons', 'Invocações')}${tog('sound', 'Som')}
     </div>
+    <div class="grp hfx"><span class="glabel">No cavaleiro</span>
+      ${HERO_FX.map(([k, n, t]) => `<button data-hfx="${k}" title="${t}">${n}</button>`).join('')}
+    </div>
     ${sp.length ? `<div class="grp fire"><span class="glabel">Disparar</span>${sp.map((k) => `<button data-fire="${k}">${SPECIALS.find(([x]) => x === k)?.[1] ?? k}</button>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -671,7 +690,7 @@ const root = document.getElementById('editor')!;
 root.innerHTML = `<header class="top">
     <h1>Monstros <span class="dim">(dev)</span></h1>
     <span id="status" class="status">${import.meta.env.DEV ? 'pronto' : 'só funciona no npm run dev'}</span>
-    <nav class="links"><a href="./items.html">Itens</a><a href="./index.html">Voltar ao jogo</a></nav>
+    <nav class="links"><a href="./items.html">Itens</a><a href="./heroes.html">Heróis</a><a href="./index.html">Voltar ao jogo</a></nav>
   </header>
   <main class="body">
     <div class="mtop">
@@ -761,8 +780,10 @@ root.addEventListener('input', (ev) => {
   }
 });
 
+document.addEventListener('spritefix:update', () => render());
 root.addEventListener('change', (ev) => {
   const el = ev.target as HTMLInputElement | HTMLSelectElement;
+  if (spriteFixEvent(el, render)) return;
   const chk = (el as HTMLInputElement).checked;
   const e = ENEMIES[ui.sel];
   if (el.dataset.f === 'biome') { ui.biome = el.value; refreshCards(); return; }
@@ -811,7 +832,7 @@ root.addEventListener('change', (ev) => {
   if (!e) return;
   if (el.dataset.stat) {
     const k = el.dataset.stat as EditableStat;
-    const v = k === 'attack' ? el.value : k === 'ranged' ? chk
+    const v = k === 'attack' || k === 'weapon' ? el.value : k === 'ranged' ? chk
       : el.dataset.pct !== undefined ? Math.max(0, Number(el.value)) / 100 : Math.max(0, Number(el.value));
     setStat(e, k, v);
     save(); render(); restartPreview();
@@ -937,6 +958,7 @@ root.addEventListener('click', (ev) => {
   if (curve) { ui.edStage = Number(curve.dataset.curve); ui.view = 'stages'; refreshCards(); return; }
   const el = target.closest<HTMLElement>('button');
   if (!el) return;
+  if (spriteFixEvent(el, render)) return;
   const e = ENEMIES[ui.sel];
   if (el.dataset.view) { ui.view = el.dataset.view as View; refreshCards(); return; }
   if (el.dataset.sel) { selectMonster(el.dataset.sel); ui.wave = null; render(); restartPreview(); return; }
@@ -953,6 +975,10 @@ root.addEventListener('click', (ev) => {
     const [stage, wave] = el.dataset.wave.split(':').map(Number);
     ui.wave = { stage, wave };
     render(); restartPreview();
+    return;
+  }
+  if (el.dataset.hfx) {
+    if (!core.labHeroEffect(el.dataset.hfx as (typeof HERO_FX)[number][0])) setStatus('escudo precisa de um monstro em campo', '');
     return;
   }
   if (el.dataset.fire) { core.labSpecial(el.dataset.fire as BossSpecial); return; }

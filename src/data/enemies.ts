@@ -7,6 +7,8 @@
 import type { AttackKind, BossSpecial } from '../core/types';
 import { MONSTER_DATA } from './monsterData';
 
+export type Weapon = 'sword' | 'dagger' | 'blunt';
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -32,6 +34,9 @@ export interface EnemyDef {
   boss?: boolean;
   /** ataques especiais (só chefões) */
   specials?: BossSpecial[];
+  /** arma do golpe corpo a corpo (som): espada (metal ressoando), adaga (corte
+   *  rápido zunindo) ou pancada (só o baque no herói). Ausente = pancada. */
+  weapon?: Weapon;
 }
 
 export const ENEMIES: Record<string, EnemyDef> = {
@@ -49,7 +54,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   bandit: {
     id: 'bandit', name: 'Bandido', spriteId: 'enemy.bandit',
     hp: 60, damage: 10, attackInterval: 1.4, attack: 'melee', ranged: false,
-    speed: 50, armor: 4, dodge: 0.05, critChance: 0.08, tint: '#c98a4b', size: { w: 24, h: 34 },
+    speed: 50, armor: 4, dodge: 0.05, critChance: 0.08, tint: '#c98a4b', size: { w: 24, h: 34 }, weapon: 'dagger',
   },
   poison_mushroom: {
     id: 'poison_mushroom', name: 'Cogumelo Venenoso', spriteId: 'enemy.poison_mushroom',
@@ -71,7 +76,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   skeleton: {
     id: 'skeleton', name: 'Esqueleto', spriteId: 'enemy.skeleton',
     hp: 70, damage: 12, attackInterval: 1.5, attack: 'melee', ranged: false,
-    speed: 45, armor: 6, dodge: 0.03, critChance: 0.06, tint: '#e8e4d0', size: { w: 24, h: 34 },
+    speed: 45, armor: 6, dodge: 0.03, critChance: 0.06, tint: '#e8e4d0', size: { w: 24, h: 34 }, weapon: 'sword',
   },
   cave_spider: {
     id: 'cave_spider', name: 'Aranha da Caverna', spriteId: 'enemy.cave_spider',
@@ -103,7 +108,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   dune_stalker: {
     id: 'dune_stalker', name: 'Caçador das Dunas', spriteId: 'enemy.dune_stalker',
     hp: 75, damage: 14, attackInterval: 1.1, attack: 'melee', ranged: false,
-    speed: 75, armor: 4, dodge: 0.15, critChance: 0.15, tint: '#b8834a', size: { w: 26, h: 32 },
+    speed: 75, armor: 4, dodge: 0.15, critChance: 0.15, tint: '#b8834a', size: { w: 26, h: 32 }, weapon: 'dagger',
   },
   sand_wizard: {
     id: 'sand_wizard', name: 'Mago da Areia', spriteId: 'enemy.sand_wizard',
@@ -157,7 +162,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   flame_knight: {
     id: 'flame_knight', name: 'Cavaleiro Flamejante', spriteId: 'enemy.flame_knight',
     hp: 160, damage: 24, attackInterval: 1.8, attack: 'burn', ranged: false,
-    speed: 45, armor: 12, dodge: 0.04, critChance: 0.1, tint: '#c03818', size: { w: 28, h: 38 },
+    speed: 45, armor: 12, dodge: 0.04, critChance: 0.1, tint: '#c03818', size: { w: 28, h: 38 }, weapon: 'sword',
   },
   magma_worm: {
     id: 'magma_worm', name: 'Verme de Magma', spriteId: 'enemy.magma_worm',
@@ -221,7 +226,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   wraith_knight: {
     id: 'wraith_knight', name: 'Cavaleiro Espectral', spriteId: 'enemy.wraith_knight',
     hp: 260, damage: 36, attackInterval: 1.8, attack: 'aoe', ranged: false,
-    speed: 45, armor: 16, dodge: 0.06, critChance: 0.1, tint: '#6a7aa8', size: { w: 28, h: 38 },
+    speed: 45, armor: 16, dodge: 0.06, critChance: 0.1, tint: '#6a7aa8', size: { w: 28, h: 38 }, weapon: 'sword',
   },
 
   // ── Abismo Cristalino ─────────────────────────────────────────────────────
@@ -279,7 +284,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   boss_demon_lord: {
     id: 'boss_demon_lord', name: 'Senhor Demônio', spriteId: 'enemy.boss_demon_lord',
     hp: 800, damage: 36, attackInterval: 1.8, attack: 'deathExplode', ranged: true,
-    speed: 40, armor: 16, dodge: 0.08, critChance: 0.15, tint: '#8a1818', size: { w: 48, h: 58 },
+    speed: 40, armor: 16, dodge: 0.08, critChance: 0.15, tint: '#8a1818', size: { w: 48, h: 58 }, weapon: 'sword',
     boss: true, specials: ['inferno', 'meteor', 'summon', 'enrage'],
   },
   boss_bog_golem: {
@@ -302,8 +307,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
 };
 
+// sem arma declarada = pancada (padrão explícito: a tela de dev compara com ele)
+for (const e of Object.values(ENEMIES)) e.weapon ??= 'blunt';
+// 'blade' (versão anterior da tela de dev) = espada
+for (const st of Object.values(MONSTER_DATA.stats)) if (st.weapon === 'blade') st.weapon = 'sword';
+
 /** campos que a tela de dev dos monstros edita */
-export const EDITABLE_STATS = ['hp', 'damage', 'attackInterval', 'speed', 'armor', 'dodge', 'critChance', 'attack', 'ranged', 'specials'] as const;
+export const EDITABLE_STATS = ['hp', 'damage', 'attackInterval', 'speed', 'armor', 'dodge', 'critChance', 'attack', 'ranged', 'specials', 'weapon'] as const;
 export type EditableStat = (typeof EDITABLE_STATS)[number];
 
 /** valores de enemies.ts antes dos ajustes da tela de dev */

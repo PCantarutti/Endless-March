@@ -18,6 +18,8 @@ export type CoreEvent =
   | { type: 'wave.cleared'; wave: number; totalWaves: number }
   | { type: 'stage.started'; stage: number }
   | { type: 'boss.special'; uid: number; name: string }
+  /** reação de status do modo Roguelike (Derreter, Hemorragia...) num inimigo */
+  | { type: 'reaction'; uid: number; name: string; color: number }
   | { type: 'stage.completed'; stage: number; time?: number; record?: boolean }
   | { type: 'chest.dropped'; kind: ChestKind; stage: number }
   | { type: 'item.gained'; item: ItemInstance }

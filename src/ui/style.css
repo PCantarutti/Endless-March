@@ -326,9 +326,25 @@ body.compact .hud-btn.icon-btn img { width: 22px; height: 22px; }
   overflow-y: auto;
   background: var(--panel);
   padding: 14px 18px 18px;
-  animation: pop 0.15s steps(3);
 }
 @keyframes pop { from { transform: scale(0.94); opacity: 0; } }
+
+/* abrir/fechar dos modais (fechar: modalFx.ts espera .closing terminar).
+   Exceção à regra do steps(): aqui o movimento é suave, a pedido. Só opacity e
+   transform (vão para a GPU); o painel sobe um pouco, passa do tamanho e assenta. */
+.modal-overlay { animation: modal-fade 0.22s ease-out; }
+.modal-overlay > * { animation: modal-in 0.34s cubic-bezier(0.2, 1.3, 0.35, 1); will-change: transform, opacity; }
+/* saída com keyframes próprios: reaproveitar modal-fade com `reverse` não
+   reinicia a animação (já terminada) e o overlay sumia na hora */
+.modal-overlay.closing { animation: modal-fade-out 0.22s ease-out forwards; pointer-events: none; }
+.modal-overlay.closing > * { animation: modal-out 0.22s cubic-bezier(0.3, 0, 0.5, 1) forwards; }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-fade-out { to { opacity: 0; } }
+@keyframes modal-in { from { transform: translateY(24px) scale(0.94); opacity: 0; } }
+@keyframes modal-out { to { transform: translateY(16px) scale(0.96); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-overlay > *, .modal-overlay.closing, .modal-overlay.closing > * { animation: none; }
+}
 
 .inv-head {
   display: flex; align-items: center; gap: 14px;
@@ -501,7 +517,10 @@ h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0
 .tt-affix { color: #8fb8ff; }
 .tt-set { color: var(--muted); }
 .tt-set.on { color: #7fe08a; }
+/* sprite de item vem ampliado x8 (tools/items/regrid_items.py): reduzir suave deixa
+   todo pixel de arte do mesmo tamanho em qualquer tela; pixelated repetiria colunas */
 .item-art { object-fit: contain; }
+.px-icon.item-art { image-rendering: auto; }
 .tt-affix::before { content: '◆ '; color: #4a6fa8; font-size: 12px; }
 .tt-foot { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px;
   border-top: 2px solid #4a3f38; background: #1b1411; font-size: 16px; color: var(--gold); }
@@ -732,7 +751,7 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 .portrait-img.knight {
   width: 102px; height: 108px;
   background-repeat: no-repeat;
-  background-size: 102px 108px;       /* hero_portrait.png 68x72 x1,5 */
+  /* background-size vem do heroes.json (heroPortrait, inventoryModal.ts) */
   background-position: center bottom;
   image-rendering: pixelated;
 }
@@ -1117,14 +1136,8 @@ body.small-screen .devlab-chests { bottom: 74px; }
 .mm-logo span span.mm-hit { animation: mm-hit 0.24s steps(3); }
 @keyframes mm-hit { 33% { transform: translateY(5px); } 66% { transform: translateY(-2px); } }
 
-/* painel de modos sobe por cima do herói */
-.mm-modes {
-  position: absolute; left: 50%; bottom: 0;
-  width: min(520px, 94vw);
-  transform: translateX(-50%);
-  display: flex; flex-direction: column; gap: 10px;
-}
-.mm-modes[hidden] { display: none; }
+/* modos: modal centralizado (overlay próprio, igual aos outros modais) */
+.mm-modes { width: min(520px, 94vw); display: flex; flex-direction: column; gap: 10px; }
 .menu-mode {
   --hi: #5a4636; --sh: #1f1610;
   background: #3a2a20;
@@ -1140,7 +1153,18 @@ body.small-screen .devlab-chests { bottom: 74px; }
 .menu-mode-txt em { font-style: normal; font-size: 7px; color: var(--accent); }
 
 /* barra de baixo: caixa do modo + bandeja de pedra com os botões grandes */
-.mm-bar { position: relative; display: flex; align-items: flex-end; gap: 18px; padding: 0 12px 28px; flex-wrap: wrap; justify-content: center; }
+.mm-bar { position: relative; display: flex; align-items: flex-end; gap: 18px; padding: 0 12px 28px; flex-wrap: wrap; justify-content: center; width: 100%; }
+/* caixa do modo presa à esquerda da bandeja (a bandeja fica no centro da tela);
+   36px = as duas molduras de pedra (12px cada) + 12px de folga */
+.mm-tray { position: relative; }
+.mm-tray > .mm-current { position: absolute; right: calc(100% + 36px); bottom: 0; margin: 0; }
+/* tela estreita: não cabe ao lado, vai para cima da bandeja */
+@media (max-width: 1080px) {
+  .mm-tray > .mm-current {
+    right: auto; left: 50%; bottom: calc(100% + 36px); transform: translateX(-50%);
+    flex-direction: row; padding: 6px 12px; min-width: 0; white-space: nowrap;
+  }
+}
 .mm-box, .mm-tray {
   background: var(--panel);
   box-shadow: 0 0 0 3px var(--ol), 0 0 0 6px var(--stone-hi), 0 0 0 9px var(--stone), 0 0 0 12px var(--ol);
@@ -1203,7 +1227,7 @@ body.small-screen .devlab-chests { bottom: 74px; }
 .cd-card {
   width: min(400px, 94vw); max-height: 92vh; overflow-y: auto;
   background: #15100e; --hi: #2e2622;
-  font-size: 19px; animation: pop 0.15s steps(3);
+  font-size: 19px;
 }
 .cd-head { position: relative; padding: 10px 40px 9px; font-size: 10px; }
 .cd-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 5px 7px; font-size: 9px; }
@@ -1223,3 +1247,305 @@ body.small-screen .devlab-chests { bottom: 74px; }
 .cd-range span { flex: 1; }
 .cd-range b { font-weight: normal; color: #cfe0ff; white-space: nowrap; }
 .cd-icon img { width: 88px; height: 88px; object-fit: contain; image-rendering: pixelated; }
+
+/* ── Modo Roguelike ─────────────────────────────────────────────────────── */
+.rg-hearts { display: flex; gap: 2px; }
+.rg-heart.lost { filter: grayscale(1) brightness(0.35); }
+.rg-relics { display: flex; gap: 4px; margin-right: 6px; }
+.rg-relic {
+  width: 28px; height: 28px; display: grid; place-items: center; cursor: help;
+  font-family: var(--title); font-size: 8px; color: var(--gold);
+  background: var(--panel2); box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--hi);
+}
+.rg-skillbar {
+  position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 30;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; user-select: none;
+}
+.rg-energy { display: flex; align-items: center; gap: 8px; font-family: var(--title); font-size: 8px; color: var(--muted); }
+.rg-pips { display: flex; gap: 3px; }
+.rg-pips i {
+  width: 14px; height: 14px; box-shadow: 0 0 0 2px var(--ol);
+  background: linear-gradient(to top, #3c9cff calc(var(--f) * 100%), var(--sh) calc(var(--f) * 100%));
+}
+.rg-chain { color: var(--muted); min-width: 120px; }
+.rg-chain.on { color: var(--gold); animation: blink 0.6s steps(2) infinite; }
+.rg-slots { display: flex; gap: 8px; }
+.rg-slot {
+  position: relative; width: 96px; height: 64px; padding: 4px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
+  background: var(--panel); box-shadow: 0 0 0 3px var(--ol), inset 0 0 0 2px var(--hi);
+  opacity: 0.55; cursor: pointer;
+}
+.rg-slot.empty { opacity: 0.25; cursor: default; }
+.rg-slot.ready { opacity: 1; }
+.rg-slot.ready.next { box-shadow: 0 0 0 3px var(--gold), inset 0 0 0 2px var(--hi); animation: blink 0.5s steps(2) infinite; }
+.rg-cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.55); pointer-events: none; }
+.rg-key { position: absolute; top: 3px; left: 5px; font-family: var(--title); font-size: 8px; color: var(--muted); }
+.rg-cost { position: absolute; top: 3px; right: 5px; font-size: 12px; color: #3c9cff; letter-spacing: -1px; }
+.rg-name { font-family: var(--title); font-size: 7px; line-height: 1.3; text-align: center; color: var(--text); }
+.rg-lvl { font-size: 11px; color: var(--gold); line-height: 1; }
+.rg-slot.tag-Fogo .rg-name { color: #ff9a3d; }
+.rg-slot.tag-Gelo .rg-name { color: #8fd3ff; }
+.rg-slot.tag-Veneno .rg-name { color: var(--ok); }
+.rg-slot.tag-Sangue .rg-name { color: var(--hp); }
+.rg-slot.tag-Escudo .rg-name { color: var(--gold); }
+
+.rg-panel { width: min(640px, 94vw); }
+.rg-map { position: relative; height: min(440px, 58vh); margin: 8px 12px; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--hi); }
+.rg-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rg-map line { stroke: var(--hi); stroke-width: 0.6; stroke-dasharray: 1.2 1.2; }
+.rg-map line.walked { stroke: var(--gold); stroke-dasharray: none; }
+.rg-node {
+  --hi: #4a3f38;
+  position: absolute; transform: translate(-50%, -50%); padding: 4px; display: grid; place-items: center;
+  background: var(--panel); box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--hi);
+  opacity: 0.45; cursor: default;
+}
+.rg-node.done { opacity: 0.8; filter: grayscale(0.7); }
+.rg-node.can { opacity: 1; cursor: pointer; box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 2px var(--hi); animation: blink 0.8s steps(2) infinite; }
+.rg-node.k-elite { background: #3a1f24; }
+.rg-node.k-rest { background: #1f3a24; }
+.rg-node.k-boss { background: #4a1414; }
+.rg-legend { text-align: center; color: var(--muted); font-size: 16px; margin: 4px 0 8px; }
+.rg-cards { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 6px 12px 14px; }
+.rg-card, .rg-slot {
+  white-space: normal; text-transform: none; line-height: 1.2; font-family: var(--body);
+}
+.rg-card {
+  width: 180px; min-height: 150px; padding: 12px 10px; display: flex; flex-direction: column; gap: 8px;
+  align-items: flex-start; justify-content: flex-start; text-align: left;
+  background: var(--panel2); box-shadow: 0 0 0 3px var(--ol), inset 0 0 0 2px var(--hi);
+}
+.rg-card:hover { background: var(--panel); }
+.rg-card:hover { box-shadow: 0 0 0 3px var(--gold), inset 0 0 0 2px var(--hi); transform: translateY(-2px); }
+.rg-card em { font-style: normal; font-size: 15px; color: var(--muted); }
+.rg-card b { font-family: var(--title); font-size: 10px; line-height: 1.4; color: var(--gold); }
+.rg-card span { font-size: 18px; color: var(--text); }
+.rg-card.k-relic b { color: var(--r-epic); }
+.rg-card.k-skill b { color: var(--r-rare); }
+.rg-start { padding: 6px 18px; font-size: 19px; line-height: 1.25; }
+.rg-start p { margin: 8px 0; }
+.rg-class, .rg-meta { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.rg-stats { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.rg-stats b { color: var(--gold); }
+.rg-actions { display: flex; gap: 10px; justify-content: center; padding: 8px 0 14px; }
+.rg-btn { padding: 10px 16px; font-family: var(--title); font-size: 9px; }
+.rg-map-panel .rg-btn { display: block; margin: 0 auto 12px; }
+body.rogue #game-container { margin-bottom: 110px; }
+.rg-relic { position: relative; cursor: grab; }
+.rg-relic.empty { opacity: 0.3; cursor: default; }
+.rg-relic i { position: absolute; top: -6px; left: -4px; font-style: normal; font-size: 12px; line-height: 1; padding: 1px 2px; box-shadow: 0 0 0 2px var(--ol); }
+.rg-relic.f-soma i { background: #3c9cff; color: #fff; }
+.rg-relic.f-mult i { background: var(--hp); color: #fff; }
+.rg-relic.f-regra i { background: var(--hi); color: var(--text); }
+.rg-relic.pop { transform: translateY(-3px) scale(1.15); box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 2px var(--hi); }
+.rg-card.k-discard b { color: var(--hp); }
+.rg-reactions { font-size: 16px; line-height: 1.3; color: var(--muted); }
+.rg-reactions b { font-family: var(--title); font-size: 8px; }
+.rg-money { margin-left: 8px; }
+.rg-gem { position: absolute; top: 16px; right: 6px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--ol); transform: rotate(45deg); }
+.rg-card strong { margin-top: auto; font-family: var(--title); font-size: 9px; color: var(--gold); display: flex; align-items: center; gap: 4px; }
+.rg-card.sold, .rg-card:disabled { opacity: 0.45; cursor: default; }
+.rg-card.k-gem b { color: #5ab4ff; }
+.rg-card.k-event b { color: var(--text); }
+.rg-shop-gold { font-size: 20px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.rg-node.k-shop { background: #3a3414; }
+.rg-node.k-forge { background: #2a2a34; }
+.rg-node.k-event { background: #1f2a3a; }
+
+/* ── Roguelike: equipamento, saque, forja ── */
+.rg-item {
+  position: relative; width: 48px; height: 48px; display: grid; place-items: center;
+  background: var(--panel2); box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--r, var(--hi));
+}
+.rg-item.empty { opacity: 0.35; }
+.rg-item.r-common { --r: var(--r-common); } .rg-item.r-uncommon { --r: var(--r-uncommon); }
+.rg-item.r-rare { --r: var(--r-rare); } .rg-item.r-epic { --r: var(--r-epic); } .rg-item.r-legendary { --r: var(--r-legendary); }
+.rg-item-gems { position: absolute; bottom: 2px; left: 3px; display: flex; gap: 3px; }
+.rg-gemdot { width: 6px; height: 6px; transform: rotate(45deg); box-shadow: 0 0 0 1px var(--ol); display: block; }
+.rg-gemdot.empty { background: var(--sh); }
+.rg-plus { position: absolute; top: 1px; right: 3px; font-family: var(--title); font-size: 7px; color: var(--gold); }
+.rg-gembig { width: 16px; height: 16px; transform: rotate(45deg); box-shadow: 0 0 0 2px var(--ol); display: inline-block; flex: none; }
+.rg-loot { display: flex; flex-direction: column; gap: 8px; padding: 4px 18px; max-height: 50vh; overflow-y: auto; }
+.rg-loot-row { display: flex; align-items: center; gap: 12px; font-size: 17px; line-height: 1.2; }
+.rg-gear { display: flex; gap: 16px; padding: 4px 14px; }
+.rg-doll { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.rg-doll-slot { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 2px; }
+.rg-doll-slot em { font-style: normal; color: var(--muted); font-size: 14px; width: 74px; text-align: right; }
+.rg-doll-slot.sel .rg-item, .rg-bag-cell.sel .rg-item { box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 2px var(--r, var(--hi)); }
+.rg-gear-side { flex: 1; min-width: 0; }
+.rg-gear-side h3, .rg-gear-panel h3 { font-family: var(--title); font-size: 8px; color: var(--muted); margin: 8px 0 6px; }
+.rg-bag { display: flex; flex-wrap: wrap; gap: 6px; }
+.rg-bag-cell { cursor: pointer; }
+.rg-bag-cell.empty { width: 48px; height: 48px; background: var(--sh); box-shadow: 0 0 0 2px var(--ol); cursor: default; }
+.rg-bag-cell.off { opacity: 0.3; cursor: default; }
+.rg-gems { display: flex; flex-wrap: wrap; gap: 6px; }
+.rg-gem-btn { gap: 8px; font-family: var(--body); font-size: 16px; text-transform: none; }
+.rg-gem-btn.sel { box-shadow: 0 0 0 2px var(--gold); }
+.rg-detail { margin-top: 10px; padding: 8px; min-height: 70px; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--hi); font-size: 16px; line-height: 1.3; }
+.rg-sets { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px; font-size: 15px; }
+.rg-set { display: flex; flex-direction: column; padding: 6px 8px; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--hi); }
+.rg-set span { color: var(--muted); }
+.rg-set span.on { color: var(--ok); }
+.rg-gear-panel { width: min(900px, 96vw); }
+.rg-forge { padding: 4px 14px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.rg-forge-row { display: flex; align-items: center; gap: 10px; text-transform: none; font-family: var(--body); font-size: 17px; white-space: normal; }
+.rg-card .rg-card-art, .rg-card > svg, .rg-card > img, .rg-card > canvas { align-self: center; }
+.rg-wrap { flex-wrap: wrap; }
+.rg-stats li.wide { grid-column: 1 / -1; }
+.rg-mini { padding: 4px 6px; font-size: 7px; }
+.rg-mini.on { color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.rg-relic.rr-rare { box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--r-rare); }
+.rg-relic.rr-legendary { box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--r-legendary); }
+.rg-card.rr-rare b { color: var(--r-rare); }
+.rg-card.rr-legendary b { color: var(--r-legendary); }
+.rg-node.k-sanctuary { background: #3a2a14; }
+body.rg-tactical #game-container { filter: brightness(0.6) saturate(0.6); }
+body.rg-tactical #game-container::after {
+  content: 'PAUSA'; position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%);
+  font-family: var(--title); font-size: 24px; color: var(--gold); text-shadow: 3px 3px 0 var(--ol); pointer-events: none;
+}
+.rg-panel .rg-actions { flex-wrap: wrap; }
+.rg-chest-overlay { z-index: 60; }
+.rg-item.ed-shiny { box-shadow: 0 0 0 2px #8fe9ff, inset 0 0 0 2px var(--r, var(--hi)); }
+.rg-item.ed-cursed { box-shadow: 0 0 0 2px #b55dd8, inset 0 0 0 2px var(--r, var(--hi)); filter: saturate(1.3); }
+.rg-item.ed-mirror { box-shadow: 0 0 0 2px #d0d0e8, inset 0 0 0 2px var(--r, var(--hi)); }
+.rg-slot.ed-shiny .rg-name { text-shadow: 0 0 4px #8fe9ff; }
+.rg-slot.ed-cursed .rg-name { text-shadow: 0 0 4px #b55dd8; }
+.rg-slot.ed-mirror .rg-name { text-shadow: 0 0 4px #d0d0e8; }
+.rg-card.ri-rare b { color: var(--r-rare); } .rg-card.ri-epic b { color: var(--r-epic); } .rg-card.ri-legendary b { color: var(--r-legendary); }
+.rg-evo { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px; }
+.rg-evo-arrow { font-family: var(--title); font-size: 20px; color: var(--gold); }
+.rg-card.k-evo { box-shadow: 0 0 0 3px var(--gold), inset 0 0 0 2px var(--hi); }
+.rg-chain.on { color: var(--chain, var(--gold)); }
+.rg-hub { width: min(900px, 96vw); max-height: 94vh; overflow-y: auto; }
+.rg-hub h3 { font-family: var(--title); font-size: 8px; color: var(--muted); margin: 10px 0 6px; }
+.rg-class-card.off { opacity: 0.5; }
+.rg-class-card.on { box-shadow: 0 0 0 3px var(--gold), inset 0 0 0 2px var(--hi); }
+.rg-seals { display: flex; gap: 6px; flex-wrap: wrap; }
+.rg-seal { width: 36px; height: 36px; font-size: 10px; }
+.rg-seal.on { box-shadow: 0 0 0 3px var(--gold); color: var(--gold); }
+.rg-seal:disabled { opacity: 0.35; }
+.rg-card.owned strong { color: var(--ok); }
+.rg-book { padding: 0 14px; }
+.rg-book-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.rg-book-cell { padding: 6px 8px; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--hi); font-size: 15px; cursor: help; }
+.rg-book-cell b { font-family: var(--title); font-size: 7px; color: var(--gold); }
+.rg-book-cell.unknown b { color: var(--muted); }
+.rg-quests { display: flex; flex-direction: column; gap: 6px; padding: 4px 14px; }
+.rg-quest { display: flex; flex-direction: column; padding: 8px; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--hi); font-size: 16px; }
+.rg-quest b { font-family: var(--title); font-size: 8px; color: var(--text); }
+.rg-quest em { font-style: normal; color: var(--muted); }
+.rg-quest.done b { color: var(--ok); }
+.rg-mini.rg-dev { background: #2a3a5a; }
+.rg-energy { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+.rg-slots { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+.rg-scene { position: fixed; z-index: 25; image-rendering: pixelated; pointer-events: none; }
+.rg-relic { width: 32px; height: 32px; }
+.rg-relic .px-icon { width: 24px; height: 24px; }
+.rg-amulets { display: flex; gap: 8px; justify-content: center; padding: 0 14px; flex-wrap: wrap; }
+.rg-amulet {
+  position: relative; width: 96px; min-height: 76px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--panel2); box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--hi); cursor: grab; font-size: 14px; text-align: center; line-height: 1.1;
+}
+.rg-amulet.rr-rare { box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--r-rare); }
+.rg-amulet.rr-legendary { box-shadow: 0 0 0 2px var(--ol), inset 0 0 0 2px var(--r-legendary); }
+.rg-amulet.empty { opacity: 0.35; cursor: default; justify-content: center; }
+.rg-amulet i { position: absolute; top: 3px; left: 4px; font-style: normal; font-size: 12px; padding: 1px 2px; box-shadow: 0 0 0 2px var(--ol); }
+.rg-amulet.f-soma i { background: #3c9cff; color: #fff; } .rg-amulet.f-mult i { background: var(--hp); color: #fff; } .rg-amulet.f-regra i { background: var(--hi); }
+
+/* ── Roguelike: palco da loja (cena interativa) ── */
+.rg-stage { position: fixed; z-index: 20; overflow: hidden; }
+.rg-stage canvas { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; will-change: transform; }
+.rg-spot { position: absolute; cursor: pointer; }
+.rg-spot.sold { cursor: default; }
+.rg-stage.hovering { cursor: pointer; }
+.rg-merchant { cursor: grab; }
+.rg-bag-cell[draggable="true"] { cursor: grab; }
+
+/* ── Roguelike: equipamento no estilo do inventário do idle, preso no espaço livre à esquerda ── */
+.rg-inv { --s: 56px; position: fixed; z-index: 45; overflow-y: auto; margin: 0; padding: 12px 14px; animation: none; }
+.rg-inv .inv-body { display: flex; flex-direction: column; gap: 10px; }
+.rg-inv .doll {
+  display: grid; justify-content: center; gap: 6px;
+  grid-template-columns: var(--s) var(--s) calc(var(--s) * 2.1) var(--s) var(--s);
+  grid-template-rows: repeat(3, var(--s));
+}
+.rg-inv .doll-slot { width: var(--s); height: var(--s); }
+.rg-inv .doll-slot .item-art, .rg-inv .item-cell .item-art, .rg-inv .doll-slot .ghost { width: calc(var(--s) * 0.78); height: calc(var(--s) * 0.78); }
+.rg-inv .item-cell .new-up .px-icon, .rg-inv .item-cell .lock .px-icon, .rg-inv .doll-slot .lock .px-icon { width: 12px; height: 12px; }
+.rg-inv .item-cell .new-up, .rg-inv .item-cell .lock { width: 12px; height: 12px; line-height: 0; }
+.rg-inv .doll-slot.sel, .rg-inv .item-cell.sel { box-shadow: 0 0 0 2px var(--gold); }
+.rg-inv .doll-slot[draggable="true"], .rg-inv .item-cell[draggable="true"] { cursor: grab; }
+/* retrato menor (sem tanto vazio) com o herói animado maior */
+.rg-inv .portrait { grid-column: 3; grid-row: 1 / span 3; padding: 8px 4px 4px; justify-content: flex-end; gap: 2px; }
+.rg-hero-anim { width: calc(var(--s) * 1.78); height: calc(var(--s) * 2.2); image-rendering: pixelated; }
+.rg-inv .inv-grid.rg-bag-grid { grid-template-columns: repeat(5, var(--s)); grid-auto-rows: var(--s); gap: 6px; justify-content: center; min-height: 0; }
+.rg-inv .item-cell { width: var(--s); height: var(--s); margin: 0; position: relative; }
+.rg-inv .item-cell .lock, .rg-inv .doll-slot .lock { position: absolute; top: 2px; left: 2px; }
+.rg-inv .item-cell .new-up { position: absolute; top: 2px; right: 2px; }
+.rg-inv .rg-gem-cell { display: grid; place-items: center; }
+.rg-inv .drop-fit { outline: 2px dashed var(--ok); outline-offset: 2px; filter: brightness(1.25); }
+.rg-inv .rg-bag-grid.drop-fit { outline-offset: 4px; }
+.rg-inv .inv-title { font-family: var(--title); font-size: 8px; color: var(--muted); margin: 6px 0 2px; }
+.rg-inv .inv-detail { min-height: 64px; padding: 8px; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--hi); font-size: 16px; line-height: 1.25; }
+.rg-inv .detail-item { display: flex; gap: 10px; align-items: flex-start; }
+.rg-inv .detail-actions { display: flex; gap: 6px; margin-top: 8px; }
+.rg-inv .detail-actions button { padding: 6px 10px; font-size: 8px; }
+.rg-inv .rg-amulets { justify-content: flex-start; padding: 0; gap: 6px; }
+.rg-inv .rg-amulet { width: var(--s); min-height: var(--s); padding: 4px; }
+.rg-inv .rg-sets { padding: 0; }
+.rg-sell-hint { font-size: 15px; color: var(--gold); }
+.rg-inv .item-cell.ed-shiny, .rg-inv .doll-slot.ed-shiny { outline: 2px solid #8fe9ff; }
+.rg-inv .item-cell.ed-cursed, .rg-inv .doll-slot.ed-cursed { outline: 2px solid #b55dd8; }
+.rg-inv .item-cell.ed-mirror, .rg-inv .doll-slot.ed-mirror { outline: 2px solid #d0d0e8; }
+/* dica rica (itens, gemas, ofertas) por cima de tudo */
+.rg-rtip { position: fixed; z-index: 120; pointer-events: none; }
+.rg-rtip .tt-gem { display: flex; gap: 4px; align-items: center; font-size: 15px; flex-wrap: wrap; }
+/* voo do item comprado (pedestal → inventário / ícone da bolsa) */
+.rg-flight { position: fixed; left: 0; top: 0; z-index: 130; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255, 210, 63, 0.8)); }
+.rg-flight .px-icon { width: 48px; height: 48px; }
+.rg-inv .incoming { visibility: hidden; }
+.rg-inv .landed { animation: rg-land 0.35s steps(4); }
+@keyframes rg-land { 0% { transform: scale(1.35); filter: brightness(1.8); } 100% { transform: scale(1); filter: none; } }
+.bag-pulse { animation: rg-land 0.4s steps(4); }
+.rg-flight-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 129; pointer-events: none; image-rendering: pixelated; }
+.rg-flight img.px-icon { image-rendering: pixelated; }
+.rg-skillbar .landed { animation: rg-land 0.35s steps(4); }
+.bar.hp { position: relative; }
+.rg-heal-flash { position: absolute; top: 0; bottom: 0; background: #ff3b3b; pointer-events: none; animation: rg-heal 0.9s steps(1) forwards; }
+@keyframes rg-heal { 0%, 22%, 44%, 66% { opacity: 1; } 11%, 33%, 55% { opacity: 0.15; } 100% { opacity: 0; } }
+.rg-rtip .tt-up { color: #63c74d; }
+.rg-rest .rg-rest-hero { position: absolute; bottom: auto; image-rendering: pixelated; pointer-events: none; will-change: transform; }
+/* roguelike: fundo do evento (céu no descanso, caverna na loja) atrás de tudo; o body fica transparente pra ele aparecer */
+body.rogue { background: transparent; }
+.rg-sky { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; image-rendering: pixelated; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+.rg-sky.on { opacity: 1; }
+.rg-fly-heart .px-icon { width: 36px; height: 36px; }
+/* mapa dentro da janela de combate (rola por dentro; entra/sai com a transição de troca de fase) */
+.rg-mapwin { position: fixed; z-index: 15; overflow: hidden; pointer-events: none; }
+.rg-mapwin-body {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; opacity: 0; pointer-events: none;
+  background: var(--panel); transition: opacity 0.3s steps(4);
+}
+.rg-mapwin.on .rg-mapwin-body { opacity: 1; pointer-events: auto; }
+.rg-mapwin-fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.rg-mapwin-head {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 6px 12px;
+  background: var(--panel); box-shadow: 0 2px 0 var(--ol);
+}
+.rg-mapwin-head b { font-family: var(--title); font-size: 10px; color: var(--gold); }
+.rg-mapwin-head .rg-btn { margin-left: auto; }
+.rg-mapwin .rg-map { margin: 10px 16px; }
+.rg-mapwin .rg-legend { margin: 0 0 10px; }
+.rg-node.here { box-shadow: 0 0 0 2px #fff6c0, inset 0 0 0 2px var(--hi); opacity: 1; filter: none; }
+.rg-mapwin-card {
+  position: absolute; left: 0; right: 0; top: 42%; height: 64px; margin-top: -32px; z-index: 4; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(13, 11, 20, 0.82); border-top: 2px solid #e8b04a; border-bottom: 2px solid #e8b04a;
+  transform: translateX(100%);
+}
+.rg-mapwin-card.in { transform: translateX(0); transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.rg-mapwin-card.in.out { transform: translateX(-100%); transition: transform 0.24s cubic-bezier(0.6, 0, 0.9, 0.4); }
+.rg-mapwin-card b { font-family: var(--title); font-size: 22px; color: #ffe9a8; text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; }
+.rg-mapwin-card span { font-family: var(--title); font-size: 9px; color: #c9bfe0; text-shadow: 1px 1px 0 #000; }

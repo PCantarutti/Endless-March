@@ -17,6 +17,7 @@ import { RARITY_ORDER, SLOTS } from '../core/types';
 import { BIOMES } from '../data/biomes';
 import { mainStatValue } from '../core/items';
 import { artTransform } from '../ui/pixelIcons';
+import { spriteBust, spriteFixEvent, spriteFixHtml } from './spriteFix';
 
 const data = itemData as unknown as {
   bases: ItemBaseDef[]; itemStats: Record<string, number>; level100: number; mainScale: Record<Rarity, number>;
@@ -57,7 +58,8 @@ const artName = (art: string): string => {
   return bs.length > 1 ? (SLOT_NAMES[bs[0].slot] ?? art) : bs[0]?.name ?? art;
 };
 const setOf = (id: string): SetDef | undefined => data.sets.find((s) => s.id === id);
-const src = (key: string): string => `assets/items/${data.art[key]?.src ?? key}.png`;
+const file = (key: string): string => data.art[key]?.src ?? key;
+const src = (key: string): string => `assets/items/${file(key)}.png${spriteBust('item', file(key))}`;
 const sprite = (key: string, size: number): string =>
   `<img class="spr" data-key="${key}" src="${src(key)}" width="${size}" height="${size}" style="${artTransform(data.art[key])}" alt="">`;
 const opt = (v: string, label: string, cur: string): string => `<option value="${v}" ${v === cur ? 'selected' : ''}>${label}</option>`;
@@ -208,7 +210,9 @@ function detailHtml(): string {
     <button data-act="goto-set" data-id="${setId}">Editar set</button>
     <h4>Tipos que usam este sprite</h4>
     ${bases.map((b) => `<div>${esc(b.name)} <span class="dim">· ${STATS.find(([k]) => k === b.mainStat)?.[1]} comum Nv1 ${data.itemStats[`${setId}_${b.id}`]}</span></div>`).join('')}
-    <button data-act="goto-type" data-id="${art}">Editar tipo</button>`;
+    <button data-act="goto-type" data-id="${art}">Editar tipo</button>
+    <h4>Reconstruir sprite <span class="dim mono">${file(key)}.png</span></h4>
+    ${spriteFixHtml('item', file(key))}`;
 }
 
 // ── aba Tipos (bases) ───────────────────────────────────────────────────────
@@ -363,7 +367,7 @@ function render(): void {
   root.innerHTML = `<header class="top">
       <h1>Itens <span class="dim">(dev)</span></h1>
       <span id="status" class="status">${import.meta.env.DEV ? 'pronto' : 'só funciona no npm run dev'}</span>
-      <nav class="links"><a href="./monsters.html">Monstros</a><a href="./index.html">Voltar ao jogo</a></nav>
+      <nav class="links"><a href="./monsters.html">Monstros</a><a href="./heroes.html">Heróis</a><a href="./index.html">Voltar ao jogo</a></nav>
     </header>
     <main class="body">
       <div class="tabbar">
@@ -466,6 +470,7 @@ root.addEventListener('change', (e) => {
 root.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('button, [data-sel]') as HTMLElement | null;
   if (!el) return;
+  if (spriteFixEvent(el, render)) return;
   if (el.dataset.tab) { ui.tab = el.dataset.tab as Tab; render(); return; }
   if (el.dataset.bg) { ui.bg = el.dataset.bg as Rarity; render(); return; }
   if (el.dataset.tview) { ui.typesView = el.dataset.tview as 'types' | 'items'; render(); return; }

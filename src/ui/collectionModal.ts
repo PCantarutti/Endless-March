@@ -22,6 +22,7 @@ import { manifest } from '../assets/manifest';
 import { pixelSpriteCanvas } from '../game/pixelSprites';
 import { thumb } from './devLabPanel';
 import { icon, itemIcon } from './pixelIcons';
+import { closeOverlay } from './modalFx';
 
 type Tab = 'items' | 'monsters';
 
@@ -102,7 +103,7 @@ export function openCollection(core: GameCore): void {
     </div>`;
   document.body.appendChild(overlay);
 
-  const close = (): void => { overlay.remove(); removeEventListener('keydown', onKey); };
+  const close = (): void => { closeOverlay(overlay, () => overlay.remove()); removeEventListener('keydown', onKey); };
   // Esc fecha só a janela de cima (o detalhe do item, se aberto)
   const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !document.querySelector('.coll-detail')) close(); };
   addEventListener('keydown', onKey);
@@ -127,7 +128,7 @@ function showCard(inner: string, extraClass = ''): { card: HTMLElement } {
   overlay.className = 'modal-overlay coll-detail';
   overlay.innerHTML = `<div class="cd-card ${extraClass}">${inner}</div>`;
   document.body.appendChild(overlay);
-  const close = (): void => { overlay.remove(); removeEventListener('keydown', onKey, true); };
+  const close = (): void => { closeOverlay(overlay, () => overlay.remove()); removeEventListener('keydown', onKey, true); };
   const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   addEventListener('keydown', onKey, true);
   overlay.addEventListener('click', (e) => {

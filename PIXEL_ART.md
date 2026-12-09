@@ -413,7 +413,8 @@ Outras regras da UI:
 - **Fontes:** `var(--title)` (Press Start 2P) para títulos, números e botões,
   em tamanhos 7–13px (múltiplos pequenos). `var(--body)` (VT323) para texto,
   em 15–20px.
-- **Animação:** sempre com `steps(n)`, sem easing suave. Pisca com
+- **Animação:** sempre com `steps(n)`, sem easing suave. Exceção: abrir/fechar
+  dos modais (`.modal-overlay`, `src/ui/modalFx.ts`) é suave, com leve passada do tamanho. Pisca com
   `@keyframes blink` e quica com `bob`. Anime só `transform`/`opacity`, nunca `width`/`margin`.
 - **Destaque de evento:** use o contorno colorido (`--ol`). Não use faixa lateral grossa.
 - **Cores de raridade:** `--r-common` cinza, `--r-uncommon` verde, `--r-rare` azul,

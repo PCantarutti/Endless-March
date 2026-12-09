@@ -30,6 +30,8 @@ interface Note {
   drive?: number;
   /** subida do volume em segundos (padrão 8ms; maior = entra crescendo) */
   attack?: number;
+  /** segundos em que a nota quase se sustenta (cai só até 40%) antes de sumir no resto de dur */
+  hold?: number;
 }
 
 /** n toques curtos espalhados em `span` segundos (pitch e atraso pseudo-aleatórios fixos) */
@@ -61,8 +63,25 @@ export const RECIPES: Record<string, Note[]> = {
     { noise: true, filter: 'bandpass', f0: 900, f1: 400, dur: 0.06, vol: 0.6, q: 2 },
     { f0: 90, f1: 45, dur: 0.12, type: 'sine', vol: 1.1 },
   ],
-  // espada cortando o ar (balanço do herói)
-  'sfx.swing': [{ noise: true, filter: 'bandpass', f0: 600, f1: 1800, dur: 0.11, vol: 1.6, q: 1.5, attack: 0.03 }],
+  // Espada: baseada na referência "Sword Sound Effect" (raspar de metal subindo e
+  // anel com os parciais medidos 3701/4402/4763/3317/4059 Hz), mas curta (~0,45s):
+  // o cavaleiro ataca ~1x/s e o efeito longo cansava.
+  'sfx.sword': [
+    { noise: true, filter: 'bandpass', f0: 3200, f1: 5200, dur: 0.17, vol: 3, q: 3, attack: 0.12 },
+    ...[0, 0.05, 0.1].map((d, i) => ({ noise: true as const, filter: 'bandpass' as const, f0: 3900 + i * 350, dur: 0.05, vol: 1.4 + i * 0.6, q: 5, delay: d })),
+    ...([[3701, 1, 0.32], [4402, 0.69, 0.26], [4763, 0.62, 0.24], [3317, 0.55, 0.28], [4059, 0.38, 0.22]] as const)
+      .map(([f, v, d]) => ({ f0: f, f1: f * 0.997, dur: d, type: 'sine' as const, vol: v * 0.42, delay: 0.13, attack: 0.004 })),
+  ],
+  // Adaga: baseada em "Katana Swing Cut", mas é CORTE, não sino: zunido rápido
+  // passando (sopro que sobe e desce) + estalo de ruído do corte; o brilho
+  // metálico (2604 Hz) fica só como um toque curto e baixo. ~0,3s.
+  'sfx.dagger': [
+    { noise: true, filter: 'bandpass', f0: 500, f1: 3200, dur: 0.1, vol: 2, q: 1.4, attack: 0.07 },
+    { noise: true, filter: 'bandpass', f0: 3200, f1: 900, dur: 0.12, vol: 1.6, q: 1.4, delay: 0.08, attack: 0.01 },
+    { noise: true, filter: 'bandpass', f0: 2300, f1: 4500, dur: 0.07, vol: 4, q: 1.2, delay: 0.08, attack: 0.004 },
+    { noise: 'brown', filter: 'lowpass', f0: 500, f1: 150, dur: 0.08, vol: 0.9, delay: 0.09 },
+    { f0: 2604, dur: 0.12, type: 'sine', vol: 0.05, delay: 0.09 },
+  ],
   // disparos do ataque de longe, um por elemento do projétil
   'sfx.shot.arcane': [
     { noise: true, filter: 'bandpass', f0: 400, f1: 1300, dur: 0.22, vol: 2.2, q: 2, attack: 0.02 },
@@ -84,6 +103,47 @@ export const RECIPES: Record<string, Note[]> = {
     { noise: true, filter: 'bandpass', f0: 1100, f1: 300, dur: 0.18, vol: 2.2, q: 2.5, attack: 0.02 },
     { f0: 95, f1: 60, dur: 0.12, type: 'sine', vol: 1.4 },
   ],
+  // esquiva: lâmina passando no vazio
+  'sfx.dodge': [{ noise: true, filter: 'bandpass', f0: 400, f1: 1600, dur: 0.15, vol: 2.8, q: 1.2, attack: 0.05 }],
+
+  // ── status aplicados (o "estalo" quando o efeito pega; a aura fica muda) ──
+  // veneno: chiado úmido com bolhas
+  'sfx.st.poison': [
+    { noise: true, filter: 'bandpass', f0: 900, f1: 450, dur: 0.26, vol: 1, q: 2, attack: 0.02 },
+    ...[0, 0.08, 0.15].map((d, i) => ({ f0: 150 + i * 30, f1: 260 + i * 30, dur: 0.06, type: 'sine' as const, vol: 0.45, delay: d })),
+  ],
+  // sangramento: talho molhado e respingo
+  'sfx.st.bleed': [
+    { noise: 'brown', filter: 'lowpass', f0: 900, f1: 200, dur: 0.15, vol: 1.5, drive: 0.3 },
+    { noise: true, filter: 'bandpass', f0: 1500, f1: 600, dur: 0.08, vol: 0.8, q: 2 },
+    { f0: 520, f1: 260, dur: 0.05, type: 'sine', vol: 0.5, delay: 0.11 },
+  ],
+  // queimadura: labareda acendendo e estalos
+  'sfx.st.burn': [
+    { noise: true, filter: 'bandpass', f0: 400, f1: 1800, dur: 0.26, vol: 1.4, q: 1, attack: 0.03 },
+    { noise: 'brown', filter: 'lowpass', f0: 500, f1: 200, dur: 0.22, vol: 1.1, drive: 0.4 },
+    ...[0.06, 0.13, 0.19].map((d) => ({ noise: true as const, filter: 'bandpass' as const, f0: 1500, dur: 0.03, vol: 0.9, q: 4, delay: d })),
+  ],
+  // congelar: gelo estalando e se fechando
+  'sfx.st.chill': [
+    { noise: true, filter: 'highpass', f0: 2500, f1: 1400, dur: 0.22, vol: 0.8, attack: 0.02 },
+    ...[0, 0.05, 0.1, 0.16].map((d, i) => ({ noise: true as const, filter: 'bandpass' as const, f0: 1800 + i * 220, dur: 0.035, vol: 1, q: 5, delay: d })),
+    { noise: 'brown', filter: 'lowpass', f0: 400, f1: 150, dur: 0.1, vol: 0.9 },
+  ],
+  // atordoar: pancada na cabeça e zumbido grave balançando
+  'sfx.st.stun': [
+    { noise: 'brown', filter: 'lowpass', f0: 800, f1: 120, dur: 0.13, vol: 1.7, drive: 0.4 },
+    { f0: 160, f1: 95, dur: 0.32, type: 'sawtooth', vol: 0.7, lp: 500 },
+    { f0: 230, f1: 150, dur: 0.28, type: 'sine', vol: 0.5, delay: 0.06 },
+  ],
+  // escudo: bloqueio metálico grave
+  'sfx.st.shield': [
+    { noise: true, filter: 'bandpass', f0: 1200, f1: 700, dur: 0.1, vol: 2.6, q: 3 },
+    { f0: 410, dur: 0.2, type: 'sine', vol: 0.6 },
+    { f0: 615, dur: 0.14, type: 'sine', vol: 0.35 },
+    { noise: 'brown', filter: 'lowpass', f0: 500, f1: 150, dur: 0.1, vol: 1 },
+  ],
+
   // monstro morre: baque caindo e ronco descendo
   'sfx.death': [
     { noise: 'brown', filter: 'lowpass', f0: 600, f1: 90, dur: 0.35, vol: 1.6, drive: 0.4 },
@@ -201,8 +261,9 @@ export const AUDIO_CHANNELS = [
 ] as const;
 export type AudioChannel = (typeof AUDIO_CHANNELS)[number]['id'];
 
-/** canal de cada receita; omitido = combate */
-const SFX_CHANNEL: Partial<Record<string, AudioChannel>> = {
+/** canal de cada receita; omitido = combate (e combate SEMPRE tem pitch randomization:
+ *  regra do projeto, ver CLAUDE.md). Só avisos musicais entram aqui. */
+export const SFX_CHANNEL: Partial<Record<string, AudioChannel>> = {
   // avisos: subiu de nível, caiu baú
   'sfx.levelup': 'notify',
   'sfx.chest': 'notify',
@@ -219,8 +280,10 @@ export function applyVolumes(v: Record<string, number>): void {
 
 /** Intervalo mínimo entre toques do MESMO id (ms): anti-spam de DoT/fila. */
 const MIN_GAP_MS: Record<string, number> = {
-  'sfx.hit': 70, 'sfx.crit': 60, 'sfx.death': 90, 'sfx.hurt': 80, 'sfx.swing': 90,
+  'sfx.hit': 70, 'sfx.crit': 60, 'sfx.death': 90, 'sfx.hurt': 80, 'sfx.sword': 70, 'sfx.dagger': 70,
   'sfx.shot.arcane': 70, 'sfx.shot.fire': 70, 'sfx.shot.ice': 70, 'sfx.shot.poison': 70, 'sfx.shot.blood': 70,
+  // status reaplicados em sequência não viram metralhadora
+  'sfx.dodge': 90, 'sfx.st.poison': 200, 'sfx.st.bleed': 200, 'sfx.st.burn': 200, 'sfx.st.chill': 200, 'sfx.st.stun': 200, 'sfx.st.shield': 200,
 };
 const MASTER = 0.22;
 
@@ -283,12 +346,25 @@ export function playSfx(id: string): void {
   const ac = ensureCtx();
   if (!ac || ac.state !== 'running') return;
   const base = (audioManifest[id]?.volume ?? 0.6) * MASTER * chVol;
-  scheduleSfx(ac, id, ac.currentTime, base);
+  // variação aleatória (pitch randomization): o mesmo golpe repetido não soa idêntico.
+  // Só no combate; avisos (baú, nível) são musicais e ficam sempre iguais.
+  const { pitch, vol } = SFX_CHANNEL[id] ? { pitch: 1, vol: 1 } : randomVariation();
+  scheduleSfx(ac, id, ac.currentTime, base * vol, pitch);
 }
 
-/** Agenda uma receita num contexto (também serve p/ renderizar offline e medir). */
-export function scheduleSfx(ac: BaseAudioContext, id: string, t0: number, base: number): void {
-  for (const n of RECIPES[id] ?? []) voice(ac, n, t0 + (n.delay ?? 0), Math.max(0.001, base * (n.vol ?? 1)));
+/** quanto o tom varia por toque (±): 0,06 ≈ ±1 semitom; o volume varia ±PITCH_VOL */
+export const PITCH_VAR = 0.06;
+export const PITCH_VOL = 0.1;
+
+/** sorteio da variação de um toque (rnd injetável p/ teste) */
+export function randomVariation(rnd: () => number = Math.random): { pitch: number; vol: number } {
+  return { pitch: 1 + (rnd() * 2 - 1) * PITCH_VAR, vol: 1 + (rnd() * 2 - 1) * PITCH_VOL };
+}
+
+/** Agenda uma receita num contexto (também serve p/ renderizar offline e medir).
+ *  pitch multiplica todas as frequências (ondas e cortes dos filtros de ruído). */
+export function scheduleSfx(ac: BaseAudioContext, id: string, t0: number, base: number, pitch = 1): void {
+  for (const n of RECIPES[id] ?? []) voice(ac, n, t0 + (n.delay ?? 0), Math.max(0.001, base * (n.vol ?? 1)), pitch);
 }
 
 const shapers = new Map<number, Float32Array<ArrayBuffer>>();
@@ -311,13 +387,18 @@ function sfxBus(ac: BaseAudioContext): AudioNode {
     const c = ac.createDynamicsCompressor();
     c.threshold.value = -10; c.knee.value = 6; c.ratio.value = 12; c.attack.value = 0.003; c.release.value = 0.25;
     c.connect(ac.destination);
-    bus = { ac, node: c };
+    // corta o chiado acima de 14 kHz (ruído sintetizado ia até 22 kHz; soava áspero)
+    const top = ac.createBiquadFilter();
+    top.type = 'lowpass';
+    top.frequency.value = 14000;
+    top.connect(c);
+    bus = { ac, node: top };
   }
   return bus.node;
 }
 
 /** Uma nota das receitas: onda ou ruído → filtro → distorção → envelope. */
-function voice(ac: BaseAudioContext, n: Note, t: number, vol: number): void {
+function voice(ac: BaseAudioContext, n: Note, t: number, vol: number, pitch = 1): void {
   let src: AudioScheduledSourceNode;
   let out: AudioNode;
   if (n.noise) {
@@ -335,15 +416,15 @@ function voice(ac: BaseAudioContext, n: Note, t: number, vol: number): void {
     const f = ac.createBiquadFilter();
     f.type = n.filter ?? 'lowpass';
     f.Q.value = n.q ?? 0.8;
-    f.frequency.setValueAtTime(n.f0, t);
-    if (n.f1) f.frequency.exponentialRampToValueAtTime(Math.max(20, n.f1), t + n.dur);
+    f.frequency.setValueAtTime(n.f0 * pitch, t);
+    if (n.f1) f.frequency.exponentialRampToValueAtTime(Math.max(20, n.f1 * pitch), t + n.dur);
     src = b;
     out = b.connect(f);
   } else {
     const o = ac.createOscillator();
     o.type = n.type ?? 'square';
-    o.frequency.setValueAtTime(n.f0, t);
-    if (n.f1) o.frequency.exponentialRampToValueAtTime(Math.max(1, n.f1), t + n.dur);
+    o.frequency.setValueAtTime(n.f0 * pitch, t);
+    if (n.f1) o.frequency.exponentialRampToValueAtTime(Math.max(1, n.f1 * pitch), t + n.dur);
     src = o;
     out = o;
     if (n.lp) {
@@ -360,7 +441,9 @@ function voice(ac: BaseAudioContext, n: Note, t: number, vol: number): void {
   }
   const gain = ac.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(vol, t + (n.attack ?? 0.008));
+  const peakAt = t + (n.attack ?? 0.008);
+  gain.gain.exponentialRampToValueAtTime(vol, peakAt);
+  if (n.hold) gain.gain.linearRampToValueAtTime(vol * 0.4, peakAt + n.hold);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
   out.connect(gain).connect(sfxBus(ac));
   src.start(t);

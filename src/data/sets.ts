@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Conjuntos (sets) de itens: todo item pertence a um set. Cada bioma solta 2
 // sets; vestir 2/4/6 peças do mesmo set liga os bônus. Sprites em
-// public/assets/items/<set>_<tipo>.png (recortados por tools/items/slice_items.py).
+// public/assets/items/<set>_<tipo>.png (reconstruídos por tools/items/regrid_items.py).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Rarity, StatKey } from '../core/types';

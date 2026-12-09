@@ -150,3 +150,5 @@
 
 .mcard { background: var(--panel2); }
 .mcard.sel { box-shadow: 0 0 0 2px var(--gold); }
+.pvbar .hfx button { border-color: #2f4a5a; }
+.pvbar .hfx button:hover { border-color: var(--spd); }

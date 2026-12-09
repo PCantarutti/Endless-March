@@ -21,8 +21,10 @@ import { formatNum } from './hud';
 import { BALANCE } from '../config/balance';
 import { StageMapModal } from './stageMapModal';
 import type { AttributeKey } from '../core/types';
+import { openOverlay, closeOverlay } from './modalFx';
+import { HEROES, heroPortraitUrl } from '../assets/manifest';
 
-const SLOT_GHOST: Record<Slot, string> = {
+export const SLOT_GHOST: Record<Slot, string> = {
   weapon: 'i_sword', offhand: 'i_shield', helm: 'i_helm', chest: 'i_vest', gloves: 'i_gloves',
   boots: 'i_boots', ring1: 'i_ring', ring2: 'i_ring', amulet: 'i_eye', bracelet: 'i_bracer',
 };
@@ -38,16 +40,18 @@ const coin = (): string => icon('coin', 12);
 
 /**
  * Retrato do herói: frame 0 (parado) do cavaleiro, recortado no corpo
- * (public/assets/hero_portrait.png, gerado por tools/knight/build_v2.py).
+ * (public/assets/heroes/knight_portrait.png, gerado por tools/knight/build_v2.py).
+ * Tamanho na tela = 2 px do jogo por unidade de arte, qualquer que seja a res.
  */
-function heroPortrait(): string {
+export function heroPortrait(): string {
+  const { portrait: p, res } = HEROES.knight;
   return '<div class="portrait-img knight" role="img" aria-label="Herói"'
-    + ' style="background-image:url(assets/hero_portrait.png)"></div>';
+    + ` style="background-image:url(${heroPortraitUrl('knight')});background-size:${(p.w * 2) / res}px ${(p.h * 2) / res}px"></div>`;
 }
 
 /** Boneco: 2 colunas de slots de cada lado do retrato (coluna 3), 3 linhas.
  *  Esquerda: armas, armadura, mãos e pés; direita: acessórios. */
-const DOLL_POS: [Slot, number, number][] = [
+export const DOLL_POS: [Slot, number, number][] = [
   ['weapon', 1, 1], ['offhand', 2, 1], ['helm', 1, 2], ['chest', 2, 2], ['gloves', 1, 3], ['boots', 2, 3],
   ['amulet', 4, 1], ['bracelet', 5, 1], ['ring1', 4, 2], ['ring2', 5, 2],
 ];
@@ -227,7 +231,7 @@ export class InventoryModal {
 
   show(): void {
     this.open = true;
-    this.overlay.hidden = false;
+    openOverlay(this.overlay);
     this.render();
   }
 
@@ -235,7 +239,7 @@ export class InventoryModal {
 
   close(): void {
     this.open = false;
-    this.overlay.hidden = true;
+    closeOverlay(this.overlay);
     this.hideTooltip();
     this.multi.clear();
   }

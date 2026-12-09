@@ -15,7 +15,7 @@
 // geradas por máscara: contorno k, luz em cima à esquerda, sombra embaixo à direita.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { manifest } from '../assets/manifest';
+import { manifest, HEROES, heroSheetUrl } from '../assets/manifest';
 import { BIOMES } from '../data/biomes';
 import { sceneryCanvas, LAYERS } from '../game/sceneryArt';
 import { GROUND_H } from '../game/AssetLoader';
@@ -39,7 +39,7 @@ const NIGHT_FADE = 520;
 /** px de jogo entre o acampamento e a parede da caverna */
 const CAVE_IN = 760;
 /** herói: frames da spritesheet v2 (70x55) */
-const HERO = { file: 'assets/hero_knight_v2.png', fw: 70, fh: 55, idle: [0, 1, 2, 3], walk: [4, 5, 6, 7] };
+const HERO = { file: heroSheetUrl('knight'), ...HEROES.knight, idle: [0, 1, 2, 3], walk: [4, 5, 6, 7] };
 
 // ── arte do acampamento (grades de texto) ───────────────────────────────────
 
@@ -375,7 +375,8 @@ export function mountMenuScene(host: HTMLElement): () => void {
       const walking = Math.abs(speed) > 6;
       const seq = walking ? HERO.walk : HERO.idle;
       const f = walking ? seq[Math.floor(walkDist / 14) % seq.length] : seq[Math.floor(t * 5) % seq.length];
-      ctx.drawImage(hero, f * HERO.fw, 0, HERO.fw, HERO.fh, heroX - HERO.fw, feet - HERO.fh * S, HERO.fw * S, HERO.fh * S);
+      const k = S / HERO.res; // textura com res px por unidade de arte
+      ctx.drawImage(hero, f * HERO.fw, 0, HERO.fw, HERO.fh, heroX - HERO.fw * k / 2, feet - HERO.fh * k, HERO.fw * k, HERO.fh * k);
     }
 
     // paredes da caverna na frente do herói (ele passa por trás da rocha);

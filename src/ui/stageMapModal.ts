@@ -12,6 +12,7 @@ import { firstStageOfBiome, getStageDef, isEndless, endlessIndex, stageInfo, sta
 import { Rng } from '../core/rng';
 import { icon } from './pixelIcons';
 import { sepiaProp, type MapProp } from '../game/sceneryArt';
+import { openOverlay, closeOverlay } from './modalFx';
 
 /** pergaminho em pixels de arte (exibido 3x: 480px de largura) */
 const PW = 160;
@@ -306,14 +307,14 @@ export class StageMapModal {
     this.tab = lab ? -2 : isEndless(cur) ? -1 : stageInfo(cur).biomeIndex;
     this.selected = lab ? this.core.state.progress.highestStage : isEndless(cur) ? STANDARD_TOTAL : cur;
     this.scrollToSel = true;
-    this.overlay.hidden = false;
+    openOverlay(this.overlay);
     this.render();
   }
 
   close(): void {
     const was = this.open;
     this.open = false;
-    this.overlay.hidden = true;
+    closeOverlay(this.overlay);
     if (was) this.onClose?.();
   }
 

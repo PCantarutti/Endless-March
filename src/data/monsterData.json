@@ -5,7 +5,7 @@
     "poison_mushroom": 2.5,
     "goblin_scout": 2.25,
     "skeleton": 2.25,
-    "rock_golem": 1.5,
+    "rock_golem": 3,
     "dark_acolyte": 2.25,
     "sand_scorpion": 2.75,
     "mummy": 2.25,
@@ -277,6 +277,9 @@
       "offsetY": 5
     },
     "boss_lich": {
+      "offsetY": 4
+    },
+    "rock_golem": {
       "offsetY": 4
     }
   },

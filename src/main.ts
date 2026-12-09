@@ -79,6 +79,12 @@ function showMenu(): void {
 // o build não aceita top-level await: o boot inteiro vive numa função async
 /** Entra no jogo. `fresh`: veio do menu agora (aplica o modo); senão é reload. */
 async function boot(mode: GameMode, fresh: boolean): Promise<void> {
+// Roguelike: modo à parte (core, save e balanceamento próprios); nada do idle carrega
+if (mode.id === 'rogue') {
+  const { bootRogue } = await import('./rogue/boot');
+  await bootRogue(saveManager.loadSettings(), backToMenu);
+  return;
+}
 // ── boot: save + progresso offline ──────────────────────────────────────────
 let corruptMsg: string | null = null;
 let resetMsg: string | null = null;

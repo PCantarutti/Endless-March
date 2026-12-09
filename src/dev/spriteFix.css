@@ -1,0 +1,12 @@
+/* Ajuste de sprite (src/dev/spriteFix.ts): Original | Atual | Prévia */
+.sfx { display: flex; flex-direction: column; gap: 6px; }
+.sfx-cols { display: grid; gap: 8px; }
+.sfx-cols.item { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sfx-cols.monster, .sfx-cols.hero { grid-template-columns: minmax(0, 1fr); } /* folha larga: uma por linha */
+.sfx-col { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #15100d; border: 1px solid var(--line, #3d332d); }
+.sfx-t { color: var(--gold, #ffd23f); font-size: 16px; }
+.sfx-item { display: flex; justify-content: center; }
+.sfx-strip { overflow-x: auto; background: #241d2c; padding: 4px; }
+.sfx-strip img { display: block; max-width: none; }
+.sfx-err { color: var(--bad, #e43b44); white-space: pre-wrap; margin: 0; }
+.sfx .btns label { display: inline-flex; align-items: center; gap: 4px; }

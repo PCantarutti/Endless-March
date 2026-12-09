@@ -56,9 +56,59 @@ export function createNewGame(seed?: string): GameState {
   };
 }
 
+/**
+ * Ganchos de um modo de jogo que reaproveita o combate (Roguelike). Sem ganchos,
+ * o GameCore é o modo idle de sempre. Com ganchos: atributos vêm do modo, as
+ * habilidades são manuais (castSkill), abates/fim de fase/morte são do modo, e
+ * não há regeneração fora de combate nem baús.
+ */
+export interface CoreHooks {
+  stats(): HeroStats;
+  onKill(e: WorldEnemy, ev: CoreEvent[]): void;
+  onStageCleared(ev: CoreEvent[]): void;
+  onHeroDied(ev: CoreEvent[]): void;
+  /** letreiro da fase (título e subtítulo) no lugar de "bioma · 1-3" */
+  card(): { title: string; sub: string };
+  /** força dos inimigos no modo (× vida e × dano por papel) */
+  enemyMult(isBoss: boolean, isElite: boolean): { hp: number; dmg: number };
+  /** dano final de um golpe do herói (já com crítico/armadura): relíquias, reações */
+  heroHit?(e: WorldEnemy, amount: number, kind: DamageKind, abilityId: string | undefined, ev: CoreEvent[]): number;
+  /** multiplicador do dano por tick de um status num inimigo */
+  dotMult?(e: WorldEnemy, type: StatusEffect['type']): number;
+  /** um golpe do modo aplicou status num inimigo (reações) */
+  onEnemyStatus?(e: WorldEnemy, ev: CoreEvent[]): void;
+  /** o herói levou dano (Corrente quebra, espinhos) */
+  onHeroDamaged?(amount: number, kind: DamageKind, ev: CoreEvent[]): void;
+  /** um inimigo nasceu (modificadores de elite) */
+  onEnemySpawn?(e: WorldEnemy, ev: CoreEvent[]): void;
+  /** a cada tick de um inimigo vivo (regeneração) */
+  enemyTick?(e: WorldEnemy, dt: number, ev: CoreEvent[]): void;
+  /** intervalo entre golpes especiais de chefe (s) */
+  specialEvery?(): number;
+}
+
+/** Uma habilidade usada pelo modo (já com o multiplicador final). */
+export interface CastDef {
+  id: string;
+  kind: 'damage' | 'aoe' | 'multi' | 'heal';
+  /** multi: quantos alvos (os mais próximos) */
+  targets?: number;
+  /** crítico garantido */
+  crit?: boolean;
+  mult: number;
+  stun?: number;
+  status?: { type: 'burn' | 'chill' | 'poison' | 'bleed'; pct: number; duration: number; tick: number };
+  vfx?: string;
+  /** cura extra do herói ao usar (fração da vida máxima) */
+  healPct?: number;
+  /** segundo status (gema encaixada) */
+  status2?: CastDef['status'];
+}
+
 export class GameCore {
   state: GameState;
   world: WorldState;
+  hooks?: CoreHooks;
   private rng: Rng;
   private stats: HeroStats;
   private stageDef: StageDef;
@@ -119,7 +169,7 @@ export class GameCore {
 
     // regen fora de combate (acumula e emite em boladas de 1hp)
     this.world.sinceHit += dt;
-    if (this.world.phase !== 'fighting' && this.world.sinceHit >= BALANCE.hero.regenDelay) {
+    if (!this.hooks && this.world.phase !== 'fighting' && this.world.sinceHit >= BALANCE.hero.regenDelay) {
       const heal = this.stats.maxHp * BALANCE.hero.outOfCombatRegen * dt;
       const before = this.state.hero.hp;
       this.state.hero.hp = Math.min(this.stats.maxHp, this.state.hero.hp + heal);
@@ -275,7 +325,7 @@ export class GameCore {
     // "fim de onda" sobrescrevendo a fase de renascer (ele seguia andando e atacando)
     if (this.world.phase !== 'fighting') return;
     // habilidades do herói (cooldown zerou e há alvo?)
-    if (heroActs) this.tickAbilities(dt, ev);
+    if (heroActs && !this.hooks) this.tickAbilities(dt, ev);
 
     // ataque básico do herói: só dentro do alcance corpo a corpo; alvo longe
     // (ex.: próximo inimigo da onda ainda chegando) → o herói avança até ele
@@ -310,6 +360,8 @@ export class GameCore {
   }
 
   private tickPause(dt: number, ev: CoreEvent[]): void {
+    // modo com ganchos: fim de fase e morte esperam o modo chamar loadStage
+    if (this.hooks && this.world.phase !== 'wave_pause') return;
     this.world.phaseTimer -= dt;
     if (this.world.phaseTimer > 0) return;
 
@@ -370,6 +422,14 @@ export class GameCore {
   }
 
   private completeStage(ev: CoreEvent[]): void {
+    if (this.hooks) {
+      ev.push({ type: 'stage.completed', stage: this.state.progress.stage, time: this.world.stageTime, record: false });
+      this.heroStatuses = [];
+      this.world.phase = 'stage_pause';
+      this.world.phaseTimer = Infinity; // o modo decide o que vem depois (loadStage)
+      this.hooks.onStageCleared(ev);
+      return;
+    }
     const stage = this.state.progress.stage, time = this.world.stageTime;
     const best = this.bestTime(stage);
     const record = best === undefined || time < best;
@@ -405,8 +465,9 @@ export class GameCore {
     // escala exponencial pela fase global + multiplicador de chefe/mini-chefe
     // (laboratório de VFX: HP alto fixo — dá tempo de ver cada VFX — e SEM
     //  escala pela fase 900; o dano fica no base do def, o herói sobrevive)
-    const hp = lab ? def.hp * 150 : Math.round(proceduralEnemyHp(def.hp, stage) * mult.hp);
-    const dmg = lab ? def.damage : Math.round(proceduralEnemyDamage(def.damage, stage) * mult.dmg);
+    const mode = this.hooks?.enemyMult(!!next.isBoss, !!next.isElite) ?? { hp: 1, dmg: 1 };
+    const hp = lab ? def.hp * 150 : Math.round(proceduralEnemyHp(def.hp, stage) * mult.hp * mode.hp);
+    const dmg = lab ? def.damage : Math.round(proceduralEnemyDamage(def.damage, stage) * mult.dmg * mode.dmg);
 
     const enemy: WorldEnemy = {
       uid: this.world.nextUid++,
@@ -424,11 +485,12 @@ export class GameCore {
       isBoss: !!next.isBoss,
       isElite: next.isElite,
       effects: [],
-      specialTimer: BALANCE.stages.specialEvery,
+      specialTimer: this.hooks?.specialEvery?.() ?? BALANCE.stages.specialEvery,
       ...(next.summonX !== undefined ? { summoned: true, summonHold: BALANCE.stages.summonHold } : {}),
     };
     this.world.enemies.push(enemy);
     ev.push({ type: 'enemy.spawned', enemy });
+    this.hooks?.onEnemySpawn?.(enemy, ev);
   }
 
   // ── Combate ───────────────────────────────────────────────────────────────
@@ -446,12 +508,12 @@ export class GameCore {
   private heroStatuses: StatusEffect[] = [];
   private healAccum = 0;
 
-  private heroAttack(target: WorldEnemy, damage: number, abilityId: string | undefined, ev: CoreEvent[]): void {
+  private heroAttack(target: WorldEnemy, damage: number, abilityId: string | undefined, ev: CoreEvent[], forceCrit = false): void {
     ev.push({ type: 'combat.started', actor: 'hero', actorId: 'hero.knight', abilityId });
     const def = enemyById(target.typeId);
     const res = resolveDamage(this.rng, {
       baseDamage: damage,
-      critChance: this.stats.critChance,
+      critChance: forceCrit ? 1 : this.stats.critChance,
       critMult: this.stats.critMult,
       dodgeChance: def.dodge,
       armor: def.armor,
@@ -460,9 +522,10 @@ export class GameCore {
       ev.push({ type: 'damage.dealt', source: 'hero', target: `enemy:${target.uid}`, amount: 0, kind: 'dodge' });
       return;
     }
-    this.damageEnemy(target, res.amount, res.kind, ev);
+    const amount = this.hooks?.heroHit ? Math.max(1, Math.round(this.hooks.heroHit(target, res.amount, res.kind, abilityId, ev))) : res.amount;
+    this.damageEnemy(target, amount, res.kind, ev);
     if (this.stats.lifeSteal > 0 && this.state.hero.hp > 0) {
-      const heal = Math.round(res.amount * this.stats.lifeSteal / 100);
+      const heal = Math.round(amount * this.stats.lifeSteal / 100);
       if (heal > 0) {
         this.state.hero.hp = Math.min(this.stats.maxHp, this.state.hero.hp + heal);
         ev.push({ type: 'damage.dealt', source: 'hero', target: 'hero', amount: heal, kind: 'heal' });
@@ -515,6 +578,7 @@ export class GameCore {
   }
 
   private grantKillRewards(e: WorldEnemy, ev: CoreEvent[]): void {
+    if (this.hooks) { this.hooks.onKill(e, ev); return; }
     this.state.meta.totalKills += 1;
     if (!this.inLab()) {
       if (e.isBoss) this.bump('bossesKilled'); else if (e.isElite) this.bump('elitesKilled');
@@ -578,6 +642,7 @@ export class GameCore {
     // efeitos de status do inimigo (DoT, stun, escudo expirando)
     this.tickEffects(e, dt, ev, `enemy:${e.uid}`);
     if (e.hp <= 0) return;
+    this.hooks?.enemyTick?.(e, dt, ev);
     const stunned = e.effects.some((s) => s.type === 'stun');
 
     // chefão: fúria abaixo de 50% de HP + ataque especial periódico
@@ -593,7 +658,7 @@ export class GameCore {
       e.specialTimer -= dt;
       const active = def.specials.filter((x) => x !== 'enrage');
       if (e.specialTimer <= 0 && active.length && dist <= BALANCE.hero.enemyRangedRange) {
-        e.specialTimer = BALANCE.stages.specialEvery;
+        e.specialTimer = this.hooks?.specialEvery?.() ?? BALANCE.stages.specialEvery;
         this.bossSpecial(e, this.rng.pick(active), ev);
         return;
       }
@@ -613,7 +678,9 @@ export class GameCore {
     }
 
     // ataque
-    e.attackTimer -= dt;
+    // lento (gelo): ataca mais devagar
+    const chill = e.effects.find((s) => s.type === 'chill')?.power ?? 0;
+    e.attackTimer -= dt * (1 - Math.min(80, chill) / 100);
     if (stunned || e.attackTimer > 0) return;
     if (dist > reach + 10) return;
     e.attackTimer = e.attackInterval;
@@ -789,7 +856,8 @@ export class GameCore {
         s.timer += dt;
         if (s.timer >= s.tick) {
           s.timer -= s.tick;
-          const dmg = s.power;
+          const dmg = label === 'hero' || !this.hooks?.dotMult ? s.power
+            : Math.max(1, Math.round(s.power * this.hooks.dotMult(target as unknown as WorldEnemy, s.type)));
           if (label === 'hero') this.damageHero(dmg, 'dot', ev);
           else this.damageEnemyRaw(target as unknown as WorldEnemy, dmg, ev, label);
         }
@@ -810,6 +878,7 @@ export class GameCore {
     if (!(this.inLab() && this.labOpts.infiniteHp)) this.state.hero.hp -= amount;
     this.world.sinceHit = 0;
     ev.push({ type: 'damage.dealt', source: 'enemy', target: 'hero', amount, kind });
+    if (this.state.hero.hp > 0) this.hooks?.onHeroDamaged?.(amount, kind, ev);
     if (this.state.hero.hp <= 0) {
       this.state.hero.hp = 0;
       if (!this.inLab()) this.state.meta.deaths += 1;
@@ -820,6 +889,7 @@ export class GameCore {
       this.world.phase = 'respawning';
       this.world.phaseTimer = BALANCE.hero.respawnPause;
       ev.push({ type: 'state.dirty' });
+      this.hooks?.onHeroDied(ev);
     }
   }
 
@@ -904,9 +974,133 @@ export class GameCore {
     }
   }
 
+  // ── Modo com ganchos (Roguelike) ──────────────────────────────────────────
+
+  /** Liga o modo: atributos passam a vir de hooks.stats(). */
+  setHooks(hooks: CoreHooks): void {
+    this.hooks = hooks;
+    this.refreshStats();
+  }
+
+  /** Começa uma luta do modo. `difficulty` é a fase usada pra força dos inimigos. */
+  loadStage(def: StageDef, difficulty: number, hp: number): void {
+    this.state.progress.stage = difficulty;
+    this.stageDef = def;
+    this.refreshStats();
+    this.world = this.buildWorld();
+    this.heroStatuses = [];
+    this.state.hero.hp = Math.max(1, Math.min(this.stats.maxHp, Math.round(hp)));
+    this.cmdEvents.push({ type: 'stage.started', stage: difficulty });
+  }
+
+  /** Inimigo vivo mais perto (alvo das habilidades). */
+  hasTarget(kind: CastDef['kind']): boolean {
+    if (this.world.phase !== 'fighting' && this.world.phase !== 'walking') return false;
+    if (kind === 'heal') return this.state.hero.hp > 0;
+    const t = this.nearestEnemy();
+    if (!t || this.isHeroStunnedCheck()) return false;
+    if (kind === 'aoe') return this.world.enemies.some((e) => Math.abs(e.x - this.world.heroX) <= 90);
+    if (kind === 'multi') return Math.abs(t.x - this.world.heroX) <= BALANCE.hero.enemyRangedRange;
+    return Math.abs(t.x - this.world.heroX) <= BALANCE.hero.attackRange + 14;
+  }
+
+  /** Usa uma habilidade agora (modo manual). Falso se não há alvo ao alcance. */
+  castSkill(def: CastDef): boolean {
+    if (!this.hasTarget(def.kind)) return false;
+    const ev = this.cmdEvents;
+    if (def.healPct) {
+      const heal = Math.round(this.stats.maxHp * def.healPct);
+      this.state.hero.hp = Math.min(this.stats.maxHp, this.state.hero.hp + heal);
+      ev.push({ type: 'damage.dealt', source: 'hero', target: 'hero', amount: heal, kind: 'heal' });
+    }
+    if (def.kind === 'heal') {
+      const heal = Math.round(this.stats.maxHp * def.mult);
+      this.state.hero.hp = Math.min(this.stats.maxHp, this.state.hero.hp + heal);
+      ev.push({ type: 'damage.dealt', source: 'hero', target: 'hero', amount: heal, kind: 'heal' });
+      return true;
+    }
+    const dmg = Math.round(this.stats.damage * def.mult);
+    const near = (e: WorldEnemy): number => Math.abs(e.x - this.world.heroX);
+    const targets = def.kind === 'aoe'
+      ? this.world.enemies.filter((e) => e.hp > 0 && near(e) <= 90)
+      : def.kind === 'multi'
+        ? this.world.enemies.filter((e) => e.hp > 0).sort((a, b) => near(a) - near(b)).slice(0, def.targets ?? 3)
+        : [this.nearestEnemy()!];
+    const group = def.kind === 'aoe' || def.kind === 'multi';
+    if (group) ev.push({ type: 'combat.started', actor: 'hero', actorId: 'hero.knight', abilityId: def.vfx ?? def.id });
+    for (const t of targets) {
+      if (group) this.heroAttackSilent(t, dmg, ev, def.crit);
+      else this.heroAttack(t, dmg, def.vfx ?? def.id, ev, def.crit);
+      if (t.hp <= 0) continue;
+      if (def.stun) this.applyStatus(t.effects, { type: 'stun', power: 0, duration: def.stun, remaining: def.stun, tick: 99, timer: 0 }, `enemy:${t.uid}`, ev);
+      for (const s of [def.status, def.status2]) {
+        if (!s) continue;
+        const power = s.type === 'chill' ? s.pct : Math.max(1, Math.round(dmg * s.pct));
+        this.applyStatus(t.effects, { type: s.type, power, duration: s.duration, remaining: s.duration, tick: s.tick, timer: 0 }, `enemy:${t.uid}`, ev);
+      }
+      if (def.stun || def.status || def.status2) this.hooks?.onEnemyStatus?.(t, ev);
+    }
+    return true;
+  }
+
+  /** Modo: põe um status num inimigo (relíquias que aplicam efeito). */
+  addEnemyStatus(e: WorldEnemy, type: 'burn' | 'chill' | 'poison' | 'bleed' | 'stun', power: number, duration: number, tick: number, ev: CoreEvent[]): void {
+    if (e.hp <= 0) return;
+    this.applyStatus(e.effects, { type, power, duration, remaining: duration, tick, timer: 0 }, `enemy:${e.uid}`, ev);
+    this.hooks?.onEnemyStatus?.(e, ev);
+  }
+
+  /** Modo: golpe extra num outro inimigo vivo (ricochete), sem passar pelos ganchos. */
+  splash(from: WorldEnemy, amount: number, ev: CoreEvent[]): void {
+    const other = this.world.enemies.filter((e) => e !== from && e.hp > 0)
+      .sort((a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x))[0];
+    if (other) this.damageEnemy(other, Math.max(1, Math.round(amount)), 'hit', ev);
+  }
+
+  /** Modo: espinhos — dano direto no inimigo mais próximo. */
+  thorns(amount: number, ev: CoreEvent[]): void {
+    const t = this.nearestEnemy();
+    if (t && t.hp > 0) this.damageEnemy(t, Math.max(1, Math.round(amount)), 'hit', ev);
+  }
+
+  /** Modo: escudo num inimigo (absorve dano antes da vida). */
+  shieldEnemy(e: WorldEnemy, amount: number, ev: CoreEvent[]): void {
+    this.applyStatus(e.effects, { type: 'shield', power: Math.round(amount), duration: 9999, remaining: 9999, tick: 99, timer: 0 }, `enemy:${e.uid}`, ev);
+  }
+
+  /** Modo: dano direto no herói (explosão de elite, habilidade amaldiçoada). */
+  hurtHero(amount: number, ev: CoreEvent[]): void {
+    this.damageHero(Math.max(1, Math.round(amount)), 'hit', ev);
+  }
+
+  /** Modo: cura o inimigo (regeneração de elite). */
+  healEnemy(e: WorldEnemy, amount: number): void {
+    e.hp = Math.min(e.maxHp, e.hp + amount);
+  }
+
+  /** Modo: tira status de um inimigo (reação que consome os efeitos). */
+  removeEnemyStatus(e: WorldEnemy, types: readonly string[]): void {
+    e.effects = e.effects.filter((s) => !types.includes(s.type));
+  }
+
+  /** Modo: explosão de dano em volta de um inimigo (reação). */
+  burst(center: WorldEnemy, amount: number, radius: number, ev: CoreEvent[]): void {
+    for (const e of this.world.enemies) {
+      if (e.hp > 0 && Math.abs(e.x - center.x) <= radius) this.damageEnemy(e, Math.max(1, Math.round(amount)), 'crit', ev);
+    }
+  }
+
+  /** Golpe sem o evento de animação (a área já mandou um só pra todos). */
+  private heroAttackSilent(target: WorldEnemy, damage: number, ev: CoreEvent[], forceCrit = false): void {
+    const tmp: CoreEvent[] = [];
+    this.heroAttack(target, damage, undefined, tmp, forceCrit);
+    for (const e of tmp) if (e.type !== 'combat.started') ev.push(e);
+  }
+
   // ── Stats / comandos ──────────────────────────────────────────────────────
 
   private recomputeStats(): HeroStats {
+    if (this.hooks) { this.stats = this.hooks.stats(); return this.stats; }
     const bonus = equipmentBonus(this.state.equipment);
     if (this.inLab() && this.labOpts?.moveBonus) bonus.moveSpeed = (bonus.moveSpeed ?? 0) + this.labOpts.moveBonus;
     this.stats = computeHeroStats(
@@ -1428,6 +1622,34 @@ export class GameCore {
     const def = enemyById(typeId);
     const isBoss = role ? role === 'boss' : !!def.boss;
     this.world.spawnQueue.push({ typeId, isBoss, isElite: role ? role === 'elite' : true });
+    return true;
+  }
+
+  /** Lab (tela de dev): aplica um efeito no herói (ou o escudo no 1º monstro em
+   *  campo) e simula uma esquiva, pra ver e ouvir cada efeito sob demanda. */
+  labHeroEffect(kind: ResistKind | 'shield' | 'heroShield' | 'dodge'): boolean {
+    if (!this.inLab()) return false;
+    const foe = this.world.enemies.find((e) => e.hp > 0);
+    if (kind === 'dodge') {
+      this.cmdEvents.push({ type: 'damage.dealt', source: foe ? `enemy:${foe.uid}` : 'enemy:0', target: 'hero', amount: 0, kind: 'dodge' });
+      return true;
+    }
+    if (kind === 'heroShield') {
+      // só visual na prévia: o escudo é efeito de monstro, o herói não absorve dano com ele
+      this.applyStatus(this.heroStatuses, { type: 'shield', power: 0, duration: 4, remaining: 4, tick: 99, timer: 0 }, 'hero', this.cmdEvents);
+      return true;
+    }
+    if (kind === 'shield') {
+      if (!foe) return false;
+      this.applyStatus(foe.effects, { type: 'shield', power: Math.round(foe.maxHp * 0.1), duration: 4, remaining: 4, tick: 99, timer: 0 }, `enemy:${foe.uid}`, this.cmdEvents);
+      return true;
+    }
+    const dmg = Math.max(1, foe?.damage ?? 10);
+    const cfg: Record<ResistKind, [power: number, duration: number, tick: number]> = {
+      poison: [dmg * 0.2, 4, 1], bleed: [dmg * 0.15, 3.2, 0.8], burn: [dmg * 0.2, 3, 0.5], chill: [40, 3, 99], stun: [0, 1.5, 99],
+    };
+    const [power, duration, tick] = cfg[kind];
+    this.applyHeroStatus(kind, power, duration, tick, this.cmdEvents);
     return true;
   }
 

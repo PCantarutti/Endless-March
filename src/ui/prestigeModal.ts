@@ -12,6 +12,7 @@ import { formatNum } from './hud';
 import { RARITY_ORDER } from '../core/types';
 import { ITEM_BASES } from '../data/items';
 import { STANDARD_TOTAL, stageLabel } from '../core/stageGen';
+import { openOverlay, closeOverlay } from './modalFx';
 
 const RARITY_PT: Record<string, string> = {
   common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico', legendary: 'Lendário',
@@ -49,7 +50,7 @@ export class PrestigeModal {
   show(): void {
     this.open = true;
     this.pending = false;
-    this.overlay.hidden = false;
+    openOverlay(this.overlay);
     this.render();
     // estatísticas mudam com o jogo rodando atrás do modal
     this.refresh = window.setInterval(() => { if (this.tab === 'stats') this.render(); }, 1000);
@@ -57,7 +58,7 @@ export class PrestigeModal {
 
   close(): void {
     this.open = false;
-    this.overlay.hidden = true;
+    closeOverlay(this.overlay);
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (this.refresh) { clearInterval(this.refresh); this.refresh = null; }
     this.pending = false;

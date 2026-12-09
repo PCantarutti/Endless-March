@@ -1,14 +1,15 @@
 """
-Gera public/assets/enemy_rock_golem.png a partir da arte original.
+Golem de Pedra: recorta os quadros da arte original para tools/monsters/build.py,
+que reconstrói a pixel art e gera public/assets/monsters/rock_golem.png (+ monsters.json).
 
-  python tools/golem/build.py        (precisa de Pillow, numpy e scipy)
+  python tools/monsters/build.py --only rock_golem [--res 1.5]
 
 src_walk.webp: linha de cima = andando (4 frames).
 src_slam.jpg:  golpe no chão (4 frames: ergue, desce, impacto, guarda).
-Cada golem é separado pelo contorno (fundo branco vira transparente), as duas
-artes são normalizadas para a mesma altura de corpo e todos os frames são
-alinhados pelos pés + centro do tronco. Saída: 8 frames FWxFH lado a lado:
-0-3 walk, 4-7 slam. Índices/fps ficam no manifesto (src/assets/manifest.ts).
+Cada golem é separado pelo contorno (fundo branco vira transparente). parts() devolve
+os quadros no formato de split() dos monstros: cada um num quadro do mesmo tamanho,
+tronco no centro e pé na última linha. Saída final: 8 frames, 0-3 walk, 4-7 slam
+(índices/fps em src/assets/manifest.ts, GOLEM_ANIMS).
 """
 import os
 import numpy as np
@@ -16,8 +17,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 here = os.path.dirname(os.path.abspath(__file__))
-BODY_H = 96          # altura do golem em pé no frame final (px)
-FW, FH = 128, 144    # frame final (espaço p/ braços erguidos e poeira)
+BODY_H = 48  # altura do golem em pé, em unidades de arte (escala 2 no manifesto = 96 px, como antes)
 
 
 def extract(path, n, ybox=None, no_shadow=False):
@@ -52,26 +52,26 @@ def extract(path, n, ybox=None, no_shadow=False):
     return out
 
 
-def place(frames, ref_h):
-    k = BODY_H / ref_h
-    res = []
-    for img, cx, _ in frames:
-        w, h = max(1, round(img.width * k)), max(1, round(img.height * k))
-        small = np.asarray(img.resize((w, h), Image.BOX)).copy()
-        small[..., 3] = np.where(small[..., 3] > 110, 255, 0)  # pixel art: alpha binário
-        c = Image.new('RGBA', (FW, FH))
-        c.alpha_composite(Image.fromarray(small), (int(FW / 2 - cx * k), FH - h))
-        res.append(c)
-    return res
+def frames_of(found):
+    """Põe cada recorte num quadro comum: tronco no centro, pé na última linha."""
+    W = 2 * int(max(max(cx, img.width - cx) for img, cx, _ in found)) + 4
+    H = max(h for *_, h in found)
+    out = []
+    for img, cx, h in found:
+        c = np.zeros((H, W, 4), np.uint8)
+        x0, y0 = int(round(W / 2 - cx)), H - img.height
+        c[y0:y0 + img.height, x0:x0 + img.width] = np.asarray(img)
+        out.append(c)
+    return out
 
 
-walk = extract('src_walk.webp', 4, ybox=(80, 480), no_shadow=True)  # abaixo do título "ANDANDO"
-slam = extract('src_slam.jpg', 4)
-# altura de referência = golem em pé (média da caminhada; guarda no slam).
-frames = place(walk, np.mean([h for *_, h in walk])) + place(slam, slam[3][2])
+def parts():
+    """[(frames, ref_idx, flip)] para tools/monsters/build.py (regrid_sheets).
+    Altura de referência: golem em pé (média da caminhada; guarda no slam)."""
+    walk = extract('src_walk.webp', 4, ybox=(80, 480), no_shadow=True)  # abaixo do título "ANDANDO"
+    slam = extract('src_slam.jpg', 4)
+    return [(frames_of(walk), [0, 1, 2, 3], False), (frames_of(slam), [3], False)]
 
-sheet = Image.new('RGBA', (FW * len(frames), FH))
-for i, f in enumerate(frames): sheet.alpha_composite(f, (i * FW, 0))
-dst = os.path.normpath(os.path.join(here, '..', '..', 'public', 'assets', 'enemy_rock_golem.png'))
-sheet.save(dst)
-print('ok ->', dst, sheet.size)
+
+if __name__ == '__main__':
+    print('use: python tools/monsters/build.py --only rock_golem')

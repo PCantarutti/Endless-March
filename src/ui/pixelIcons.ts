@@ -212,7 +212,7 @@ export function artTransform(t: ArtTune | undefined): string {
   return `transform:translate(${t.x ?? 0}%,${t.y ?? 0}%) rotate(${t.rot ?? 0}deg) scale(${t.scale ?? 1})`;
 }
 
-/** <img> do item (64x64 nativo, o CSS escala com pixelated). */
+/** <img> do item (arte nativa x8, o CSS reduz suave: .px-icon.item-art). */
 export function itemIcon(item: { base: string; set: string }, size = 64): string {
   const tf = artTransform(ITEM_ART[itemArtKey(item)]);
   return `<img class="px-icon item-art" src="${itemArtUrl(item)}" width="${size}" height="${size}" alt="" draggable="false"${tf ? ` style="${tf}"` : ''}>`;

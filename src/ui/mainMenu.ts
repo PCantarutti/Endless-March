@@ -8,6 +8,8 @@ import type { GameCore } from '../core/GameCore';
 import { STANDARD_TOTAL, isEndless, stageLabel } from '../core/stageGen';
 import { icon } from './pixelIcons';
 import { mountMenuScene } from './menuScene';
+import { loadMeta, loadRun } from '../rogue/run';
+import { openOverlay, closeOverlay } from './modalFx';
 
 const SCREEN_KEY = 'EM_screen';
 
@@ -41,6 +43,14 @@ export const MODES: GameMode[] = [
     icon: 'skull',
     locked: (core) => (core.endlessUnlocked() ? null : 'Conclua os mapas da campanha'),
     enter: (core) => { if (!isEndless(core.state.progress.stage)) core.travelToStage(STANDARD_TOTAL + 1); },
+  },
+  {
+    id: 'rogue',
+    name: 'Roguelike',
+    desc: '3 corações, mapa e habilidades na mão. Perdeu os 3, volta do zero.',
+    icon: 'heart',
+    locked: () => null,
+    enter: () => {},
   },
   ...(import.meta.env.DEV ? [{
     id: 'lab',
@@ -79,6 +89,7 @@ export function showMainMenu(
   const progress = (m: GameMode): string => {
     if (m.id === 'campaign') return `Fase ${stageLabel(isEndless(stage) || core.inLab() ? Math.min(highestStage, STANDARD_TOTAL) : stage)} · NV ${core.state.hero.level}`;
     if (m.id === 'endless') return endlessBest > 0 ? `Recorde ∞-${endlessBest}` : 'Sem recorde';
+    if (m.id === 'rogue') return `${loadRun() ? 'Run em andamento · ' : ''}Pó ${loadMeta().dust}`;
     return '';
   };
   const usable = (m: GameMode | undefined): m is GameMode => !!m && !m.locked(core);
@@ -96,8 +107,29 @@ export function showMainMenu(
         <span class="mm-word">${letters('ENDLESS', 0)}</span>
         <span class="mm-word">${letters('MARCH', 7)}</span>
       </h1>
-      <div class="mm-modes modal-panel" hidden>
-        <header class="inv-head center"><h2>Modos de jogo</h2></header>
+    </div>
+    <div class="mm-bar">
+      <div class="mm-tray">
+        <div class="mm-box mm-current">
+          <span>Modo</span>
+          <b data-cur></b>
+        </div>
+        <button class="mm-btn mm-play" data-act="play">Jogar</button>
+        <button class="mm-btn mm-modes-btn" data-act="modes">Modos</button>
+        <button class="mm-btn mm-coll" data-act="collection">Coleção</button>
+        <button class="mm-btn mm-opts" data-act="settings">Opções</button>
+      </div>
+    </div>`;
+  document.body.appendChild(root);
+  const stopScene = mountMenuScene(root);
+
+  // modos: modal centralizado na tela (mesma animação dos outros modais)
+  const modes = document.createElement('div');
+  modes.className = 'modal-overlay';
+  modes.hidden = true;
+  modes.innerHTML = `
+      <div class="modal-panel mm-modes">
+        <header class="inv-head"><h2>Modos de jogo</h2><div class="inv-tabs"></div><button data-act="close" class="inv-close" title="Fechar (Esc)">X</button></header>
         ${MODES.map((m) => {
           const lock = m.locked(core);
           return `<button class="menu-mode" data-mode="${m.id}" ${lock ? 'disabled' : ''}>
@@ -110,23 +142,17 @@ export function showMainMenu(
           </button>`;
         }).join('')}
       </div>
-    </div>
-    <div class="mm-bar">
-      <div class="mm-box mm-current">
-        <span>Modo</span>
-        <b data-cur></b>
-      </div>
-      <div class="mm-tray">
-        <button class="mm-btn mm-play" data-act="play">Jogar</button>
-        <button class="mm-btn mm-modes-btn" data-act="modes">Modos</button>
-        <button class="mm-btn mm-coll" data-act="collection">Coleção</button>
-        <button class="mm-btn mm-opts" data-act="settings">Opções</button>
-      </div>
-    </div>`;
-  document.body.appendChild(root);
-  const stopScene = mountMenuScene(root);
-
-  const modesPanel = root.querySelector<HTMLElement>('.mm-modes')!;
+`;
+  document.body.appendChild(modes);
+  const closeModes = (): void => closeOverlay(modes);
+  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') closeModes(); };
+  addEventListener('keydown', onKey);
+  modes.addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    if (el === modes || el.closest('[data-act="close"]')) { closeModes(); return; }
+    const mode = MODES.find((m) => m.id === el.closest<HTMLElement>('[data-mode]')?.dataset.mode);
+    if (usable(mode)) play(mode);
+  });
   const showCurrent = (): void => {
     root.querySelector('[data-cur]')!.textContent = current!.name;
     root.querySelector('.mm-play')!.setAttribute('title', `${current!.name}${progress(current!) ? ' · ' + progress(current!) : ''}`);
@@ -136,21 +162,17 @@ export function showMainMenu(
   const play = (mode: GameMode): void => {
     localStorage.setItem(LAST_MODE_KEY, mode.id);
     stopScene();
+    removeEventListener('keydown', onKey);
+    modes.remove();
     root.remove();
     onPlay(mode);
   };
 
   root.addEventListener('click', (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-mode], [data-act]');
-    if (!el) { modesPanel.hidden = true; return; }
-    const act = el.dataset.act;
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'settings') onSettings();
     else if (act === 'collection') onCollection();
-    else if (act === 'modes') modesPanel.hidden = !modesPanel.hidden;
+    else if (act === 'modes') openOverlay(modes);
     else if (act === 'play') play(current!);
-    else {
-      const mode = MODES.find((m) => m.id === el.dataset.mode);
-      if (usable(mode)) play(mode);
-    }
   });
 }

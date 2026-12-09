@@ -57,6 +57,8 @@ export class CharacterView {
   private spriteW: number;
   private spriteH: number;
   private scaleVal: number;
+  /** escala da textura na tela (scaleVal / res do manifesto) */
+  private texScale = 1;
   /** arte desenhada olhando p/ o lado errado (manifesto flipX) */
   private artFlip = false;
   private scene: Phaser.Scene;
@@ -83,7 +85,7 @@ export class CharacterView {
     const f = this.sprite.frame;
     const alpha = alphaOf(this.scene, this.sprite.texture.key);
     if (!alpha) return p;
-    const s = this.scaleVal, flip = this.sprite.flipX;
+    const s = this.texScale, flip = this.sprite.flipX;
     const ck = `${f.name}|${fy}|${fx}|${flip ? 1 : 0}`;
     let loc = this.snapCache.get(ck);
     if (!loc) {
@@ -162,7 +164,9 @@ export class CharacterView {
     }
     const s = opts.scale ?? def?.scale ?? 1;
     this.scaleVal = s;
-    this.sprite.setScale(s);
+    // textura com res px por unidade de arte (spritesheets reconstruídas): desenha menor
+    this.texScale = s / (this.animated ? def?.res ?? 1 : 1);
+    this.sprite.setScale(this.texScale);
     this.artFlip = !!def?.flipX;
     this.baseY = groundY - (def?.anchor ? (1 - def.anchor.y) * this.spriteH * s : 0) + (def?.offsetY ?? 0);
     this.sprite.y = this.baseY;

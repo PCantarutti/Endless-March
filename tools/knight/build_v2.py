@@ -1,16 +1,19 @@
 """
-Cavaleiro v2: gera public/assets/hero_knight_v2.png (+ hero_portrait.png) a partir das
-spritesheets de IA (fundo magenta, 4 frames 516x512) baixadas em zips em ~/Downloads.
+Cavaleiro v2: gera public/assets/heroes/knight.png (+ knight_portrait.png e a entrada em
+src/assets/heroes.json) a partir das spritesheets de IA (fundo magenta, 4 frames 516x512)
+baixadas em zips em ~/Downloads.
 
-  python tools/knight/build_v2.py        (precisa de Pillow, numpy e scipy)
+  python tools/knight/build_v2.py [--res 2] [--out pasta]     (Pillow, numpy, scipy)
+
+--res: px da textura por unidade de arte (2 = 100%, 1.5 = 75%). --out: prévia (tela de dev).
 
 Usa o recorte/alinhamento de tools/monsters/build.py. Escolhas (prévias no chat):
 parado C, andar B, ataque A e B (alternam no jogo), morte B.
-Saída: 20 frames FWxFH, pés na última linha, olhando p/ direita:
+Saída: 20 frames FWxFH (res px por unidade de arte), pés na última linha, olhando p/ direita:
   0-3 parado, 4-7 andar, 8-11 ataque A, 12-15 ataque B, 16-19 morte.
 A versão anterior (hero_knight.png, tools/knight/build.py) continua no repo.
 """
-import os, sys
+import json, os, sys
 from PIL import Image
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -29,26 +32,40 @@ PARTS = [
 ]
 
 
-def main():
+HERO_ID = 'knight'  # public/assets/heroes/<id>.png e src/assets/heroes.json
+
+
+def main(res=mb.RES, out=None):
+    """out: pasta de prévia (tela de dev dos heróis): grava lá e não mexe no jogo."""
     dl = os.path.join(os.path.expanduser('~'), 'Downloads')
-    frames = []
+    parts = []
     for z, h, ref in PARTS:
         src = mb.load_sheets([os.path.join(dl, z)])
-        fr, _ = mb.normalize(mb.split(src[h]()), ref, BODY_H, False)
-        frames += fr
-    half = max(max(-ox, ox + im.width) for im, ox, _ in frames)
-    FW, FH = 2 * half + 2, max(-oy for _, _, oy in frames)
-    sheet = Image.new('RGBA', (FW * len(frames), FH))
-    for i, (im, ox, oy) in enumerate(frames):
-        sheet.alpha_composite(im.crop((0, 0, im.width, min(im.height, -oy))), (i * FW + FW // 2 + ox, FH + oy))
-    sheet = mb.snap(sheet)
-    out = os.path.join(root, 'public', 'assets')
-    sheet.save(os.path.join(out, 'hero_knight_v2.png'))
+        parts.append((mb.split(src[h]()), ref, False))
+    # grade da IA reconstruída (ou redução por área) com res px por unidade de arte
+    frames, _ = mb.regrid_sheets(parts, BODY_H, res)
+    sheet, FW, FH = mb.compose(frames)
+    dst = out or os.path.join(root, 'public', 'assets', 'heroes')
+    os.makedirs(dst, exist_ok=True)
+    mb.save_png(sheet, os.path.join(dst, f'{HERO_ID}.png'))
     # retrato do inventário: frame 0 recortado no corpo
     f0 = sheet.crop((0, 0, FW, FH))
-    f0.crop(f0.getbbox()).save(os.path.join(out, 'hero_portrait.png'))
-    print('frame', FW, 'x', FH, '| frames', len(frames))
+    portrait = f0.crop(f0.getbbox())
+    portrait.save(os.path.join(dst, f'{HERO_ID}_portrait.png'))
+    meta = {'fw': FW, 'fh': FH, 'res': res, 'portrait': {'w': portrait.width, 'h': portrait.height}}
+    if out:
+        with open(os.path.join(out, f'{HERO_ID}.json'), 'w') as f:
+            json.dump(meta, f, indent=1, sort_keys=True)
+    else:
+        path = os.path.join(root, 'src', 'assets', 'heroes.json')
+        allh = json.load(open(path)) if os.path.exists(path) else {}
+        allh[HERO_ID] = meta
+        with open(path, 'w') as f:
+            json.dump(allh, f, indent=1, sort_keys=True)
+    print('frame', FW, 'x', FH, '| frames', len(frames), '| res', res)
 
 
 if __name__ == '__main__':
-    main()
+    args = sys.argv[1:]
+    res = float(args[args.index('--res') + 1]) if '--res' in args else mb.RES  # ex.: --res 1.5 = 75%
+    main(res, args[args.index('--out') + 1] if '--out' in args else None)

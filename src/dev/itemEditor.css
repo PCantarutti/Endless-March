@@ -45,7 +45,7 @@ input[type='number'] { width: 70px; }
 .r-rare .frame, .pv.r-rare { border-image-source: url('../assets/ui/slot_rare.png'); }
 .r-epic .frame, .pv.r-epic { border-image-source: url('../assets/ui/slot_epic.png'); }
 .r-legendary .frame, .pv.r-legendary { border-image-source: url('../assets/ui/slot_legendary.png'); }
-.spr { image-rendering: pixelated; }
+.spr { image-rendering: auto; } /* sprite x8: reduz suave (ver .px-icon.item-art) */
 
 .split { display: flex; gap: 14px; align-items: flex-start; }
 .grid-wrap { flex: 1; min-width: 0; }
@@ -148,3 +148,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .setcard { background: var(--panel2); }
 .bulk, .scale { background: var(--panel2); padding: 6px 8px; border: 2px solid var(--line); }
 .scale.pct { border-style: dashed; }
+
+/* tela de dev dos heróis (heroes.html): cartões à esquerda, detalhe à direita */
+.hero-layout { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.hero-layout .cards { grid-template-columns: 1fr; }
+.hero-layout .card { cursor: pointer; }
+.hero-layout .card.sel { border-color: var(--gold); }
