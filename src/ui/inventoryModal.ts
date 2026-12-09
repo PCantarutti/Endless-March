@@ -52,6 +52,10 @@ const DOLL_POS: [Slot, number, number][] = [
   ['amulet', 4, 1], ['bracelet', 5, 1], ['ring1', 4, 2], ['ring2', 5, 2],
 ];
 
+/** segurar pra repetir (s): espera antes de repetir, 1º intervalo, mínimo, e o
+ *  fator que encurta o intervalo a cada repetição (acelera) */
+const HOLD = { delay: 0.35, start: 0.16, min: 0.03, accel: 0.88 };
+
 export const RARITY_NAMES: Record<Rarity, string> = {
   common: 'Comum',
   uncommon: 'Incomum',
@@ -146,6 +150,8 @@ export class InventoryModal {
   private press: { el: HTMLElement; x: number; y: number; mouse: boolean; timer: number } | null = null;
   private drag: { item: ItemInstance; fromSlot: Slot | null; src: HTMLElement; ghost: HTMLElement; over: HTMLElement | null } | null = null;
   private suppressClick = false;
+  /** segurando "+" de atributo ou comprar upgrade: repete cada vez mais rápido */
+  private hold: { act: string; key: string; timer: number; n: number } | null = null;
   private basket!: HTMLElement;
   /** raridade aguardando o 2º clique de confirmação no "vender agora" */
   private confirmSell: Rarity | null = null;
@@ -173,6 +179,11 @@ export class InventoryModal {
     window.addEventListener('resize', this.onResize);
     // arrastar: segurar o item (ou mover com o mouse apertado)
     this.overlay.addEventListener('pointerdown', (e) => this.onPointerDown(e));
+    // segurar "+" de atributo / comprar upgrade: aplica de novo, cada vez mais rápido
+    this.overlay.addEventListener('pointerdown', (e) => this.startHold(e));
+    const stopHold = (): void => this.stopHold();
+    window.addEventListener('pointerup', stopHold);
+    window.addEventListener('pointercancel', stopHold);
     // o clique que encerra um arrasto não seleciona/equipa nada
     this.overlay.addEventListener('click', (e) => {
       if (!this.suppressClick) return;
@@ -347,7 +358,7 @@ export class InventoryModal {
         ${ATTRS.map((a) => `
           <div class="attr-row">${icon(a.icon, 24)}<span>${a.name}</span>
             <span class="val">${hero.attributes[a.key]}${hero.attributes[a.key] >= BALANCE.xp.maxAttribute ? ' (máx)' : ''}</span>
-            <button data-act="attr" data-attr="${a.key}" ${hero.statPoints > 0 && hero.attributes[a.key] < BALANCE.xp.maxAttribute ? '' : 'disabled'} title="Gastar 1 ponto">+</button>
+            <button data-act="attr" data-attr="${a.key}" ${hero.statPoints > 0 && hero.attributes[a.key] < BALANCE.xp.maxAttribute ? '' : 'disabled'} title="Gastar 1 ponto (segure para gastar vários)">+</button>
             <span class="hint">${a.hint}</span></div>`).join('')}
       </div>`;
   }
@@ -525,7 +536,7 @@ export class InventoryModal {
           </div>
           ${maxed
             ? `<button disabled>Máximo</button>`
-            : `<button data-act="buy-upgrade" data-id="${def.id}" class="${afford ? 'gold' : ''}" ${afford ? '' : 'disabled'}>${coin()} ${formatNum(cost)}</button>`}
+            : `<button data-act="buy-upgrade" data-id="${def.id}" class="${afford ? 'gold' : ''}" ${afford ? '' : 'disabled'} data-tip="Comprar (segure para comprar vários)">${coin()} ${formatNum(cost)}</button>`}
         </div>`;
     }).join('');
     return `
@@ -565,6 +576,38 @@ export class InventoryModal {
       case 'manual': break; // ordem do array (montada arrastando)
     }
     return items;
+  }
+
+  // ── segurar pra repetir ───────────────────────────────────────────────────
+
+  private startHold(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    const el = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act="attr"], [data-act="buy-upgrade"]');
+    if (!el || el.disabled) return;
+    this.stopHold();
+    const act = el.dataset.act!, key = (act === 'attr' ? el.dataset.attr : el.dataset.id) ?? '';
+    // o 1º ponto vem do clique normal; segurando, repete
+    this.hold = { act, key, n: 0, timer: window.setTimeout(() => this.holdTick(), HOLD.delay * 1000) };
+  }
+
+  private holdTick(): void {
+    const h = this.hold;
+    if (!h) return;
+    const ok = h.act === 'attr' ? this.core.spendStatPoint(h.key as AttributeKey) : this.core.buyUpgrade(h.key);
+    if (!ok) { this.stopHold(); return; } // acabaram os pontos / o ouro
+    h.n++;
+    this.suppressClick = true; // o clique ao soltar não aplica mais um
+    this.render();
+    const gap = Math.max(HOLD.min, HOLD.start * Math.pow(HOLD.accel, h.n));
+    h.timer = window.setTimeout(() => this.holdTick(), gap * 1000);
+  }
+
+  private stopHold(): void {
+    if (!this.hold) return;
+    clearTimeout(this.hold.timer);
+    const repeated = this.hold.n > 0;
+    this.hold = null;
+    if (repeated) setTimeout(() => { this.suppressClick = false; }); // só o clique deste soltar
   }
 
   // ── interações ────────────────────────────────────────────────────────────

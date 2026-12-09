@@ -348,49 +348,28 @@ body.compact .hud-btn.icon-btn img { width: 22px; height: 22px; }
    ::after é recortado pelo botão seguinte) */
 .tab-btn:hover, .tab-btn:focus-visible { z-index: 82; }
 
-/* ── tooltip de UI: [data-tip] mostra o rótulo no hover ───────────────────
-   Pixel art: contorno em box-shadow (mesmo mixin dos painéis) + setinha,
-   fonte do jogo. pointer-events none pra não brigar com o mouse. */
-[data-tip] { position: relative; }
-[data-tip]:hover::after, [data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: calc(100% + 11px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 80;
-  font-family: var(--title);
-  font-size: 8px;
-  line-height: 1;
-  color: var(--text);
-  background: var(--panel2);
-  padding: 7px 9px;
-  white-space: nowrap;
-  text-transform: none;
-  pointer-events: none;
-  animation: pop 0.12s steps(2);
+/* ── tooltip de UI (src/ui/tooltip.ts): um balão só pro jogo inteiro, de todo
+   [data-tip]/[title]. Pixel art: contorno em box-shadow (mesmo mixin dos
+   painéis) + setinha, fonte do jogo. Fora dos painéis: redesenho não pisca. */
+.ui-tip {
+  position: fixed; z-index: 200; pointer-events: none;
+  font-family: var(--title); font-size: 8px; line-height: 1.3;
+  color: var(--text); background: var(--panel2);
+  padding: 7px 9px; max-width: min(320px, 90vw); white-space: pre-line; text-transform: none;
   box-shadow:
     calc(var(--px) * -1) 0 0 0 var(--ol), var(--px) 0 0 0 var(--ol),
     0 calc(var(--px) * -1) 0 0 var(--ol), 0 var(--px) 0 0 var(--ol),
     inset var(--px) var(--px) 0 0 var(--hi);
 }
-[data-tip]:hover::before, [data-tip]:focus-visible::before {
-  content: '';
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 81;
-  border: 4px solid transparent;
-  border-top-color: var(--ol);
-  border-bottom: none;
-  pointer-events: none;
+.ui-tip[hidden] { display: none; }
+.ui-tip.pop { animation: pop 0.12s steps(2); }
+.ui-tip::before {
+  content: ''; position: absolute; left: var(--arrow-x, 50%); transform: translateX(-50%);
+  top: -9px; border: 4px solid transparent; border-bottom-color: var(--ol); border-top: none;
 }
+.ui-tip.up::before { top: auto; bottom: -9px; border-bottom: none; border-top: 4px solid var(--ol); }
 /* header do modal: o título encolhe antes de cortar as abas */
 .inv-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* tooltip do X (canto direito) alinha à direita p/ não sair da tela */
-.inv-close[data-tip]:hover::after, .inv-close[data-tip]:focus-visible::after { left: auto; right: -3px; transform: none; }
-.inv-close[data-tip]:hover::before, .inv-close[data-tip]:focus-visible::before { left: auto; right: 12px; transform: none; }
 
 h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0 10px; text-transform: uppercase; letter-spacing: 1px; }
 

@@ -15,6 +15,7 @@ import { PrestigeModal } from './ui/prestigeModal';
 import { togglePip } from './ui/pictureInPicture';
 import { setMuted, applyVolumes, attachAudioUnlock, attachAudioVisibility, tone, noise, arp, tick, hum } from './ui/audio';
 import { ChestStage } from './ui/chestStage';
+import { mountTooltips } from './ui/tooltip';
 import { telemetry } from './game/telemetry';
 import { showWelcomeModal } from './ui/offlineModal';
 import { SaveManager } from './save/save';
@@ -53,6 +54,7 @@ if (load.ok) {
 }
 
 // ── views ────────────────────────────────────────────────────────────────────
+mountTooltips(); // balão pixel único pra todo [data-tip]/[title] do jogo
 const inv = new InventoryModal(core);
 const settings = new SettingsModal(core, saveManager, {
   onImport: (data: SaveData) => {

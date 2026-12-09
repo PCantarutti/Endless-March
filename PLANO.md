@@ -205,6 +205,9 @@ save no localStorage, sem backend.
 - [x] Faixas do lendário sorteiam entre TODAS as bases (sem rótulos ARMA/ARMADURA/RELÍQUIA)
 - [x] Aba de baús do modal do herói removida (os baús vivem na tela; "Abrir sozinho"
       segue no cartão de Automação)
+- [x] Tooltip único pro jogo todo (`src/ui/tooltip.ts`): todo `[data-tip]`/`[title]` no balão
+      pixel; fora dos painéis, não pisca quando o modal re-renderiza com o combate
+- [x] Segurar "+" de atributo / comprar upgrade repete cada vez mais rápido (`HOLD` no modal)
 - Knobs: `src/config/chests.ts` (timings, cores, pó, pilha, fly) e `LOOT.legendary`
 - Dev: `dropChests(n, kind)`, `devTrinca()` (ou BAÚS → Trinca), `chestStage`, `chestSfx`
 
