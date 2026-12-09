@@ -35,7 +35,7 @@ const ItemInstance = z.object({
 
 const ChestInstance = z.object({
   id: z.string(),
-  kind: z.enum(['common', 'rare']),
+  kind: z.enum(['common', 'rare', 'legendary']),
   stage: z.number().int().min(1),
 });
 
@@ -68,6 +68,8 @@ const GameState = z.object({
     prestigeLevel: z.number().min(0),
     // campo novo (Etapa 5): saves antigos migram v2→v3 com 0
     prestigeClaimed: z.number().int().min(0).default(0),
+    // campos novos (baús): saves antigos entram zerados, sem migração
+    dust: z.number().min(0).default(0),
   }),
   equipment: z.object({
     weapon: ItemInstance.nullable(), helm: ItemInstance.nullable(), chest: ItemInstance.nullable(),
@@ -80,6 +82,7 @@ const GameState = z.object({
     items: z.array(ItemInstance),
   }),
   closedChests: z.array(ChestInstance),
+  collection: z.array(z.string()).default([]),
   upgrades: z.record(z.string(), z.number()),
   automation: z.object({
     autoEquip: z.boolean(),
@@ -97,6 +100,8 @@ const GameState = z.object({
     createdAt: z.number(),
     totalKills: z.number().min(0),
     deaths: z.number().min(0),
+    // campo novo (estatísticas): saves antigos entram vazios
+    stats: z.record(z.string(), z.number()).default({}),
   }),
 });
 

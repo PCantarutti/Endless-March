@@ -16,6 +16,7 @@ import { RARITY_ORDER, emptyEquipment } from './types';
 import { LOOT, sellValue, dismantleValue, expandCost } from '../config/loot';
 import { UPGRADES, UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { rollChestLoot } from './loot';
+import { DUST_BY_RARITY } from '../config/chests';
 import { itemPower, acceptableSlots } from './items';
 import { getStageDef, isEndless, endlessIndex, STANDARD_TOTAL, type StageDef } from './stageGen';
 import { VFX_LAB_STAGE, VFX_LAB_ROSTER } from './vfxLab';
@@ -25,7 +26,7 @@ import { ABILITIES } from '../data/abilities';
 import type { CoreEvent, DamageKind } from './events';
 import type { BossSpecial, ResistKind } from './types';
 import type {
-  GameState, WorldState, WorldEnemy, HeroStats, StatusEffect, ChestInstance, Slot, ItemInstance,
+  GameState, WorldState, WorldEnemy, HeroStats, StatusEffect, ChestInstance, Slot, ItemInstance, ChestItemInfo, ChestKind,
 } from './types';
 
 /** Cria um GameState novo (jogo zerado). */
@@ -40,14 +41,15 @@ export function createNewGame(seed?: string): GameState {
       abilities: ['power_strike', 'whirlwind', 'execute'],
     },
     progress: { stage: 1, wave: 0, highestStage: 1, retryFromStart: false, endlessBest: 0 },
-    economy: { gold: 0, prestigeTokens: 0, prestigeLevel: 0, prestigeClaimed: 0 },
+    economy: { gold: 0, prestigeTokens: 0, prestigeLevel: 0, prestigeClaimed: 0, dust: 0 },
     equipment: emptyEquipment(),
     inventory: { capacity: 24, items: [] },
     closedChests: [],
+    collection: [],
     upgrades: {},
     automation: { autoEquip: false, autoSellBelow: 'none', autoOpenChests: false },
     settings: { speed: 1, muted: false, compact: false, offlineCapHours: BALANCE.save.offlineCapHours },
-    meta: { createdAt: Date.now(), totalKills: 0, deaths: 0 },
+    meta: { createdAt: Date.now(), totalKills: 0, deaths: 0, stats: {} },
   };
 }
 
@@ -123,8 +125,48 @@ export class GameCore {
       }
     }
 
+    if (!this.inLab()) {
+      this.bump('playTime', dt / this.state.settings.speed); // tempo real, não o acelerado
+      this.countStats(ev);
+    }
     this.state.rngState = this.rng.snapshot();
     return ev;
+  }
+
+  /** Soma n num contador da tela de estatísticas (meta.stats). */
+  bump(key: string, n = 1): void {
+    const st = this.state.meta.stats;
+    st[key] = (st[key] ?? 0) + n;
+  }
+
+  /** Estatísticas que saem direto dos eventos do tick (jogo ao vivo e offline). */
+  private countStats(ev: CoreEvent[]): void {
+    const st = this.state.meta.stats;
+    for (const e of ev) {
+      switch (e.type) {
+        case 'damage.dealt':
+          if (e.kind === 'heal') { if (e.target === 'hero') this.bump('healed', e.amount); break; }
+          if (e.kind === 'dodge') { if (e.target === 'hero') this.bump('dodged'); break; }
+          if (e.source === 'hero' && e.target !== 'hero') {
+            this.bump('damageDealt', e.amount);
+            if (e.kind === 'crit') this.bump('crits');
+            if (e.amount > (st.highestHit ?? 0)) st.highestHit = e.amount;
+          } else if (e.target === 'hero') this.bump('damageTaken', e.amount);
+          break;
+        case 'gold.gained': this.bump('goldEarned', e.amount); break;
+        case 'item.sold': this.bump('itemsSold'); this.bump('goldEarned', e.gold); break;
+        case 'item.dismantled': this.bump('itemsDismantled'); this.bump('goldEarned', e.gold); break;
+        case 'upgrade.bought': this.bump('goldSpent', e.cost); break;
+        case 'chest.dropped': this.bump(`chestsDropped_${e.kind}`); break;
+        case 'chest.opened':
+          this.bump(`chestsOpened_${e.kind}`);
+          for (const it of e.items) { this.bump('itemsFound'); this.bump(`itemsFound_${it.rarity}`); }
+          break;
+        case 'stage.completed': this.bump('stagesCleared'); break;
+        case 'boss.special': this.bump('bossSpecials'); break;
+        default: break;
+      }
+    }
   }
 
   // ── Fases do mundo ────────────────────────────────────────────────────────
@@ -296,6 +338,8 @@ export class GameCore {
     this.heroStatuses = [];
     // baú raro GARANTIDO no fim de cada fase
     this.dropChest('rare', ev);
+    // fase de chefão: + baú lendário
+    if (this.stageDef.isBoss) this.dropChest('legendary', ev);
     this.world.phase = 'stage_pause';
     this.world.phaseTimer = BALANCE.hero.stagePause;
     ev.push({ type: 'state.dirty' });
@@ -430,6 +474,7 @@ export class GameCore {
 
   private grantKillRewards(e: WorldEnemy, ev: CoreEvent[]): void {
     this.state.meta.totalKills += 1;
+    if (!this.inLab()) { if (e.isBoss) this.bump('bossesKilled'); else if (e.isElite) this.bump('elitesKilled'); }
 
     // ouro
     const rank = e.isBoss ? 6 : e.isElite ? 3 : 1;
@@ -470,7 +515,7 @@ export class GameCore {
     if (this.state.hero.level >= maxLevel) this.state.hero.xp = 0;
   }
 
-  private dropChest(kind: 'common' | 'rare', ev: CoreEvent[]): void {
+  private dropChest(kind: ChestKind, ev: CoreEvent[]): void {
     const chest: ChestInstance = {
       id: `chest_${this.rng.int(1, 999_999_999)}_${this.state.progress.stage}_${kind}`,
       kind,
@@ -981,8 +1026,12 @@ export class GameCore {
    * então o mesmo baú sempre solta os mesmos itens. Automação (auto-equipar /
    * auto-vender) é aplicada item a item; se o inventário não comportar, o baú
    * NÃO abre (nada é perdido).
+   * Cada item ganha um `info` (coleção/pó/comparação) ANTES de equipar — a
+   * animação só apresenta o que já foi decidido. deferDust: a UI credita o pó
+   * quando o item chega na mochila (claimDust); sem ele, o pó entra na hora.
    */
-  openChest(chestId: string): { ok: true; items: ItemInstance[] } | { ok: false; reason: 'not_found' | 'full' } {
+  openChest(chestId: string, opts: { deferDust?: boolean } = {}):
+    { ok: true; items: ItemInstance[]; info: ChestItemInfo[] } | { ok: false; reason: 'not_found' | 'full' } {
     const idx = this.state.closedChests.findIndex((c) => c.id === chestId);
     if (idx < 0) return { ok: false, reason: 'not_found' };
     const chest = this.state.closedChests[idx];
@@ -1014,6 +1063,9 @@ export class GameCore {
 
     // aplica
     this.state.closedChests.splice(idx, 1);
+    const seen = new Set(this.state.collection);
+    const info = items.map((item) => this.commitChestItem(item, seen));
+    if (!opts.deferDust) this.claimDust(info.reduce((s, i) => s + i.po, 0));
     const ev: CoreEvent[] = [];
     for (const item of items) {
       const slot = this.autoEquipSlot(item);
@@ -1042,11 +1094,33 @@ export class GameCore {
         ev.push({ type: 'item.gained', item });
       }
     }
-    ev.push({ type: 'chest.opened', chestId: chest.id, kind: chest.kind, items });
+    ev.push({ type: 'chest.opened', chestId: chest.id, kind: chest.kind, items, info });
     ev.push({ type: 'state.dirty' });
     this.refreshStats();
     this.cmdEvents.push(...ev);
-    return { ok: true, items };
+    return { ok: true, items, info };
+  }
+
+  /** Coleção (base|raridade) + comparação com o equipado no mesmo slot. */
+  private commitChestItem(item: ItemInstance, seen: Set<string>): ChestItemInfo {
+    const key = `${item.base}|${item.rarity}`;
+    const novo = !seen.has(key);
+    if (novo) { seen.add(key); this.state.collection.push(key); }
+    const po = novo ? 0 : DUST_BY_RARITY[RARITY_ORDER.indexOf(item.rarity)];
+    const slots = acceptableSlots(item);
+    const eq = slots.length ? this.state.equipment[slots.length > 1 ? this.ringSlotFor() : slots[0]] : null;
+    const same = !eq || eq.mainStat.stat === item.mainStat.stat;
+    const raw = same ? item.mainStat.value - (eq?.mainStat.value ?? 0) : itemPower(item) - itemPower(eq!);
+    const delta = Math.round(raw * 100) / 100;
+    return { novo, po, stat: same ? item.mainStat.stat : 'power', delta, melhor: delta > 0 };
+  }
+
+  /** Credita o pó adiado (o item chegou na mochila). */
+  claimDust(amount: number): void {
+    if (amount <= 0) return;
+    this.state.economy.dust += amount;
+    this.bump('dustEarned', amount);
+    this.cmdEvents.push({ type: 'state.dirty' });
   }
 
   /** Fila de eventos dos comandos do jogador (despejada no próximo tick). */
@@ -1097,9 +1171,14 @@ export class GameCore {
     return true;
   }
 
+  /** true enquanto a UI (palco dos baús, aba visível) faz a abertura
+   *  automática com animação; aqui só abre direto em segundo plano/offline. */
+  uiChestOpen = false;
+
   /** Abre 1 baú por segundo quando a automação está ligada (para se o inventário encher). */
   private autoOpenTimer = 0;
   private tickAutoOpen(dt: number): void {
+    if (this.uiChestOpen) return;
     if (!this.state.automation.autoOpenChests || this.state.closedChests.length === 0) return;
     this.autoOpenTimer -= dt;
     if (this.autoOpenTimer > 0) return;
@@ -1173,6 +1252,8 @@ export class GameCore {
       }
     }
     if (total > 0) {
+      this.bump('itemsSold', this.state.inventory.items.length - keep.length);
+      this.bump('goldEarned', total);
       this.state.inventory.items = keep;
       this.state.economy.gold += total;
       this.cmdEvents.push({ type: 'state.dirty' });
@@ -1188,6 +1269,7 @@ export class GameCore {
     const cost = this.expandInventoryCost();
     if (this.state.economy.gold < cost) return false;
     this.state.economy.gold -= cost;
+    this.bump('goldSpent', cost);
     this.state.upgrades.inventorySlots = (this.state.upgrades.inventorySlots ?? 0) + 1;
     this.state.inventory.capacity += LOOT.inventory.perPurchase;
     this.cmdEvents.push(

@@ -4,7 +4,7 @@
 // Tudo balanceável aqui, sem tocar no código.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { Rarity } from '../core/types';
+import type { Rarity, Slot } from '../core/types';
 
 export interface ChestTable {
   /** quantos itens o baú solta */
@@ -34,6 +34,17 @@ export const LOOT = {
       minRarity: 'uncommon',
       affixBonus: 1,
     } satisfies ChestTable,
+  },
+
+  /** baú lendário (fim de fase de chefão): 3 faixas, 1 item cada.
+   *  A faixa 3 garante Épico+ (se algum set liberado aceitar). */
+  legendary: {
+    affixBonus: 1,
+    reels: [
+      { slots: ['weapon'] as Slot[], rarityWeights: { common: 0, uncommon: 15, rare: 45, epic: 30, legendary: 10 } },
+      { slots: ['helm', 'chest', 'gloves', 'boots', 'offhand'] as Slot[], rarityWeights: { common: 0, uncommon: 15, rare: 45, epic: 30, legendary: 10 } },
+      { slots: ['amulet', 'bracelet', 'ring1'] as Slot[], rarityWeights: { common: 0, uncommon: 0, rare: 0, epic: 62, legendary: 38 } },
+    ] satisfies { slots: Slot[]; rarityWeights: Record<Rarity, number> }[],
   },
 
   /** afixos por raridade (0 a 4) */

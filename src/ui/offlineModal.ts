@@ -51,7 +51,7 @@ export function showWelcomeModal(info: WelcomeInfo): void {
           <div>${icon('coin', 24)}<span><b>${formatNum(s.goldGained)}</b> ouro</span></div>
           <div>${icon('star', 24)}<span><b>${formatNum(s.xpGained)}</b> XP</span></div>
           <div>${icon('up', 24)}<span><b>${s.levelsGained > 0 ? '+' + s.levelsGained : s.levelsGained}</b> níveis</span></div>
-          <div>${chestIcon('common', 24)}<span><b>${s.chestsCommon + s.chestsRare}</b> baús (${s.chestsRare} raros)</span></div>
+          <div>${chestIcon('common', 24)}<span><b>${s.chestsCommon + s.chestsRare + (s.chestsLegendary ?? 0)}</b> baús (${s.chestsRare} raros${s.chestsLegendary ? `, ${s.chestsLegendary} lendários` : ''})</span></div>
           <div>${icon('skull', 24)}<span><b>${s.deaths}</b> mortes</span></div>
           <div>${icon('flag', 24)}<span>fase <b>${s.finalStage}</b></span></div>
         </div>

@@ -1,0 +1,165 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Pilha de baús fechados com física de corpo rígido (matter-js): cada baú cai
+// do topo da tela em qualquer ponto, gira, quica e se acomoda em cima dos
+// outros (ragdoll) — no teto da janela de combate ou nas laterais dela.
+// Corpos estáticos: a própria janela, o chão na altura da base dela e as
+// bordas da tela. Unidades = px lógicos do overlay.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import Matter from 'matter-js';
+import type { ChestInstance } from '../core/types';
+import { CHEST_FX, type ChestTier } from '../config/chests';
+import { drawChestBody, type Particles } from './chestFx';
+import { tone } from './audio';
+
+const P = CHEST_FX.pile;
+const { Engine, Bodies, Body, Composite, Events, Query, Sleeping } = Matter;
+
+/** Janela de combate (sólida) e largura da tela, em px lógicos. */
+export interface Bins { x0: number; x1: number; top: number; floor: number; W: number }
+
+interface PileBody extends Matter.Body { chestId?: string; tier?: ChestTier }
+
+export class ChestPile {
+  private engine = Engine.create({ enableSleeping: true });
+  private statics: Matter.Body[] = [];
+  private bodies = new Map<string, PileBody>();
+  private binsKey = '';
+  private synced = false;
+  private lastThud = 0;
+  /** baús fechados que não couberam (viram "+N") */
+  extra = 0;
+  private bins: Bins = { x0: 0, x1: 0, top: 0, floor: 0, W: 0 };
+
+  constructor(private parts: Particles) {
+    this.engine.gravity.y = P.gravity;
+    // impacto forte: poeira + baque (com throttle)
+    Events.on(this.engine, 'collisionStart', (ev) => {
+      for (const pair of ev.pairs) {
+        const a = pair.bodyA as PileBody, b = pair.bodyB as PileBody;
+        const speed = Math.max(a.speed, b.speed);
+        if (speed < P.thudSpeed) continue;
+        const c = pair.collision.supports[0] ?? a.position;
+        this.parts.dust(c.x, c.y, speed > P.thudSpeed * 2 ? 5 : 2, 16);
+        const now = performance.now();
+        if (now - this.lastThud > 60) {
+          this.lastThud = now;
+          tone(150, 0.05, 'square', 0.03 * Math.min(1, speed / 12), -50);
+        }
+      }
+    });
+  }
+
+  /** Reposiciona chão e paredes (resize). Baús fora delas caem de novo. */
+  setBins(bins: Bins): void {
+    const key = `${bins.x0}|${bins.x1}|${bins.top}|${bins.floor}|${bins.W}`;
+    if (key === this.binsKey) return;
+    this.binsKey = key;
+    this.bins = bins;
+    Composite.remove(this.engine.world, this.statics);
+    const T = 40, H = 2000, opt = { isStatic: true, friction: 0.8 };
+    this.statics = [
+      Bodies.rectangle(bins.W / 2, bins.floor + T / 2, bins.W + 2 * T, T, opt), // chão
+      Bodies.rectangle((bins.x0 + bins.x1) / 2, (bins.top + bins.floor) / 2, bins.x1 - bins.x0, bins.floor - bins.top, opt), // janela
+      Bodies.rectangle(-T / 2, bins.floor - H / 2, T, H, opt), // borda esquerda da tela
+      Bodies.rectangle(bins.W + T / 2, bins.floor - H / 2, T, H, opt), // borda direita
+    ];
+    Composite.add(this.engine.world, this.statics);
+    for (const b of this.bodies.values()) Sleeping.set(b, false);
+  }
+
+  /** Reconcilia com core.state.closedChests: novos caem, abertos somem. */
+  sync(chests: readonly ChestInstance[]): void {
+    const list = chests.slice(0, P.maxBodies);
+    this.extra = chests.length - list.length;
+    const keep = new Set(list.map((c) => c.id));
+    let removed = false;
+    for (const [id, b] of this.bodies) {
+      if (keep.has(id)) continue;
+      Composite.remove(this.engine.world, b);
+      this.bodies.delete(id);
+      removed = true;
+    }
+    if (removed) for (const b of this.bodies.values()) Sleeping.set(b, false); // os de cima caem
+    let spawned = 0;
+    for (const ch of list) {
+      if (this.bodies.has(ch.id)) continue;
+      // cai girando de qualquer ponto do topo da tela
+      const x = P.w / 2 + Math.random() * Math.max(0, this.bins.W - P.w);
+      // na carga do jogo os baús entram em fila (não nascem todos no mesmo ponto)
+      const y = -P.h - (this.synced ? 0 : spawned++ * P.h * 1.2);
+      const b = Bodies.rectangle(x, y, P.w, P.h, {
+        restitution: P.restitution, friction: P.friction, frictionAir: 0.01, density: 0.002,
+        angle: (Math.random() - 0.5) * 1.2,
+      }) as PileBody;
+      b.chestId = ch.id;
+      b.tier = ch.kind;
+      Body.setAngularVelocity(b, (Math.random() - 0.5) * P.spin);
+      Composite.add(this.engine.world, b);
+      this.bodies.set(ch.id, b);
+    }
+    this.synced = true;
+  }
+
+  /** Avança a física em sub-passos de ≤16ms. Devolve se algo ainda se mexe. */
+  step(dt: number): boolean {
+    let ms = dt * 1000;
+    while (ms > 0) {
+      const h = Math.min(16, ms);
+      Engine.update(this.engine, h);
+      ms -= h;
+    }
+    // baú que escapou (resize brusco): volta pro topo da caçamba
+    for (const b of this.bodies.values()) {
+      if (b.position.y > this.bins.floor + 200) Body.setPosition(b, { x: b.position.x, y: -P.h });
+    }
+    return [...this.bodies.values()].some((b) => !b.isSleeping);
+  }
+
+  /** focus 0..1: escurece os baús em cima da janela (abertura em foco). */
+  /** focus 0..1: escurece os baús em cima da janela (abertura em foco).
+   *  picked: baús marcados pra abrir juntos (acesos). */
+  draw(ctx: CanvasRenderingContext2D, focus = 0, picked: readonly string[] = []): void {
+    const { x0, x1, top } = this.bins, dim = `brightness(${1 - (1 - P.focusDim) * focus})`;
+    for (const b of this.bodies.values()) {
+      const onRoof = focus > 0 && b.position.y < top && b.position.x > x0 && b.position.x < x1;
+      const lit = picked.includes(b.chestId ?? '');
+      ctx.filter = lit ? 'brightness(1.6)' : onRoof ? dim : 'none';
+      drawChestBody(ctx, b.position.x, b.position.y, b.angle, b.tier ?? 'common');
+    }
+    ctx.filter = 'none';
+  }
+
+  /** Pulinho do baú marcado. */
+  hop(id: string): void {
+    const b = this.bodies.get(id);
+    if (!b) return;
+    Sleeping.set(b, false);
+    Body.setVelocity(b, { x: b.velocity.x, y: -P.hop });
+    Body.setAngularVelocity(b, (Math.random() - 0.5) * 0.15);
+  }
+
+  /** Baú sob o ponto (px lógicos). */
+  hit(x: number, y: number): { id: string; tier: ChestTier; x: number; y: number } | null {
+    const found = Query.point([...this.bodies.values()], { x, y })[0] as PileBody | undefined;
+    if (!found?.chestId) return null;
+    return { id: found.chestId, tier: found.tier ?? 'common', x: found.position.x, y: found.position.y + P.h / 2 };
+  }
+
+  /** Empurrão em quem está perto (clique/abertura chacoalha a pilha). */
+  poke(x: number, y: number, force = 0.02): void {
+    for (const b of this.bodies.values()) {
+      const dx = b.position.x - x, dy = b.position.y - y, d = Math.hypot(dx, dy);
+      if (d > 60 || d < 1) continue;
+      Sleeping.set(b, false);
+      Body.applyForce(b, b.position, { x: (dx / d) * force * b.mass, y: -force * b.mass });
+    }
+  }
+
+  /** Acima do baú mais alto (pra posicionar o "+N"). */
+  topLeft(): { x: number; y: number } {
+    let top: Matter.Vector = { x: P.w, y: this.bins.top };
+    for (const b of this.bodies.values()) if (b.position.y < top.y) top = b.position;
+    return { x: top.x, y: top.y - P.h };
+  }
+}

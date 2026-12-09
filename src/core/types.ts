@@ -62,9 +62,25 @@ export interface ItemInstance {
   locked: boolean;
 }
 
+/** "Commit" de um item de baú, decidido ao abrir (antes de qualquer animação). */
+export interface ChestItemInfo {
+  /** primeira vez que essa base+raridade sai (coleção) */
+  novo: boolean;
+  /** pó que o item rende (repetido); 0 se novo */
+  po: number;
+  /** atributo comparado; 'power' quando o equipado tem outro atributo principal */
+  stat: StatKey | 'power';
+  /** item - equipado no mesmo slot (slot vazio: o valor inteiro) */
+  delta: number;
+  melhor: boolean;
+}
+
+/** comum (3% por kill), raro (fim de fase), lendário (fim de fase de chefão) */
+export type ChestKind = 'common' | 'rare' | 'legendary';
+
 export interface ChestInstance {
   id: string;
-  kind: 'common' | 'rare';
+  kind: ChestKind;
   stage: number;
 }
 
@@ -114,6 +130,8 @@ export interface EconomyState {
   prestigeLevel: number;
   /** maior fase já contada em tokens de prestígio (evita farmar a mesma fase) */
   prestigeClaimed: number;
+  /** pó: ganho com itens repetidos de baú */
+  dust: number;
 }
 
 export interface AutomationState {
@@ -140,10 +158,13 @@ export interface GameState {
   equipment: Record<Slot, ItemInstance | null>;
   inventory: { capacity: number; items: ItemInstance[] };
   closedChests: ChestInstance[];
+  /** coleção: chaves `base|raridade` já obtidas */
+  collection: string[];
   upgrades: Record<string, number>;
   automation: AutomationState;
   settings: SettingsState;
-  meta: { createdAt: number; totalKills: number; deaths: number };
+  /** stats: contadores da conta (tela de estatísticas); sobrevivem ao prestígio */
+  meta: { createdAt: number; totalKills: number; deaths: number; stats: Record<string, number> };
 }
 
 /** Estado de runtime do combate (não vai no save; recriado ao carregar). */

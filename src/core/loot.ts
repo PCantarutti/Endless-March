@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Rng } from './rng';
-import type { BossSpecial, ItemInstance, Rarity, ResistKind, StatKey } from './types';
+import type { BossSpecial, ChestKind, ItemInstance, Rarity, ResistKind, StatKey } from './types';
 import { RARITY_ORDER } from './types';
 import { LOOT, chestIlvlRange } from '../config/loot';
 import { generateItem, rollRarity } from './items';
@@ -54,6 +54,8 @@ export function setsForStage(stage: number): { sets: SetDef[]; setWeights: Recor
  */
 export function rollChestRarity(
   rng: Rng, weights: Record<Rarity, number>, minRarity: Rarity | null, sets: readonly SetDef[],
+  /** pesos zeram todas as aceitas: a mais ALTA (faixa garantida do lendário) em vez da mais baixa */
+  fallbackHighest = false,
 ): Rarity {
   const accepted = new Set(sets.flatMap((s) => s.rarities));
   if (!accepted.size) return rollRarity(rng, weights, minRarity); // nenhum set restringe nada
@@ -62,18 +64,30 @@ export function rollChestRarity(
   if (!cands.length) cands = [RARITY_ORDER.filter((r) => accepted.has(r)).pop()!];
   const w = cands.map((r) => weights[r] ?? 0);
   // os pesos do baú zeram todas as aceitas (ex.: baú raro numa fase só de comuns): a mais baixa
-  if (!w.some((x) => x > 0)) return cands[0];
+  if (!w.some((x) => x > 0)) return fallbackHighest ? cands[cands.length - 1] : cands[0];
   return rng.weighted(cands, w);
 }
 
-export function rollChestLoot(rng: Rng, kind: 'common' | 'rare', stage: number): ItemInstance[] {
-  const table = LOOT.chest[kind];
+export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number): ItemInstance[] {
   // faixa por fase: teto em rampa linear até nível 100 na fase 115, piso 10
   // níveis abaixo (config/loot.ts); cada item sorteia o seu
   const [ilvlMin, ilvlMax] = chestIlvlRange(stage);
   const items: ItemInstance[] = [];
   const favored = resistsForStage(stage);
   const { sets, setWeights } = setsForStage(stage);
+  if (kind === 'legendary') {
+    // 1 item por faixa (armas / armaduras / relíquias), na ordem das faixas
+    const L = LOOT.legendary;
+    for (const reel of L.reels) {
+      const rarity = rollChestRarity(rng, reel.rarityWeights, null, sets, true);
+      items.push(generateItem(rng, {
+        ilvl: rng.int(ilvlMin, ilvlMax), rarity, slot: rng.pick(reel.slots),
+        affixBonus: L.affixBonus, favored, sets, setWeights,
+      }));
+    }
+    return items;
+  }
+  const table = LOOT.chest[kind];
   for (let i = 0; i < table.items; i++) {
     const rarity = rollChestRarity(rng, table.rarityWeights, table.minRarity, sets);
     items.push(generateItem(rng, {

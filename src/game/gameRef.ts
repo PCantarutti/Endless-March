@@ -5,7 +5,8 @@
 
 import type { GameCore } from '../core/GameCore';
 
-export const gameRef: { core: GameCore | null } = { core: null };
+/** paused: a abertura de um baú raro+ segura a simulação (o idle para). */
+export const gameRef: { core: GameCore | null; paused: boolean } = { core: null, paused: false };
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 360;
 

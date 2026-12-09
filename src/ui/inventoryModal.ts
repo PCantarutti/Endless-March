@@ -526,7 +526,7 @@ export class InventoryModal {
       <div class="chest-card ${c.kind}">
         ${chestIcon(c.kind, 36)}
         <div>
-          <div class="chest-name">Baú ${c.kind === 'rare' ? 'Raro' : 'Comum'}</div>
+          <div class="chest-name">Baú ${c.kind === 'legendary' ? 'Lendário' : c.kind === 'rare' ? 'Raro' : 'Comum'}</div>
           <div class="chest-stage">Fase ${c.stage}</div>
         </div>
         <button data-act="open-chest" data-id="${c.id}" class="primary">Abrir</button>

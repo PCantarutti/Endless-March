@@ -31,6 +31,14 @@
 
 * { box-sizing: border-box; }
 
+/* REGRA (não reverter): nenhuma barra de rolagem nativa aparece no jogo — a
+   branca do navegador quebra a pixel art. A rolagem continua por roda, toque e
+   teclado. Nunca reative scrollbar em nenhum elemento (nada de scrollbar-width
+   auto/thin, scrollbar-color ou ::-webkit-scrollbar visível): o teste
+   src/__tests__/noScrollbar.test.ts falha se isso mudar. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -245,10 +253,12 @@ input[type='checkbox']:checked {
 #game-container {
   flex: 1;
   display: flex;
-  align-items: center;
+  /* janela de combate no pé da tela: o espaço de cima é onde os baús caem */
+  align-items: flex-end;
   justify-content: center;
   min-height: 0;
-  padding-bottom: 10px;
+  /* espaço pra barra de "abrir todos" embaixo da janela */
+  padding-bottom: 48px;
 }
 #game-container canvas { image-rendering: pixelated; box-shadow: 0 0 0 4px var(--ol), 0 0 0 8px var(--panel); }
 
@@ -800,7 +810,6 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
   overflow-y: auto; overflow-x: hidden;
   box-shadow: 0 0 0 3px var(--ol), 0 0 0 6px #6b4a2a, 0 0 0 9px #2a1a10, 0 0 0 12px #c98a1b, 0 0 0 15px var(--ol);
   margin-top: 15px; margin-bottom: 26px;
-  scrollbar-color: #8a6a3a #2b2420;
 }
 .map-sheet { position: relative; background-size: 100% 100%; image-rendering: pixelated; }
 .map-path { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -876,8 +885,7 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 
 /* inventário sem barras de rolagem: rola pela roda/toque; a barra vertical
    empurrava a grade (7x54px) e criava scroll horizontal */
-.inv-grid, .panel-row .modal-panel { overflow-x: hidden; scrollbar-width: none; }
-.inv-grid::-webkit-scrollbar, .panel-row .modal-panel::-webkit-scrollbar { display: none; }
+.inv-grid, .panel-row .modal-panel { overflow-x: hidden; }
 
 /* -- aba 8 do mapa (modo infinito) -- */
 .map-panel .endless-box {
@@ -919,10 +927,9 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 .devlab-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--title); font-size: 10px; }
 .devlab-opts, .devlab-actions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .devlab-filter { font: 16px var(--body); background: var(--bg); color: var(--text); border: 1px solid var(--hi); padding: 2px 6px; }
-.devlab-grid { overflow-y: auto; scrollbar-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 4px; overflow-x: hidden; }
+.devlab-grid { overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 4px; overflow-x: hidden; }
 .devlab-enemy { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 4px 6px; line-height: 1; min-width: 0; margin: 0; }
 .devlab-enemy[hidden] { display: none; }
-.devlab-grid::-webkit-scrollbar { display: none; }
 .devlab-thumb { width: 52px; height: 52px; display: flex; align-items: end; justify-content: center; overflow: hidden; }
 .devlab-name { font-size: 15px; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
 .devlab-kind { font-size: 13px; color: var(--muted); }
@@ -1014,3 +1021,38 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 .sell-basket.locked.drop-bad { outline: none; }
 .sell-basket.locked .sb-icon { animation: none; } /* travada fica parada */
 .devlab-items { bottom: 42px; }
+.devlab-chests { position: fixed; left: 8px; bottom: 76px; z-index: 60; }
+.devlab-chests .devlab-toggle { position: static; }
+/* lista em cima do botão; o padding cobre o vão pro hover não cair no caminho */
+.devlab-chest-menu {
+  display: none; position: absolute; left: 0; bottom: 100%; padding-bottom: 4px;
+  flex-direction: column; align-items: stretch; gap: 4px; white-space: nowrap;
+}
+.devlab-chests:hover .devlab-chest-menu { display: flex; }
+
+/* ── palco dos baús (overlay por cima da janela de combate) ─────────────── */
+/* abaixo dos modais (.modal-overlay = 40), acima do jogo e do HUD */
+.chest-overlay { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 35; }
+.chest-overlay.pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+body.chest-hover { cursor: pointer; }
+.chest-bar { position: fixed; z-index: 36; transform: translateX(-50%); display: flex; gap: 6px; }
+.chest-bar[hidden], .chest-bar button[hidden] { display: none; }
+.chest-bar b { font-weight: normal; opacity: 0.8; }
+.hud-money { display: flex; flex-direction: column; gap: 9px; }
+.hud-money .hud-gold { padding-top: 1px; padding-bottom: 1px; }
+.hud-money .px-icon { width: 18px; height: 18px; }
+.hud-gold.hud-dust { color: #c8a0ff; }
+.hud-btn.bump { animation: bag-bump 0.25s steps(3); }
+@keyframes bag-bump {
+  40% { transform: translateY(-3px); filter: drop-shadow(0 0 6px #ffe040); }
+  100% { transform: none; filter: none; }
+}
+
+/* aba de estatísticas (modal de prestígio) */
+.stats-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.stats-grid b.bad { color: var(--bad); }
+.stats-grid b.t-common { color: var(--r-common); }
+.stats-grid b.t-uncommon { color: var(--r-uncommon); }
+.stats-grid b.t-rare { color: var(--r-rare); }
+.stats-grid b.t-epic { color: var(--r-epic); }
+.stats-grid b.t-legendary { color: var(--r-legendary); }

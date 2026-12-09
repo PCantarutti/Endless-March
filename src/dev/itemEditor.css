@@ -4,6 +4,13 @@
   --text: #efe6d8; --muted: #a8998a; --gold: #ffd23f; --accent: #d9902f; --bad: #e43b44; --ok: #63c74d;
 }
 * { box-sizing: border-box; }
+/* REGRA (não reverter): nenhuma barra de rolagem nativa aparece no jogo — a
+   branca do navegador quebra a pixel art. A rolagem continua por roda, toque e
+   teclado. Nunca reative scrollbar em nenhum elemento (nada de scrollbar-width
+   auto/thin, scrollbar-color ou ::-webkit-scrollbar visível): o teste
+   src/__tests__/noScrollbar.test.ts falha se isso mudar. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 20px/1.15 'VT323', monospace; }
 #editor { display: flex; flex-direction: column; height: 100vh; }
 button, input, select { font: inherit; color: var(--text); background: var(--panel2); border: 2px solid var(--line); padding: 2px 6px; }

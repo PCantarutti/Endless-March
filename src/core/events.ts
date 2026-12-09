@@ -3,7 +3,7 @@
 // As views ASSINAM esses eventos e nunca alteram o estado.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { WorldEnemy, ItemInstance, Slot } from './types';
+import type { WorldEnemy, ItemInstance, Slot, ChestItemInfo, ChestKind } from './types';
 
 export type DamageKind = 'hit' | 'crit' | 'dodge' | 'dot' | 'heal' | 'shield';
 
@@ -19,7 +19,7 @@ export type CoreEvent =
   | { type: 'stage.started'; stage: number }
   | { type: 'boss.special'; uid: number; name: string }
   | { type: 'stage.completed'; stage: number; time?: number; record?: boolean }
-  | { type: 'chest.dropped'; kind: 'common' | 'rare'; stage: number }
+  | { type: 'chest.dropped'; kind: ChestKind; stage: number }
   | { type: 'item.gained'; item: ItemInstance }
   | { type: 'item.equipped'; item: ItemInstance; slot: Slot }
   | { type: 'item.unequipped'; item: ItemInstance; slot: Slot }
@@ -27,7 +27,7 @@ export type CoreEvent =
   | { type: 'item.dismantled'; item: ItemInstance; gold: number }
   | { type: 'item.locked'; item: ItemInstance; locked: boolean }
   | { type: 'item.lost'; item: ItemInstance; reason: 'full' }
-  | { type: 'chest.opened'; chestId: string; kind: 'common' | 'rare'; items: ItemInstance[] }
+  | { type: 'chest.opened'; chestId: string; kind: ChestKind; items: ItemInstance[]; info: ChestItemInfo[] }
   | { type: 'inventory.full' }
   | { type: 'inventory.expanded'; capacity: number }
   | { type: 'gold.gained'; amount: number }

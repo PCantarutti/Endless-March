@@ -13,10 +13,12 @@
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/vt323": "^5.3.1",
+    "matter-js": "^0.20.0",
     "phaser": "^3.80.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@types/matter-js": "^0.20.2",
     "typescript": "^5.5.4",
     "vite": "^5.4.0",
     "vitest": "^2.0.5"

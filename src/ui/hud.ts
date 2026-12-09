@@ -11,6 +11,7 @@ import { stageBiomeName, stageLabel, isEndless, STANDARD_TOTAL } from '../core/s
 import { RARITY_ORDER } from '../core/types';
 import { icon, itemIcon, chestIcon } from './pixelIcons';
 import { itemName } from '../core/items';
+import { setMuted } from './audio';
 
 export class Hud {
   private q = <T extends HTMLElement>(sel: string): T => this.root.querySelector(sel) as T;
@@ -44,12 +45,16 @@ export class Hud {
           <div class="bar-row">${icon('star', 24)}<div class="bar xp"><div class="bar-fill"></div><span class="bar-text"></span></div></div>
         </div>
         <div class="hud-right">
-          <span class="hud-gold">${icon('coin', 24)}<span></span></span>
+          <div class="hud-money">
+            <span class="hud-gold">${icon('coin', 24)}<span></span></span>
+            <span class="hud-gold hud-dust" title="Pó: vem de itens repetidos dos baús">${icon('dust', 24)}<span></span></span>
+          </div>
           <button class="hud-level" data-act="inv" title="Herói / atributos (I)">NV <span></span><span class="badge pulse"></span></button>
           <button class="hud-btn icon-btn" data-act="inv" title="Inventário (I)">${icon('bag', 24)}<span class="badge hud-chests"></span></button>
           <button class="hud-btn icon-btn" data-act="map" title="Mapa das fases (M)">${icon('map', 24)}</button>
           <button class="hud-btn icon-btn" data-act="prestige" title="Prestígio — renascer com bônus permanente">${icon('skull', 24)}</button>
           <button class="hud-btn icon-btn" data-act="pip" title="Luta em janela flutuante (picture-in-picture)">${icon('pip', 24)}</button>
+          <button class="hud-btn icon-btn" data-act="mute" title="Som liga/desliga">${icon(core.state.settings.muted ? 'mute' : 'sound', 24)}</button>
           <button class="hud-btn icon-btn" data-act="settings" title="Configurações">${icon('gear', 24)}</button>
           <div class="hud-speed"></div>
         </div>
@@ -61,7 +66,12 @@ export class Hud {
     root.querySelectorAll<HTMLElement>('[data-act]').forEach((btn) => {
       const act = btn.dataset.act;
       btn.addEventListener('click', () => {
-        if (act === 'settings') onToggleSettings?.();
+        if (act === 'mute') {
+          core.state.settings.muted = !core.state.settings.muted;
+          setMuted(core.state.settings.muted);
+          btn.innerHTML = icon(core.state.settings.muted ? 'mute' : 'sound', 24);
+        } else if (act === 'settings') onToggleSettings?.();
+        else if (act === 'inv') { this.clearBag(); onToggleInventory?.(); }
         else if (act === 'map') onToggleMap?.();
         else if (act === 'prestige') onTogglePrestige?.();
         else if (act === 'pip') onTogglePip?.();
@@ -103,8 +113,8 @@ export class Hud {
     // pontos sobrando sem atributo abaixo do teto não acendem o selo
     const canSpend = Object.values(hero.attributes).some((v) => v < BALANCE.xp.maxAttribute);
     this.q('.hud-level .badge').textContent = hero.statPoints > 0 && canSpend ? `+${hero.statPoints}` : '';
-    const chests = this.core.state.closedChests.length;
-    this.q('.hud-chests').textContent = chests > 0 ? String(chests) : '';
+    this.q('.hud-chests').textContent = this.bagNew > 0 ? String(this.bagNew) : '';
+    this.q('.hud-dust span').textContent = formatNum(economy.dust);
 
     const hpPct = Math.max(0, Math.min(100, (hero.hp / maxHp) * 100));
     this.q('.bar.hp .bar-fill').style.transform = `scaleX(${hpPct / 100})`;
@@ -127,6 +137,30 @@ export class Hud {
     this.speedButtons.forEach((btn, i) => btn.classList.toggle('active', BALANCE.speeds[i] === settings.speed));
   }
 
+  /** itens que chegaram na mochila desde a última vez que ela foi aberta */
+  private bagNew = 0;
+
+  /** Item(ns) dos baús chegando na mochila: badge sobe, mochila pula e brilha. */
+  bagArrive(n: number): void {
+    this.bagNew += n;
+    this.refresh();
+    const bag = this.q('.hud-btn[data-act="inv"]');
+    bag.classList.remove('bump');
+    void bag.offsetWidth; // reinicia a animação
+    bag.classList.add('bump');
+  }
+
+  /** Ponto de chegada dos itens voando (px CSS, centro do ícone da mochila). */
+  bagPoint(): { x: number; y: number } {
+    const r = this.q('.hud-btn[data-act="inv"]').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  clearBag(): void {
+    this.bagNew = 0;
+    this.refresh();
+  }
+
   toast(html: string, kind: 'gold' | 'chest' | 'level' | 'death' | 'info' | 'loot' = 'info'): void {
     const el = document.createElement('div');
     el.className = `toast toast-${kind}`;
@@ -145,7 +179,7 @@ export class Hud {
     for (const ev of events) {
       switch (ev.type) {
         case 'chest.dropped':
-          this.toast(`${chestIcon(ev.kind, 24)} Baú ${ev.kind === 'rare' ? 'RARO' : 'comum'}!`, 'chest');
+          this.toast(`${chestIcon(ev.kind, 24)} Baú ${ev.kind === 'legendary' ? 'LENDÁRIO' : ev.kind === 'rare' ? 'RARO' : 'comum'}!`, 'chest');
           dirty = true;
           break;
         case 'hero.leveledUp':

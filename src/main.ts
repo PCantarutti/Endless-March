@@ -13,7 +13,8 @@ import { SettingsModal } from './ui/settingsModal';
 import { StageMapModal } from './ui/stageMapModal';
 import { PrestigeModal } from './ui/prestigeModal';
 import { togglePip } from './ui/pictureInPicture';
-import { setMuted, attachAudioUnlock, attachAudioVisibility } from './ui/audio';
+import { setMuted, attachAudioUnlock, attachAudioVisibility, tone, noise, arp, tick, hum } from './ui/audio';
+import { ChestStage } from './ui/chestStage';
 import { telemetry } from './game/telemetry';
 import { showWelcomeModal } from './ui/offlineModal';
 import { SaveManager } from './save/save';
@@ -87,6 +88,9 @@ await Promise.all([
   document.fonts.load('20px "VT323"'),
 ]).catch(() => undefined);
 createGame('game-container', core);
+// baús empilhados no teto da janela de combate + palco das aberturas
+const chestStage = new ChestStage(core, (msg) => hud.toast(msg, 'info'), hud);
+if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).chestStage = chestStage;
 
 if (corruptMsg || offlineSummary || resetMsg) {
   showWelcomeModal({ corruptMsg, resetMsg, offline: offlineSummary, title: resetMsg ? 'Novo começo!' : undefined });
@@ -135,6 +139,7 @@ window.addEventListener('keydown', (e) => {
     core.state.settings.speed = Number(e.key) as 1 | 2 | 4;
     hud.refresh();
   } else if (e.key === 'i' || e.key === 'I') {
+    hud.clearBag();
     inv.toggle();
   } else if (e.key === 'm' || e.key === 'M') {
     map.toggle();
@@ -162,6 +167,11 @@ if (import.meta.env.DEV) {
   // laboratório de VFX: um inimigo de cada golpe na fase 900
   (window as unknown as Record<string, unknown>).vfxLab = () => core.enterDevLab();
   (window as unknown as Record<string, unknown>).exitVfxLab = () => core.exitDevLab();
+  // baús: dropChests(5, 'rare') solta baús na pilha; chestSfx.* testa os sons
+  (window as unknown as Record<string, unknown>).dropChests = (n = 1, kind: 'common' | 'rare' | 'legendary' = 'common') => {
+    for (let i = 0; i < n; i++) (core as unknown as { dropChest(k: string, ev: unknown[]): void }).dropChest(kind, []);
+  };
+  (window as unknown as Record<string, unknown>).chestSfx = { tone, noise, arp, tick, hum };
 }
 
 // painel do campo de treino (botão LAB): spawn de qualquer inimigo + toggles

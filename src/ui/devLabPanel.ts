@@ -85,6 +85,31 @@ export function mountDevLabPanel(core: GameCore): void {
     items.title = 'Tela de dev dos itens';
     items.addEventListener('click', () => { location.href = './items.html'; });
     document.body.append(items);
+
+    // gerar baús (caem na pilha com física): hover no botão mostra a lista em cima
+    const wrap = document.createElement('div');
+    wrap.className = 'devlab-chests';
+    const chests = document.createElement('button');
+    chests.className = 'devlab-toggle';
+    chests.textContent = 'BAÚS';
+    chests.title = 'Gerar baús (dev)';
+    const menu = document.createElement('div');
+    menu.className = 'devlab-chest-menu';
+    const PRESETS: [string, [string, number][]][] = [
+      ['+5 comuns', [['common', 5]]],
+      ['+3 raros', [['rare', 3]]],
+      ['+1 lendário', [['legendary', 1]]],
+      ['+20 mix', [['common', 14], ['rare', 6]]],
+    ];
+    menu.innerHTML = PRESETS.map(([label], i) => `<button class="devlab-toggle" data-i="${i}">${label}</button>`).join('');
+    const drop = (core as unknown as { dropChest(k: string, ev: unknown[]): void }).dropChest.bind(core);
+    menu.addEventListener('click', (e) => {
+      const i = (e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i;
+      if (i === undefined) return;
+      for (const [kind, n] of PRESETS[Number(i)][1]) for (let k = 0; k < n; k++) drop(kind, []);
+    });
+    wrap.append(menu, chests);
+    document.body.append(wrap);
   }
 
   const opts = panel.querySelectorAll<HTMLInputElement>('[data-opt]');

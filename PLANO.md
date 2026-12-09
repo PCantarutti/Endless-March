@@ -13,7 +13,7 @@ save no localStorage, sem backend.
 ## 2. Arquitetura (decidida — não reverter sem motivo)
 
 - **Stack:** Vite + TypeScript, Phaser 3 (render, pixelArt), vitest (testes do core),
-  zod (validação do save). HUD e modais em HTML/CSS por cima do canvas.
+  zod (validação do save), matter-js (física da pilha de baús). HUD e modais em HTML/CSS por cima do canvas.
 - **Core puro** em `src/core`, sem nenhuma dependência de DOM/Phaser:
   `GameCore.tick(dt) → CoreEvent[]`. As views assinam eventos e **nunca** alteram estado.
 - **Determinismo:** RNG sfc32 com seed serializada no save; `fork(salt)` para
@@ -26,6 +26,9 @@ save no localStorage, sem backend.
 - **Save:** chave `th_save` + backups rotativos `th_save_b1..b3` + órfão
   `th_save_corrupt`; campo `version` + cadeia de migração + validação zod.
 - Velocidade do jogo (1x/2x/4x) multiplica o dt **na view**; a lógica não sabe da diferença.
+- **Sem barra de rolagem nativa em lugar nenhum** (a branca do navegador quebra a pixel
+  art): regra global no topo de `src/ui/style.css` e `src/dev/itemEditor.css`; rolagem por
+  roda/toque/teclado. Nunca reativar — `noScrollbar.test.ts` falha se alguém reativar.
 
 ### Mapa de pastas
 
@@ -174,6 +177,24 @@ save no localStorage, sem backend.
 - [x] Pós-pedido (ferramenta): **laboratório de VFX** — fase dev 900 com um
       inimigo de cada AttackKind (`window.vfxLab()` / `window.exitVfxLab()`)
 
+### ✅ Etapa 7 — Abertura de baús (palco sobre a janela de combate)
+
+- [x] Commit no core ao abrir (`openChest` → `info`): coleção `base|raridade` (NOVO! ou pó
+      [1,3,10,30,100]), delta vs equipado no mesmo slot; save ganhou `collection` e
+      `economy.dust` (default, sem migração)
+- [x] Baú **lendário** (fim de fase de chefão, além do raro): 3 faixas armas/armaduras/
+      relíquias, faixa 3 Épico+ (`LOOT.legendary`)
+- [x] Overlay `ChestStage`: canvas pixel (escala inteira) + canvas de texto; baús fechados
+      caem do topo nas LATERAIS da janela de combate com física de corpo rígido
+      (matter-js, `chestPile.ts`): giram, quicam e se amontoam; clique abre
+- [x] Animações: comum, raro (suspense/silhueta), lendário (roletas, final inédito), LEVA
+      (≤8) e ESTEIRA (9–40, resumo, tooltip, segurar 0.5s pula); >40 = esteiras em fila
+- [x] Clique acelera 5x / fecha; fecha sozinho (idle AFK); raro+ pausa a simulação
+      (`gameRef.paused`); itens voam pra mochila (máx. 12), pó entra na chegada,
+      badge de itens novos e contador de pó no HUD, botão de mudo no HUD
+- Knobs: `src/config/chests.ts` (timings, cores, pó, pilha, fly) e `LOOT.legendary`
+- Dev: `dropChests(n, kind)`, `chestStage`, `chestSfx`
+
 ## 4. Bugs já corrigidos (não repetir)
 
 - **Herói invisível após morrer:** tween de morte em tempo real vs respawn em tempo
@@ -195,7 +216,7 @@ save no localStorage, sem backend.
 ## 5. Comandos e estado atual
 
 - `npm run dev` — servidor de desenvolvimento
-- `npm test` — vitest (**113 testes** passando)
+- `npm test` — vitest (**157 testes** passando)
 - `npm run build` — build estático em `dist/`
 - Saves no localStorage: `th_save`, backups `th_save_b1..b3`, órfão `th_save_corrupt`
 - `python tools/pwa/make_icons.py` — regera os ícones PWA (arte em texto no script)

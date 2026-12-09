@@ -21,6 +21,11 @@ export const PALETTE: Record<string, string> = {
 
 export const ICONS: Record<string, string[]> = {
   ...ITEM_ICONS,
+  // pó: montinho lilás com brilhos
+  dust: [
+    '............', '.....w......', '....kvk.....', '...kvpvk..w.', '....kpk..kvk', '.w...k....k.',
+    '.....kk.....', '...kkvvkk...', '..kvvwvvpk..', '.kvpvvvppPk.', 'kppppPpPPPPk', 'kkkkkkkkkkkk',
+  ],
   coin: [
     '............', '...kkkkkk...', '..kyyyyyyk..', '.kyywyyyyok.', '.kywyooyyok.', '.kyyyoyyyok.',
     '.kyyyoyyyok.', '.kyyooyyyok.', '.kyyyyyyook.', '..kooooook..', '...kkkkkk...', '............',
@@ -119,6 +124,7 @@ export const ICONS: Record<string, string[]> = {
 };
 
 const RARE_CHEST = { b: '#3c9cff', B: '#1f5fa8' };
+const LEGENDARY_CHEST = { b: '#e8b030', B: '#7a4a10', y: '#ff3050' };
 
 const cache = new Map<string, string>();
 
@@ -175,6 +181,6 @@ export function itemIcon(item: { base: string; set: string }, size = 64): string
   return `<img class="px-icon item-art" src="${itemArtUrl(item)}" width="${size}" height="${size}" alt="" draggable="false"${tf ? ` style="${tf}"` : ''}>`;
 }
 
-export function chestIcon(kind: 'common' | 'rare', size = 36): string {
-  return icon('chest', size, kind === 'rare' ? RARE_CHEST : undefined);
+export function chestIcon(kind: 'common' | 'rare' | 'legendary', size = 36): string {
+  return icon('chest', size, kind === 'rare' ? RARE_CHEST : kind === 'legendary' ? LEGENDARY_CHEST : undefined);
 }

@@ -18,6 +18,7 @@ export interface OfflineSummary {
   stagesCleared: number;
   chestsCommon: number;
   chestsRare: number;
+  chestsLegendary?: number;
   finalStage: number;
 }
 
@@ -58,7 +59,8 @@ export function simulateOffline(state: GameState, seconds: number): OfflineResul
         case 'stage.completed': summary.stagesCleared++; break;
         case 'chest.dropped':
           if (ev.kind === 'common') summary.chestsCommon++;
-          else summary.chestsRare++;
+          else if (ev.kind === 'rare') summary.chestsRare++;
+          else summary.chestsLegendary = (summary.chestsLegendary ?? 0) + 1;
           break;
         default: break;
       }

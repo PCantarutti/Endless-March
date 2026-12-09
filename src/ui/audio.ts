@@ -128,3 +128,92 @@ export function playSfx(id: string): void {
     osc.stop(t + n.dur + 0.03);
   }
 }
+// ── síntese direta p/ a abertura de baús ─────────────────────────────────────
+// Volumes já são absolutos (≈0.05); CHEST_VOL ajusta tudo de uma vez.
+const CHEST_VOL = 1;
+let lastTick = 0;
+
+function live(): AudioContext | null {
+  if (muted) return null;
+  const ac = ensureCtx();
+  return ac && ac.state === 'running' ? ac : null;
+}
+
+/** Nota simples; slide = Hz somados até o fim (varredura). */
+export function tone(freq: number, dur = 0.08, type: OscillatorType = 'square', vol = 0.05, slide = 0, delay = 0): void {
+  const ac = live();
+  if (!ac) return;
+  const t0 = ac.currentTime + delay;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
+  g.gain.setValueAtTime(vol * CHEST_VOL, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g).connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.03);
+}
+
+/** Ruído branco decaindo, com lowpass (explosões, impactos). */
+export function noise(dur = 0.2, vol = 0.08, cutoff = 1200): void {
+  const ac = live();
+  if (!ac) return;
+  const n = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, n, ac.sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = ac.createBufferSource();
+  const lp = ac.createBiquadFilter();
+  const g = ac.createGain();
+  lp.type = 'lowpass';
+  lp.frequency.value = cutoff;
+  g.gain.value = vol * CHEST_VOL;
+  src.buffer = buf;
+  src.connect(lp).connect(g).connect(ac.destination);
+  src.start();
+}
+
+/** Arpejo: uma nota a cada `gap` segundos. */
+export function arp(notes: number[], gap: number, vol = 0.045): void {
+  notes.forEach((f, i) => tone(f, 0.14, 'square', vol, 0, i * gap));
+}
+
+/** Clique curto da roleta (throttle 20ms: rolagem rápida não vira chiado). */
+export function tick(freq: number): void {
+  const ac = live();
+  if (!ac || ac.currentTime - lastTick < 0.02) return;
+  lastTick = ac.currentTime;
+  tone(freq, 0.018, 'square', 0.022);
+  tone(freq * 2, 0.008, 'square', 0.01);
+}
+
+/** Zumbido contínuo subindo de f0 a f1 (sawtooth + lowpass). Devolve quem para. */
+export function hum(f0: number, f1: number, dur: number, vol = 0.05): () => void {
+  const ac = live();
+  if (!ac) return () => undefined;
+  const t0 = ac.currentTime;
+  const osc = ac.createOscillator();
+  const lp = ac.createBiquadFilter();
+  const g = ac.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(f0, t0);
+  osc.frequency.linearRampToValueAtTime(f1, t0 + dur);
+  lp.type = 'lowpass';
+  lp.frequency.value = 900;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol * CHEST_VOL, t0 + Math.max(0.05, dur * 0.8));
+  osc.connect(lp).connect(g).connect(ac.destination);
+  osc.start(t0);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const now = ac.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    osc.stop(now + 0.12);
+  };
+}
