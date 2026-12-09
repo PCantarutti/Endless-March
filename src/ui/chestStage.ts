@@ -70,6 +70,8 @@ export class ChestStage implements Stage {
   /** baús clicados em sequência, esperando pickWindow pra abrir juntos */
   private picked: string[] = [];
   private pickT = 0;
+  /** Shift + botão esquerdo arrastando: marca baús ao passar; abre ao soltar Shift */
+  private sweep = false;
   /** abertura em curso veio do "abrir sozinho" */
   private autoRun = false;
   private autoWait = 0;
@@ -91,6 +93,10 @@ export class ChestStage implements Stage {
     window.addEventListener('pointermove', (e) => {
       this.mouse = { x: e.clientX / this.s, y: e.clientY / this.s };
       this.pile.drag(e.clientX / this.s, e.clientY / this.s);
+      if (this.sweep && e.buttons & 1) {
+        const g = this.hit(e.clientX, e.clientY);
+        if (g) this.pick(g);
+      }
       document.body.classList.toggle('chest-hover', !!this.hit(e.clientX, e.clientY));
     });
     // roda do mouse: a grade da esteira rola (a página não)
@@ -106,6 +112,14 @@ export class ChestStage implements Stage {
     window.addEventListener('contextmenu', (e) => {
       if (this.pile.holding || this.hit(e.clientX, e.clientY)) e.preventDefault();
     });
+    // soltou Shift (ou perdeu o foco): abre os baús marcados na varredura
+    const endSweep = (): void => {
+      if (!this.sweep) return;
+      this.sweep = false;
+      this.flushPicked();
+    };
+    window.addEventListener('keyup', (e) => { if (e.key === 'Shift') endSweep(); });
+    window.addEventListener('blur', endSweep);
     window.addEventListener('pointerup', stopHold);
     window.addEventListener('pointercancel', stopHold);
     // abrir em massa: comuns primeiro, raros no fim; lendários num lote próprio
@@ -228,6 +242,18 @@ export class ChestStage implements Stage {
         document.body.classList.add('chest-grab');
       }
       return;
+    }
+    if (e.button === 0 && e.shiftKey && !this.small) {
+      // varredura: marca o baú embaixo e os que o mouse cruzar. Fora de baú
+      // o clique segue normal (shift+clique na interface continua funcionando)
+      this.sweep = true;
+      const g = this.hit(e.clientX, e.clientY);
+      if (g) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.pick(g);
+        return;
+      }
     }
     const a = this.anim;
     if (a) {
@@ -482,7 +508,7 @@ export class ChestStage implements Stage {
       }
     }
     this.stepFlights(dt);
-    if (this.picked.length && (this.pickT += dt) >= CHEST_TIMING.mass.pickWindow) this.flushPicked();
+    if (this.picked.length && !this.sweep && (this.pickT += dt) >= CHEST_TIMING.mass.pickWindow) this.flushPicked();
     this.stepAuto(dt);
     const fStep = dt / PILE.focusFade;
     this.focus = this.anim ? Math.min(1, this.focus + fStep) : Math.max(0, this.focus - fStep);
