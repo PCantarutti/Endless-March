@@ -113,7 +113,11 @@ export class Hud {
     // pontos sobrando sem atributo abaixo do teto não acendem o selo
     const canSpend = Object.values(hero.attributes).some((v) => v < BALANCE.xp.maxAttribute);
     this.q('.hud-level .badge').textContent = hero.statPoints > 0 && canSpend ? `+${hero.statPoints}` : '';
-    this.q('.hud-chests').textContent = this.bagNew > 0 ? String(this.bagNew) : '';
+    // só conta os itens novos que AINDA estão no inventário: auto-venda,
+    // auto-equipar, venda/desmanche manual tiram o item da conta sozinhos
+    const inv = new Set(this.core.state.inventory.items.map((i) => i.id));
+    for (const id of this.bagNew) if (!inv.has(id)) this.bagNew.delete(id);
+    this.q('.hud-chests').textContent = this.bagNew.size > 0 ? String(this.bagNew.size) : '';
     this.q('.hud-dust span').textContent = formatNum(economy.dust);
 
     const hpPct = Math.max(0, Math.min(100, (hero.hp / maxHp) * 100));
@@ -138,11 +142,11 @@ export class Hud {
   }
 
   /** itens que chegaram na mochila desde a última vez que ela foi aberta */
-  private bagNew = 0;
+  private bagNew = new Set<string>();
 
   /** Item(ns) dos baús chegando na mochila: badge sobe, mochila pula e brilha. */
-  bagArrive(n: number): void {
-    this.bagNew += n;
+  bagArrive(ids: readonly string[]): void {
+    for (const id of ids) this.bagNew.add(id);
     this.refresh();
     const bag = this.q('.hud-btn[data-act="inv"]');
     bag.classList.remove('bump');
@@ -157,7 +161,7 @@ export class Hud {
   }
 
   clearBag(): void {
-    this.bagNew = 0;
+    this.bagNew.clear();
     this.refresh();
   }
 

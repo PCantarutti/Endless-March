@@ -69,6 +69,7 @@ export class GameCore {
     }
     // saves antigos (3–4 pts/nível sem teto) podiam ter pontos sem onde gastar
     this.state.hero.statPoints = clampStatPoints(this.state.hero.statPoints, this.state.hero.attributes);
+    this.sanitizeInventory();
     this.stats = this.recomputeStats();
     this.stageDef = getStageDef(this.state.progress.stage);
     this.world = this.buildWorld();
@@ -1124,6 +1125,15 @@ export class GameCore {
     this.cmdEvents.push({ type: 'chest.dropped', kind: 'legendary', stage });
   }
 
+  /** Capacidade do inventário vem das expansões compradas; valor inflado (teste
+   *  de dev, bug) desenhava milhares de células e travava o modal. Nunca fica
+   *  abaixo da quantidade de itens que já estão lá. */
+  private sanitizeInventory(): void {
+    const inv = this.state.inventory, I = LOOT.inventory;
+    const cap = I.startCapacity + I.perPurchase * (this.state.upgrades.inventorySlots ?? 0);
+    if (inv.capacity > cap) inv.capacity = Math.max(cap, inv.items.length);
+  }
+
   /** Credita o pó adiado (o item chegou na mochila). */
   claimDust(amount: number): void {
     if (amount <= 0) return;
@@ -1427,6 +1437,7 @@ export class GameCore {
     this.rng = new Rng(this.state.seed);
     try { this.rng = Rng.restore(this.state.seed, this.state.rngState); } catch { /* seed nova */ }
     this.state.hero.statPoints = clampStatPoints(this.state.hero.statPoints, this.state.hero.attributes);
+    this.sanitizeInventory();
     this.stats = this.recomputeStats();
     this.stageDef = getStageDef(this.state.progress.stage);
     this.world = this.buildWorld();

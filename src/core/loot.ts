@@ -87,7 +87,7 @@ export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number, force?: 
     for (const reel of L.reels) {
       const rarity = force ?? rollChestRarity(rng, reel.rarityWeights, null, sets, true);
       items.push(generateItem(rng, {
-        ilvl: rng.int(ilvlMin, ilvlMax), rarity, slot: rng.pick(reel.slots),
+        ilvl: rng.int(ilvlMin, ilvlMax), rarity, slot: reel.slots.length ? rng.pick(reel.slots) : null,
         affixBonus: L.affixBonus, favored, sets, setWeights,
       }));
     }

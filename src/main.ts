@@ -48,21 +48,27 @@ if (load.ok) {
   if (load.reason === 'corrupt') corruptMsg = load.error ?? 'o save estava corrompido';
   if (load.reason === 'outdated') resetMsg = 'O jogo ganhou um sistema novo de itens e sets, e saves antigos não são compatíveis.';
   core = new GameCore();
+  // jogo novo (sem save, save antigo ou corrompido): as opções do jogador ficam
+  core.state.settings = saveManager.loadSettings() ?? core.state.settings;
 }
 
 // ── views ────────────────────────────────────────────────────────────────────
 const inv = new InventoryModal(core);
 const settings = new SettingsModal(core, saveManager, {
   onImport: (data: SaveData) => {
+    // as opções não viajam no arquivo: ficam as deste navegador
+    const opts = core.state.settings;
     core.replaceState(data.state);
-    applyVolumes(core.state.settings.volumes);
+    core.state.settings = opts;
     saveManager.save(core);
   },
   onReset: () => {
     saveManager.save(core); // preserva como backup antes de apagar
     saveManager.clear();
+    // reset zera o progresso, não as opções
+    const opts = core.state.settings;
     core.replaceState(createNewGame());
-    applyVolumes(core.state.settings.volumes);
+    core.state.settings = opts;
     saveManager.save(core);
   },
 });

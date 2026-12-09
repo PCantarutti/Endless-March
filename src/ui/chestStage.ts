@@ -16,6 +16,7 @@ import { Particles, ScreenFx, clamp01, drawItem, preloadItem } from './chestFx';
 import { ChestPile } from './chestPile';
 import { CommonAnim, IS, LegendaryAnim, RareAnim, rCol, rIdx, type ChestAnim, type Stage } from './chestAnims';
 import { EsteiraAnim, LevaAnim, type Opened } from './chestMass';
+import { MaquinaAnim, MesaAnim, type LegendRow } from './chestLegendMass';
 import { tick, tone } from './audio';
 
 const PILE = CHEST_FX.pile;
@@ -28,7 +29,8 @@ interface Flight { item: ItemInstance; info: ChestItemInfo; x0: number; y0: numb
 
 /** O que o palco precisa do HUD. */
 export interface BagHud {
-  bagArrive(n: number): void;
+  /** itens que chegaram (ids); o HUD só conta os que ficaram no inventário */
+  bagArrive(ids: readonly string[]): void;
   bagPoint(): { x: number; y: number };
 }
 
@@ -58,8 +60,6 @@ export class ChestStage implements Stage {
   mouse: { x: number; y: number } | null = null;
   /** lotes de baús (ids) esperando a esteira atual terminar */
   private queue: string[][] = [];
-  /** o pedido inteiro passou de levaMax: todo lote vira esteira */
-  private massEsteira = false;
   private holdTimer = 0;
   private bar = document.createElement('div');
   /** tela pequena: botão-baú com menu (no lugar da pilha e da barra) */
@@ -99,14 +99,16 @@ export class ChestStage implements Stage {
     const stopHold = (): void => { clearTimeout(this.holdTimer); };
     window.addEventListener('pointerup', stopHold);
     window.addEventListener('pointercancel', stopHold);
-    // abrir em massa: comuns primeiro, raros no fim (lendários abrem um a um)
+    // abrir em massa: comuns primeiro, raros no fim; lendários num lote próprio
+    // (1 = lendário normal, até mesaMax = MESA, mais = MÁQUINA)
     this.bar.className = 'chest-bar';
     this.bar.innerHTML = `
       <button data-k="common">${chestIcon('common', 12)} Comuns <b></b></button>
       <button data-k="rare">${chestIcon('rare', 12)} Raros <b></b></button>
-      <button data-k="all" class="gold">Abrir todos <b></b></button>`;
+      <button data-k="all" class="gold">Abrir todos <b></b></button>
+      <button data-k="legendary">${chestIcon('legendary', 12)} Lendários <b></b></button>`;
     this.bar.addEventListener('click', (e) => {
-      const k = (e.target as HTMLElement).closest('button')?.dataset.k as 'common' | 'rare' | 'all' | undefined;
+      const k = (e.target as HTMLElement).closest('button')?.dataset.k as 'common' | 'rare' | 'all' | 'legendary' | undefined;
       if (k) this.openMany(k);
     });
     document.body.appendChild(this.bar);
@@ -119,7 +121,7 @@ export class ChestStage implements Stage {
         <button data-k="common">${chestIcon('common', 12)} Comuns <b></b></button>
         <button data-k="rare">${chestIcon('rare', 12)} Raros <b></b></button>
         <button data-k="all" class="gold">Todos <b></b></button>
-        <button data-k="legendary">${chestIcon('legendary', 12)} 1 Lendário <b></b></button>
+        <button data-k="legendary">${chestIcon('legendary', 12)} Lendários <b></b></button>
       </div>`;
     this.fab.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('button');
@@ -127,10 +129,7 @@ export class ChestStage implements Stage {
       if (btn.classList.contains('chest-fab-btn')) { this.fab.classList.toggle('open'); return; }
       this.fab.classList.remove('open');
       const k = btn.dataset.k;
-      if (k === 'legendary') {
-        const leg = this.core.state.closedChests.find((c) => c.kind === 'legendary');
-        if (leg) this.open({ id: leg.id, tier: 'legendary', x: 0, y: 0 });
-      } else if (k) this.openMany(k as 'common' | 'rare' | 'all');
+      if (k) this.openMany(k as 'common' | 'rare' | 'all' | 'legendary');
     });
     document.body.appendChild(this.fab);
     requestAnimationFrame((t) => this.frame(t));
@@ -241,15 +240,10 @@ export class ChestStage implements Stage {
     this.pick(p);
   }
 
-  /** Clique num baú: marca e espera pickWindow por mais cliques (vira LEVA).
-   *  Lendário abre sozinho, na hora. */
+  /** Clique num baú: marca e espera pickWindow por mais cliques (comuns/raros
+   *  viram LEVA; lendários viram MESA/MÁQUINA, num lote à parte). */
   private pick(p: PileHit): void {
     this.autoRun = false;
-    if (p.tier === 'legendary') {
-      this.flushPicked();
-      this.open(p);
-      return;
-    }
     if (this.picked.includes(p.id)) return;
     this.picked.push(p.id);
     this.pickT = 0;
@@ -280,22 +274,23 @@ export class ChestStage implements Stage {
     this.idleEnd = 0;
   }
 
-  /** Botões "abrir todos": comuns primeiro, raros no fim. Até levaMax → LEVA;
-   *  acima disso, uma ESTEIRA só com todos. */
-  openMany(which: 'common' | 'rare' | 'all'): void {
+  /** Botões de abrir em massa. "Todos" = comuns + raros (comuns primeiro);
+   *  "Lendários" = todos os lendários (1, MESA ou MÁQUINA). */
+  openMany(which: 'common' | 'rare' | 'all' | 'legendary'): void {
     this.autoRun = false;
     const pick = (k: ChestKind): string[] => this.core.state.closedChests.filter((c) => c.kind === k).map((c) => c.id);
+    if (which === 'legendary') { this.startIds(pick('legendary')); return; }
     this.startIds([...(which !== 'rare' ? pick('common') : []), ...(which !== 'common' ? pick('rare') : [])]);
   }
 
-  /** Enfileira os baús em lotes (LEVA ou esteiras) e começa o primeiro. */
+  /** Enfileira os baús: um lote de comuns/raros (normal, LEVA ou ESTEIRA) e,
+   *  depois, um lote de lendários (normal, MESA ou MÁQUINA). */
   private startIds(ids: string[]): void {
     if (!ids.length) return;
     this.close(false);
-    const M = CHEST_TIMING.mass;
-    this.queue = [];
-    this.massEsteira = ids.length > M.levaMax;
-    this.queue.push(ids);
+    const kindOf = (id: string): ChestKind | undefined => this.core.state.closedChests.find((c) => c.id === id)?.kind;
+    const rest = ids.filter((id) => kindOf(id) !== 'legendary'), leg = ids.filter((id) => kindOf(id) === 'legendary');
+    this.queue = [rest, leg].filter((q) => q.length);
     this.nextBatch();
   }
 
@@ -303,7 +298,7 @@ export class ChestStage implements Stage {
   private nextBatch(): void {
     const ids = this.queue.shift();
     if (!ids) return;
-    const opened: Opened[] = [];
+    const opened: Opened[] = [], legRows: LegendRow[] = [];
     for (const id of ids) {
       const kind = this.core.state.closedChests.find((c) => c.id === id)?.kind;
       if (!kind) continue;
@@ -313,13 +308,19 @@ export class ChestStage implements Stage {
         continue;
       }
       res.items.forEach(preloadItem);
-      opened.push({ kind, item: res.items[0], info: res.info[0] });
+      if (kind === 'legendary') legRows.push({ items: res.items, info: res.info });
+      else opened.push({ kind, item: res.items[0], info: res.info[0] });
     }
-    if (!opened.length) return;
-    const one = opened[0];
-    this.anim = this.tame(this.massEsteira ? new EsteiraAnim(opened)
-      : opened.length > 1 ? new LevaAnim(opened)
-        : one.kind === 'rare' ? new RareAnim(one.item, one.info) : new CommonAnim(one.item, one.info));
+    if (legRows.length) {
+      const n = legRows.length;
+      this.anim = this.tame(n === 1 ? new LegendaryAnim(legRows[0].items, legRows[0].info)
+        : n <= CHEST_TIMING.legendMass.mesaMax ? new MesaAnim(legRows) : new MaquinaAnim(legRows));
+    } else if (opened.length) {
+      const one = opened[0];
+      this.anim = this.tame(opened.length > CHEST_TIMING.mass.levaMax ? new EsteiraAnim(opened)
+        : opened.length > 1 ? new LevaAnim(opened)
+          : one.kind === 'rare' ? new RareAnim(one.item, one.info) : new CommonAnim(one.item, one.info));
+    } else return;
     this.idleEnd = 0;
   }
 
@@ -334,7 +335,8 @@ export class ChestStage implements Stage {
   }
 
   /** "Abrir sozinho" com a aba visível: junta os baús que caíram e anima.
-   *  Comuns+raros viram uma abertura (normal/LEVA/ESTEIRA); lendário vai sozinho. */
+   *  Comuns+raros viram uma abertura (normal/LEVA/ESTEIRA); lendários, outra
+   *  (normal/MESA/MÁQUINA). */
   private stepAuto(dt: number): void {
     const A = CHEST_TIMING.auto, chests = this.core.state.closedChests;
     if (!this.core.state.automation.autoOpenChests || this.anim || this.picked.length || !chests.length
@@ -345,10 +347,7 @@ export class ChestStage implements Stage {
     if ((this.autoWait += dt) < A.delay) return;
     this.autoWait = 0;
     this.autoRun = true;
-    const rest = chests.filter((c) => c.kind !== 'legendary').map((c) => c.id);
-    const leg = chests.find((c) => c.kind === 'legendary');
-    if (rest.length) this.startIds(rest);
-    else if (leg) this.open({ id: leg.id, tier: 'legendary', x: 0, y: 0 });
+    this.startIds(chests.map((c) => c.id));
     if (!this.anim) { this.autoRun = false; this.autoWait = -A.retry; } // inventário cheio: espera
   }
 
@@ -366,7 +365,7 @@ export class ChestStage implements Stage {
     const direct = a.info.filter((_, i) => !ids.has(a.items[i].id));
     if (direct.length) {
       this.core.claimDust(direct.reduce((n, i) => n + i.po, 0));
-      this.hud.bagArrive(direct.length);
+      this.hud.bagArrive(a.items.filter((it) => !ids.has(it.id)).map((it) => it.id));
     }
     this.anim = null;
     this.fx.dimTarget = 0;
@@ -379,7 +378,7 @@ export class ChestStage implements Stage {
       f.t += dt;
       if (f.t < T) continue;
       this.core.claimDust(f.info.po);
-      this.hud.bagArrive(1);
+      this.hud.bagArrive([f.item.id]);
       tone(1000 + rIdx(f.item) * 150, 0.05, 'square', 0.03);
       if (f.info.po) tone(1600, 0.04, 'triangle', 0.03, 0, 0.04);
     }
@@ -415,12 +414,13 @@ export class ChestStage implements Stage {
     this.fab.querySelector('.badge')!.textContent = all.length ? String(all.length) : '';
     this.fab.hidden = !this.small || !all.length || !!this.anim;
     if (this.fab.hidden) this.fab.classList.remove('open');
-    const [bc, br, ba] = this.bar.querySelectorAll('button');
+    const [bc, br, ba, bl] = this.bar.querySelectorAll('button');
     bc.querySelector('b')!.textContent = String(nc);
     br.querySelector('b')!.textContent = String(nr);
     ba.querySelector('b')!.textContent = String(nc + nr);
-    bc.hidden = !nc; br.hidden = !nr;
-    this.bar.hidden = this.small || nc + nr < 2 || !!this.anim;
+    bl.querySelector('b')!.textContent = String(nl);
+    bc.hidden = !nc; br.hidden = !nr; ba.hidden = nc + nr < 2; bl.hidden = !nl;
+    this.bar.hidden = this.small || (nc + nr < 2 && !nl) || !!this.anim;
   }
 
   // ── loop ──────────────────────────────────────────────────────────────────

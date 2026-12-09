@@ -2,12 +2,16 @@
 // SaveManager: grava/carrega o save no localStorage com backup rotativo.
 // Chaves: EM_save (atual), EM_save_b1..b3 (backups), EM_save_corrupt (órfão),
 // EM_save_old (save de versão antiga, guardado quando o jogo recomeça do zero).
+// As OPÇÕES ficam à parte, em EM_settings: o save (e o arquivo exportado) não
+// as leva, e reset/import/save corrompido não mexem nelas.
 // Até a v4 o prefixo era th_: um th_save encontrado conta como save antigo.
 // O storage é injetável para os testes rodarem em node puro.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { GameCore } from '../core/GameCore';
+import type { SettingsState } from '../core/types';
 import { SAVE_VERSION, migrateSave } from './migrate';
+import { SettingsSchema } from './schema';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -34,15 +38,28 @@ export class SaveManager {
     private storage: StorageLike = browserStorage(),
     private key = 'EM_save',
     private backupCount = 3,
+    private settingsKey = 'EM_settings',
   ) {}
 
-  /** Serializa o estado do core no formato de save. */
+  /** Serializa o progresso no formato de save (sem as opções: elas têm chave própria). */
   static serialize(core: GameCore) {
+    const { settings: _opts, ...state } = core.serialize();
     return {
       version: SAVE_VERSION,
       savedAt: Date.now(),
-      state: core.serialize(),
+      state,
     };
+  }
+
+  /** Opções salvas (EM_settings); null se ainda não existem (save antigo). */
+  loadSettings(): SettingsState | null {
+    const raw = this.storage.getItem(this.settingsKey);
+    if (!raw) return null;
+    try { return SettingsSchema.parse(JSON.parse(raw)); } catch { return null; }
+  }
+
+  saveSettings(settings: SettingsState): void {
+    this.storage.setItem(this.settingsKey, JSON.stringify(settings));
   }
 
   /** Grava o save atual, girando o anterior para o backup rotativo
@@ -57,6 +74,7 @@ export class SaveManager {
       }
     }
     this.storage.setItem(this.key, JSON.stringify(SaveManager.serialize(core)));
+    this.saveSettings(core.state.settings);
   }
 
   /** Carrega + migra + valida. Corrompido → órfão EM_save_corrupt (não apaga). */
@@ -88,6 +106,8 @@ export class SaveManager {
       return { ok: false, reason: 'outdated', error: res.error };
     }
     if (!res.ok) return this.corrupt(raw, res.error);
+    // opções vêm da chave própria; save antigo (sem EM_settings) usa as de dentro dele
+    res.data.state.settings = this.loadSettings() ?? res.data.state.settings;
     return { ok: true, data: res.data };
   }
 

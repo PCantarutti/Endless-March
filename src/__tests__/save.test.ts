@@ -160,7 +160,7 @@ describe('Migração e validação', () => {
 
   it('summarizeSave extrai fase/nível/data', () => {
     const core = playedCore('summary');
-    const data: SaveData = SaveManager.serialize(core);
+    const data = SaveManager.serialize(core);
     const s = summarizeSave(data);
     expect(s.stage).toBe(core.state.progress.stage);
     expect(s.level).toBe(core.state.hero.level);
@@ -207,5 +207,51 @@ describe('opções nunca invalidam o save', () => {
     expect(res.data.state.hero.level).toBe(42);
     expect(res.data.state.settings.compact).toBe(false);
     expect(res.data.state.settings.speed).toBe(1);
+  });
+});
+
+describe('opções separadas do save (EM_settings)', () => {
+  it('save grava as opções à parte; o save e o export não as levam; o load as aplica', () => {
+    const storage = memStorage();
+    const sm = new SaveManager(storage);
+    const core = new GameCore(createNewGame('opts-sep'));
+    core.state.settings.compact = true;
+    core.state.settings.volumes = { chests: 0.3 };
+    sm.save(core);
+    expect(JSON.parse(storage.getItem('EM_save')!).state.settings).toBeUndefined();
+    expect(SaveManager.serialize(core).state).not.toHaveProperty('settings');
+    expect(JSON.parse(storage.getItem('EM_settings')!).compact).toBe(true);
+    const load = sm.load();
+    if (!load.ok) throw new Error('não carregou');
+    expect(load.data.state.settings.compact).toBe(true);
+    expect(load.data.state.settings.volumes.chests).toBe(0.3);
+  });
+
+  it('save antigo (opções dentro, sem EM_settings) aproveita as opções dele', () => {
+    const storage = memStorage();
+    const state = createNewGame('legado');
+    state.settings.muted = true;
+    storage.setItem('EM_save', JSON.stringify({ version: SAVE_VERSION, savedAt: Date.now(), state }));
+    const load = new SaveManager(storage).load();
+    if (!load.ok) throw new Error('não carregou');
+    expect(load.data.state.settings.muted).toBe(true);
+  });
+
+  it('save corrompido não leva as opções junto', () => {
+    const storage = memStorage();
+    storage.setItem('EM_settings', JSON.stringify({ ...createNewGame('x').settings, flashIntensity: 0.2 }));
+    storage.setItem('EM_save', '{quebrado');
+    const sm = new SaveManager(storage);
+    expect(sm.load().ok).toBe(false);
+    expect(sm.loadSettings()?.flashIntensity).toBe(0.2);
+  });
+});
+
+describe('capacidade do inventário', () => {
+  it('valor inflado volta pra regra (iniciais + 4 por expansão), sem perder itens', () => {
+    const state = createNewGame('cap');
+    state.inventory.capacity = 99999;
+    state.upgrades.inventorySlots = 2;
+    expect(new GameCore(state).state.inventory.capacity).toBe(24 + 2 * 4);
   });
 });

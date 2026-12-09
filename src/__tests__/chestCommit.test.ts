@@ -29,17 +29,18 @@ describe('commit do item de baú', () => {
 });
 
 describe('baú lendário', () => {
-  it('3 itens: arma, armadura, relíquia Épico+', async () => {
+  it('3 itens de qualquer base; a faixa 3 é Épico+', async () => {
     const { rollChestLoot } = await import('../core/loot');
     const { Rng } = await import('../core/rng');
+    const slots = new Set<string>();
     for (let i = 0; i < 30; i++) {
       const items = rollChestLoot(new Rng(`leg${i}`), 'legendary', 120);
-      expect(items).toHaveLength(3);
-      expect(items[0].slot).toBe('weapon');
-      expect(['helm', 'chest', 'gloves', 'boots', 'offhand']).toContain(items[1].slot);
-      expect(['amulet', 'bracelet', 'ring1']).toContain(items[2].slot);
+      slots.add(items[0].slot);
+      expect(items.length).toBeGreaterThanOrEqual(3); // 4 quando dá trinca
       expect(['epic', 'legendary']).toContain(items[2].rarity);
     }
+    // a faixa 1 não é mais só arma
+    expect(slots.size).toBeGreaterThan(1);
   });
 });
 

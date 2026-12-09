@@ -52,6 +52,14 @@ export const CHEST_FX = {
     spin: 0.3,
     /** velocidade de impacto (px por passo) que levanta poeira e faz baque */
     thudSpeed: 3,
+    /** quique depois de pousar (a 1ª queda usa restitution) */
+    settledBounce: 0,
+    /** passos (16ms) quase parado até dormir; o padrão do matter é 60 */
+    sleepFrames: 20,
+    /** acordado há mais que isto (s) e mais lento que settleSpeed → dorme (corta a cadeia) */
+    settleTime: 0.8, settleSpeed: 1.2,
+    /** baú aberto: acorda os vizinhos até esta distância (× largura do baú) acima/ao lado */
+    wakeRadius: 1.6,
     /** pulinho do baú clicado (px por passo) */
     hop: 3,
     /** durante uma abertura, baús em cima da janela ficam com este brilho (0..1) */
@@ -97,7 +105,6 @@ export const CHEST_TIMING = {
     explode: 2.0, reelsOut: 0.45, spin: 2.3,
     /** roleta: px/s, altura da célula, distância das colunas ao centro */
     reelSpeed: 420, cell: 22, reelGap: 80, reelW: 26,
-    labels: ['ARMAS', 'ARMADURAS', 'RELÍQUIAS'],
     stops: [{ at: 3.2, dur: 0.6 }, { at: 4.0, dur: 0.6 }, { at: 4.9, dur: 1.35 }],
     tickHz: [1100, 1280, 1460],
     stopHz: [392, 523, 659],
@@ -135,6 +142,25 @@ export const CHEST_TIMING = {
     autoClose: 1.2,
     /** inventário cheio: espera isto antes de tentar de novo */
     retry: 10,
+  },
+  /** vários lendários de uma vez: MESA (2..mesaMax) e MÁQUINA (acima) */
+  legendMass: {
+    mesaMax: 5,
+    reelSpeed: 420, stopDur: 0.3, dim: 0.78, autoClose: 6,
+    mesa: {
+      /** tremor junto até a explosão; as casas começam a girar e param por coluna */
+      boom: 1.8, spin: 2.1, col1: 3.0, col2: 3.7, col3: 4.55,
+      /** a 3ª casa de uma linha com dupla freia devagar */
+      pairDur: 0.9,
+    },
+    machine: {
+      /** 1ª alavancada; faixas mais rápidas; intervalo entre baús cai de gapStart a gapStart-gapDrop */
+      enter: 1.1, reelSpeed: 600, gapStart: 0.15, gapDrop: 0.1,
+      dim: 0.45, sumDim: 0.6,
+      /** grade de itens (espaço do protótipo): linha de baixo em gridBase, cresce
+       *  pra cima até gridTop/abaixo do HUD, com rolagem como na esteira */
+      gridBase: 82, gridTop: 6,
+    },
   },
   /** itens voando até a mochila ao fechar */
   fly: { time: 0.45, stagger: 0.055, max: 12 },

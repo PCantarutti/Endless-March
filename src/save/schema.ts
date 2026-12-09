@@ -40,6 +40,23 @@ const ChestInstance = z.object({
   stage: z.number().int().min(1),
 });
 
+/** Opções do jogador. Ficam na chave própria EM_settings (fora do save e do
+ *  arquivo exportado). Campo faltando/estragado volta pro padrão: uma
+ *  preferência nunca pode custar o progresso. */
+export const DEFAULT_SETTINGS = {
+  speed: 1 as const, muted: false, compact: false, offlineCapHours: 12,
+  volumes: {} as Record<string, number>, chestsOnScreen: 0, flashIntensity: 1,
+};
+export const SettingsSchema = z.object({
+  speed: z.union([z.literal(1), z.literal(2), z.literal(4)]).catch(1),
+  muted: z.boolean().catch(false),
+  compact: z.boolean().catch(false),
+  offlineCapHours: z.number().min(1).max(72).catch(12),
+  volumes: z.record(z.string(), z.number().min(0).max(1)).catch({}),
+  chestsOnScreen: z.number().int().min(0).catch(0),
+  flashIntensity: z.number().min(0).max(1).catch(1),
+}).catch(() => ({ ...DEFAULT_SETTINGS, volumes: {} }));
+
 const HeroState = z.object({
   level: z.number().int().min(1),
   xp: z.number().min(0),
@@ -91,18 +108,9 @@ const GameState = z.object({
     // campo novo: saves antigos entram com false (sem migração)
     autoOpenChests: z.boolean().default(false),
   }),
-  // opções nunca invalidam o save: campo faltando/estragado volta pro padrão
-  // (perder o progresso por causa de uma preferência era o pior caso possível)
-  settings: z.object({
-    speed: z.union([z.literal(1), z.literal(2), z.literal(4)]).catch(1),
-    muted: z.boolean().catch(false),
-    compact: z.boolean().catch(false),
-    offlineCapHours: z.number().min(1).max(72).catch(12),
-    // campos novos: saves antigos entram com o padrão (sem migração)
-    volumes: z.record(z.string(), z.number().min(0).max(1)).catch({}),
-    chestsOnScreen: z.number().int().min(0).catch(0),
-    flashIntensity: z.number().min(0).max(1).catch(1),
-  }).catch({ speed: 1, muted: false, compact: false, offlineCapHours: 12, volumes: {}, chestsOnScreen: 0, flashIntensity: 1 }),
+  // as opções moram em EM_settings (fora do save); saves antigos ainda as trazem
+  // aqui e, sem elas, vem o padrão — nunca invalidam o progresso
+  settings: SettingsSchema,
   meta: z.object({
     createdAt: z.number(),
     totalKills: z.number().min(0),

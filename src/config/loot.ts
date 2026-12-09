@@ -36,14 +36,14 @@ export const LOOT = {
     } satisfies ChestTable,
   },
 
-  /** baú lendário (fim de fase de chefão): 3 faixas, 1 item cada.
-   *  A faixa 3 garante Épico+ (se algum set liberado aceitar). */
+  /** baú lendário (fim de fase de chefão): 3 faixas, 1 item cada, de QUALQUER
+   *  base (slots: [] = todas). A faixa 3 garante Épico+ (se algum set aceitar). */
   legendary: {
     affixBonus: 1,
     reels: [
-      { slots: ['weapon'] as Slot[], rarityWeights: { common: 0, uncommon: 15, rare: 45, epic: 30, legendary: 10 } },
-      { slots: ['helm', 'chest', 'gloves', 'boots', 'offhand'] as Slot[], rarityWeights: { common: 0, uncommon: 15, rare: 45, epic: 30, legendary: 10 } },
-      { slots: ['amulet', 'bracelet', 'ring1'] as Slot[], rarityWeights: { common: 0, uncommon: 0, rare: 0, epic: 62, legendary: 38 } },
+      { slots: [] as Slot[], rarityWeights: { common: 0, uncommon: 15, rare: 45, epic: 30, legendary: 10 } },
+      { slots: [] as Slot[], rarityWeights: { common: 0, uncommon: 15, rare: 45, epic: 30, legendary: 10 } },
+      { slots: [] as Slot[], rarityWeights: { common: 0, uncommon: 0, rare: 0, epic: 62, legendary: 38 } },
     ] satisfies { slots: Slot[]; rarityWeights: Record<Rarity, number> }[],
     /** TRINCA: as 3 faixas com a mesma raridade → 4º item bônus, da mesma raridade,
      *  de qualquer base menos as 3 da trinca, no nível MÁXIMO que o baú da fase permite */

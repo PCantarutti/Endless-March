@@ -14,8 +14,8 @@ export function saveFileName(): string {
   return `endless-march-save-${stamp}.json`;
 }
 
-/** Dispara o download do save atual. */
-export function downloadSave(data: SaveData): void {
+/** Dispara o download do save atual (SaveManager.serialize: sem as opções). */
+export function downloadSave(data: object): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -49,7 +49,9 @@ export async function readSaveFile(file: File): Promise<ImportResult> {
 }
 
 /** Resumo pra preview no modal de importação. */
-export function summarizeSave(data: SaveData): { stage: number; level: number; gold: number; savedAt: string; kills: number } {
+export function summarizeSave(
+  data: { savedAt: number; state: Pick<SaveData['state'], 'progress' | 'hero' | 'economy' | 'meta'> },
+): { stage: number; level: number; gold: number; savedAt: string; kills: number } {
   return {
     stage: data.state.progress.stage,
     level: data.state.hero.level,

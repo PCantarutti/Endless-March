@@ -8,9 +8,8 @@
 import type { ChestItemInfo, ItemInstance, Rarity } from '../core/types';
 import { RARITY_ORDER } from '../core/types';
 import { itemName } from '../core/items';
-import { LOOT } from '../config/loot';
 import { CHEST_FX, CHEST_RARITY, CHEST_TIMING } from '../config/chests';
-import { ITEM_BASES, basesForSlot } from '../data/items';
+import { ITEM_BASES } from '../data/items';
 import { SETS } from '../data/sets';
 import {
   Timeline, beams, clamp01, drawChest, drawItem, easeOutBack, easeOutCubic, glow, rays,
@@ -249,7 +248,7 @@ const TRINCA_NAME: Record<Rarity, string> = {
 const GOLD = '#ffd050';
 
 /** item de enfeite da roleta: só visual, nunca passa pelo commit */
-interface Cell { base: string; set: string; rarity: Rarity }
+export interface Cell { base: string; set: string; rarity: Rarity }
 
 interface Reel {
   /** bases dos itens de enfeite + pesos de raridade deles */
@@ -272,9 +271,10 @@ interface Reel {
   ci: number;
 }
 
-const basesOf = (slots: readonly string[]): string[] => slots.flatMap((sl) => basesForSlot(sl as never).map((b) => b.id));
+/** todas as faixas sorteiam (e enfeitam) entre TODAS as bases */
+export const ALL_BASES = ITEM_BASES.map((b) => b.id);
 
-function filler(bases: readonly string[], weights: readonly number[]): Cell {
+export function filler(bases: readonly string[], weights: readonly number[]): Cell {
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total, i = 0;
   while (i < weights.length - 1 && (r -= weights[i]) >= 0) i++;
@@ -286,7 +286,7 @@ function filler(bases: readonly string[], weights: readonly number[]): Cell {
 }
 
 /** "Cajado do Bosque" → ["Cajado", "do Bosque"] */
-function splitName(it: ItemInstance): [string, string] {
+export function splitName(it: ItemInstance): [string, string] {
   const n = itemName(it), k = n.indexOf(' ');
   return k < 0 ? [n, ''] : [n.slice(0, k), n.slice(k + 1)];
 }
@@ -325,7 +325,7 @@ export class LegendaryAnim implements ChestAnim {
     this.pair = !this.trinca && items[0].rarity === items[1].rarity && rIdx(items[0]) >= 3;
     const J = this.J;
     this.reels = items.slice(0, 3).map((res, i) => ({
-      bases: basesOf(LOOT.legendary.reels[i]?.slots ?? [res.slot]), weights: TL.fillerWeights,
+      bases: ALL_BASES, weights: TL.fillerWeights,
       res, bonus: false, ss: TL.spin, em: 0, v: TL.reelSpeed, cells: new Map(), off: 0, x: 0,
       ds: TL.stops[i].at, dd: TL.stops[i].dur, from: 0, to: 0, land: 0, stop: false, st: 0, ci: 0,
     }));
@@ -592,7 +592,6 @@ export class LegendaryAnim implements ChestAnim {
         if (r.bonus) s.txt('BÔNUS', r.x, lblY, 3.5, '#ffe040');
         else if (this.trinca && t >= J + TT.pulses[0]) { /* o título da trinca toma o lugar dos rótulos */ }
         else if (i === 2 && pairOn) { if (Math.floor(t * 6) % 2) s.txt('FALTA 1!', r.x, lblY, 3.5, trc); }
-        else s.txt(TL.labels[i], r.x, lblY, 3.5, '#d8d4ea');
       });
       if (this.trinca && !fin) {
         // 3 pulsos: as janelas piscam em branco

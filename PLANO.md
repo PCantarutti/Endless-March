@@ -25,6 +25,8 @@ save no localStorage, sem backend.
   (`cmdEvents`) que o próximo tick despeja — HUD e cena recebem tudo pelo mesmo caminho.
 - **Save:** chave `th_save` + backups rotativos `th_save_b1..b3` + órfão
   `th_save_corrupt`; campo `version` + cadeia de migração + validação zod.
+- **Opções à parte:** `EM_settings` (fora do save e do arquivo exportado). Reset, import e
+  save corrompido não mexem nelas; save antigo que ainda traz as opções dentro é migrado.
 - Velocidade do jogo (1x/2x/4x) multiplica o dt **na view**; a lógica não sabe da diferença.
 - **Sem barra de rolagem nativa em lugar nenhum** (a branca do navegador quebra a pixel
   art): regra global no topo de `src/ui/style.css` e `src/dev/itemEditor.css`; rolagem por
@@ -196,6 +198,13 @@ save no localStorage, sem backend.
       raridade, nível máximo do baú, base diferente das 3 (sorteado no core, antes da
       animação); quase-trinca (feixe + "FALTA 1!" + coração mais rápido); pulsos, 4ª faixa
       e final em 4 colunas. Nível do item junto da raridade nas revelações ("ÉPICO NV97")
+- [x] **Vários lendários** (botão "Lendários", abrir sozinho, cliques seguidos): 1 = lendário
+      normal; 2 a 5 = **MESA** (uma linha de caça-níquel por baú); 6+ = **MÁQUINA** (esteira
+      alimentando um gabinete pixel art: letreiro com lâmpadas, alavanca, portinha do bônus,
+      vidro nas 4 janelas, bandeja de moedas). `src/ui/chestLegendMass.ts`
+- [x] Faixas do lendário sorteiam entre TODAS as bases (sem rótulos ARMA/ARMADURA/RELÍQUIA)
+- [x] Aba de baús do modal do herói removida (os baús vivem na tela; "Abrir sozinho"
+      segue no cartão de Automação)
 - Knobs: `src/config/chests.ts` (timings, cores, pó, pilha, fly) e `LOOT.legendary`
 - Dev: `dropChests(n, kind)`, `devTrinca()` (ou BAÚS → Trinca), `chestStage`, `chestSfx`
 
@@ -218,13 +227,16 @@ save no localStorage, sem backend.
   (variável da página perdida num reload do Vite) e o zod recusou o save INTEIRO. Agora os
   campos de `settings` têm `.catch(padrão)` no schema: preferência estragada nunca custa o
   progresso. Ao testar no console, nunca restaure estado a partir de variável de `window`.
+- **Modal do inventário travando (21 fps):** capacidade inflada pra 99999 num teste de dev →
+  99999 células por render. Agora `GameCore.sanitizeInventory` recalcula a capacidade
+  (iniciais + 4 por expansão) ao carregar/trocar o estado.
 - Build não aceita top-level await → boot inteiro dentro de `async function boot()`.
 - Phaser não passa data para a primeira cena → core compartilhado via `gameRef.ts`.
 
 ## 5. Comandos e estado atual
 
 - `npm run dev` — servidor de desenvolvimento
-- `npm test` — vitest (**162 testes** passando)
+- `npm test` — vitest (**166 testes** passando)
 - `npm run build` — build estático em `dist/`
 - Saves no localStorage: `th_save`, backups `th_save_b1..b3`, órfão `th_save_corrupt`
 - `python tools/pwa/make_icons.py` — regera os ícones PWA (arte em texto no script)

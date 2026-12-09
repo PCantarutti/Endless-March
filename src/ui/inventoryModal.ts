@@ -6,7 +6,6 @@
 // Direita: grid do inventário com filtros/ordenação, tooltip comparativo,
 //         ações (equipar/vender/desmanchar/travar), venda em massa,
 //         expansão e opções de automação.
-// Aba de baús: lista + "abrir todos" + animação de abertura.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { GameCore } from '../core/GameCore';
@@ -17,7 +16,7 @@ import { ITEM_BASES } from '../data/items';
 import { setById, setPieces, countsForSet } from '../data/sets';
 import { sellValue, dismantleValue, LOOT } from '../config/loot';
 import { itemPower, acceptableSlots, itemName } from '../core/items';
-import { icon, itemIcon, chestIcon } from './pixelIcons';
+import { icon, itemIcon } from './pixelIcons';
 import { formatNum } from './hud';
 import { BALANCE } from '../config/balance';
 import { StageMapModal } from './stageMapModal';
@@ -52,14 +51,6 @@ const DOLL_POS: [Slot, number, number][] = [
   ['weapon', 1, 1], ['offhand', 2, 1], ['helm', 1, 2], ['chest', 2, 2], ['gloves', 1, 3], ['boots', 2, 3],
   ['amulet', 4, 1], ['bracelet', 5, 1], ['ring1', 4, 2], ['ring2', 5, 2],
 ];
-
-export const RARITY_COLORS: Record<Rarity, string> = {
-  common: '#9e9e9e',
-  uncommon: '#4caf50',
-  rare: '#4da3ff',
-  epic: '#b06ad4',
-  legendary: '#ff9a3d',
-};
 
 export const RARITY_NAMES: Record<Rarity, string> = {
   common: 'Comum',
@@ -144,7 +135,7 @@ export class InventoryModal {
   private tooltip: HTMLElement;
   private open = false;
   /** painel à direita do equipamento (o equipamento fica sempre visível) */
-  private extra: 'chests' | 'upgrades' | 'map' | null = null;
+  private extra: 'upgrades' | 'map' | null = null;
   private map!: StageMapModal;
   private selectedId: string | null = null;
   private filterSlot = 'all';
@@ -156,7 +147,6 @@ export class InventoryModal {
   private drag: { item: ItemInstance; fromSlot: Slot | null; src: HTMLElement; ghost: HTMLElement; over: HTMLElement | null } | null = null;
   private suppressClick = false;
   private basket!: HTMLElement;
-  private opening = false;
   /** raridade aguardando o 2º clique de confirmação no "vender agora" */
   private confirmSell: Rarity | null = null;
   /** evento chegou com um dropdown aberto: redesenha quando ele fechar */
@@ -241,7 +231,7 @@ export class InventoryModal {
 
   /** Re-renderiza quando chegam eventos do core (item.*, chest.*, gold...). */
   onEvents(events: CoreEvent[]): void {
-    if (!this.open || this.opening) return;
+    if (!this.open) return;
     const interesting = events.some((e) =>
       e.type.startsWith('item.') || e.type === 'chest.opened' || e.type === 'inventory.expanded'
       || e.type === 'gold.gained' || e.type === 'upgrade.bought' || e.type === 'prestige.done');
@@ -257,12 +247,10 @@ export class InventoryModal {
     const gridScroll = this.overlay.querySelector('.inv-grid')?.scrollTop ?? 0;
     this.overlay.querySelector('.side-panel')!.innerHTML = this.renderStatus();
     const panel = this.overlay.querySelector('.modal-panel.inv')!;
-    const chests = this.core.state.closedChests.length;
     panel.innerHTML = `
       <header class="inv-head">
         <h2>${icon('bag', 24)} Herói</h2>
         <div class="inv-tabs">
-          <button data-act="extra" data-value="chests" class="tab-btn ${this.extra === 'chests' ? 'active' : ''}" data-tip="Baús (${chests})" aria-label="Baús">${icon('chest', 20)}</button>
           <button data-act="extra" data-value="upgrades" class="tab-btn ${this.extra === 'upgrades' ? 'active' : ''}" data-tip="Upgrades" aria-label="Upgrades">${icon('up', 20)}</button>
           <button data-act="extra" data-value="map" class="tab-btn ${this.extra === 'map' ? 'active' : ''}" data-tip="Mapa das fases" aria-label="Mapa das fases">${icon('map', 20)}</button>
         </div>
@@ -275,20 +263,20 @@ export class InventoryModal {
     if (grid) grid.scrollTop = gridScroll;
   }
 
-  /** Painel da direita: baús, upgrades ou o mapa (StageMapModal embutido). */
+  /** Painel da direita: upgrades ou o mapa (StageMapModal embutido). */
   private renderExtra(): void {
     const extra = this.overlay.querySelector<HTMLElement>('.inv-extra')!;
     const mapHost = this.overlay.querySelector<HTMLElement>('.map-host')!;
     this.overlay.querySelector('.panel-row')!.classList.toggle('has-extra', this.extra !== null);
-    extra.hidden = this.extra !== 'chests' && this.extra !== 'upgrades';
+    extra.hidden = this.extra !== 'upgrades';
     if (!extra.hidden) {
       const scroll = extra.scrollTop;
       extra.innerHTML = `
         <header class="inv-head">
-          <h2>${this.extra === 'chests' ? `${icon('chest', 24)} Baús` : `${icon('up', 24)} Upgrades`}</h2>
+          <h2>${icon('up', 24)} Upgrades</h2>
           <button data-act="extra" data-value="${this.extra}" class="inv-close" data-tip="Fechar" aria-label="Fechar">X</button>
         </header>
-        ${this.extra === 'chests' ? this.renderChests() : this.renderUpgrades()}`;
+        ${this.renderUpgrades()}`;
       extra.scrollTop = scroll;
     }
     if (this.extra === 'map' && mapHost.hidden) this.map.show();
@@ -520,28 +508,6 @@ export class InventoryModal {
       </div>`;
   }
 
-  private renderChests(): string {
-    const chests = this.core.state.closedChests;
-    const cards = chests.map((c) => `
-      <div class="chest-card ${c.kind}">
-        ${chestIcon(c.kind, 36)}
-        <div>
-          <div class="chest-name">Baú ${c.kind === 'legendary' ? 'Lendário' : c.kind === 'rare' ? 'Raro' : 'Comum'}</div>
-          <div class="chest-stage">Fase ${c.stage}</div>
-        </div>
-        <button data-act="open-chest" data-id="${c.id}" class="primary">Abrir</button>
-      </div>`).join('');
-    return `
-      <div class="inv-chests">
-        <div class="chests-bar">
-          <button data-act="open-all" class="gold" ${chests.length === 0 ? 'disabled' : ''}>${icon('chest', 12)} Abrir todos (${chests.length})</button>
-          <div class="opt inline"><span class="opt-name">Abrir sozinho</span>${this.seg('autoopen', ON_OFF, this.core.state.automation.autoOpenChests ? 'on' : 'off')}</div>
-        </div>
-        <div class="chests-list">${cards || '<div class="inv-empty">Nenhum baú fechado. Mate inimigos (3%) e complete fases (raro garantido).</div>'}</div>
-        <div class="set-note">Os itens seguem a Automação da aba Equipamento (equipar o melhor / vender automaticamente).</div>
-      </div>`;
-  }
-
   /** Aba Upgrades: melhorias permanentes compradas com ouro. */
   private renderUpgrades(): string {
     const gold = this.core.state.economy.gold;
@@ -632,7 +598,7 @@ export class InventoryModal {
       case 'close': this.close(); break;
       case 'attr': this.core.spendStatPoint(actEl.dataset.attr as AttributeKey); this.render(); break;
       case 'extra': {
-        const v = actEl.dataset.value as 'chests' | 'upgrades' | 'map';
+        const v = actEl.dataset.value as 'upgrades' | 'map';
         this.extra = this.extra === v ? null : v;
         this.render();
         break;
@@ -669,8 +635,6 @@ export class InventoryModal {
       case 'autoequip': this.core.setAutoEquip(actEl.dataset.value === 'on'); this.render(); break;
       case 'autoopen': this.core.setAutoOpenChests(actEl.dataset.value === 'on'); this.render(); break;
       case 'autosell': this.core.setAutoSellBelow(actEl.dataset.value as Rarity | 'none' | 'all'); this.render(); break;
-      case 'open-chest': if (id) void this.openChests([id]); break;
-      case 'open-all': void this.openChests(this.core.state.closedChests.map((c) => c.id)); break;
       default: break;
     }
   }
@@ -769,67 +733,6 @@ export class InventoryModal {
     this.tooltip.hidden = true;
   }
 
-  // ── abrir baús (com animação) ─────────────────────────────────────────────
-
-  private async openChests(ids: string[]): Promise<void> {
-    if (this.opening || ids.length === 0) return;
-    this.opening = true;
-    this.extra = 'chests';
-
-    let bestRarity: Rarity | null = null;
-    const allItems: ItemInstance[] = [];
-    for (const id of ids) {
-      const res = this.core.openChest(id);
-    if (!res.ok) {
-      this.toast(res.reason === 'full' ? 'Inventário cheio — baú não abriu' : 'Baú não encontrado');
-      continue;
-    }
-      allItems.push(...res.items);
-      for (const it of res.items) {
-        if (!bestRarity || RARITY_ORDER.indexOf(it.rarity) > RARITY_ORDER.indexOf(bestRarity)) bestRarity = it.rarity;
-      }
-      await this.playChestAnim(ids.length > 1, bestRarity);
-    }
-
-    this.opening = false;
-    if (allItems.length) this.showResults(allItems, bestRarity);
-    this.render();
-  }
-
-  /** Animação curta: baú treme, brilha na cor da raridade e estoura. */
-  private playChestAnim(fast: boolean, best: Rarity | null = null): Promise<void> {
-    return new Promise((resolve) => {
-      const el = document.createElement('div');
-      el.className = 'chest-anim';
-      el.innerHTML = `<div class="chest-anim-glow"></div><div class="chest-anim-box">${chestIcon('common', 96)}</div>`;
-      if (best) el.style.setProperty('--glow', RARITY_COLORS[best]);
-      this.overlay.appendChild(el);
-      const glow = el.querySelector('.chest-anim-glow') as HTMLElement;
-      const dur = fast ? 260 : 420;
-      setTimeout(() => {
-        glow.classList.add('burst');
-        setTimeout(() => { el.remove(); resolve(); }, dur);
-      }, dur);
-    });
-  }
-
-  private showResults(items: ItemInstance[], best: Rarity | null): void {
-    const el = document.createElement('div');
-    el.className = 'loot-results';
-    if (best) el.style.setProperty('--glow', RARITY_COLORS[best]);
-    el.innerHTML = `
-      <div class="loot-title">Você recebeu!</div>
-      <div class="loot-cards">${items.map((it) => `
-        <div class="loot-card r-${it.rarity}">
-          ${glyphOf(it, 64)}
-          <div class="loot-name t-${it.rarity}">${itemName(it)}</div>
-          <div class="loot-sub">${RARITY_NAMES[it.rarity]} · iLvl ${it.ilvl}</div>
-        </div>`).join('')}
-      </div>`;
-    this.overlay.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
-  }
-
   /** Grid da ordem manual: célula → item (ou vazio), pelas posições salvas;
    *  item novo / sem posição válida ocupa a 1ª célula livre. */
   private manualLayout(): (ItemInstance | null)[] {
@@ -914,6 +817,7 @@ export class InventoryModal {
       this.drag.ghost.remove();
       this.drag.src.classList.remove('drag-src');
       this.drag.over?.classList.remove('drop-ok', 'drop-bad');
+      this.overlay.querySelectorAll('.drop-fit').forEach((el) => el.classList.remove('drop-fit'));
       this.drag = null;
       this.basket.hidden = true;
       this.render();
@@ -934,6 +838,12 @@ export class InventoryModal {
     document.body.appendChild(ghost);
     p.el.classList.add('drag-src');
     this.drag = { item, fromSlot, src: p.el, ghost, over: null };
+    // destaca no boneco onde o item encaixa (anel: os dois slots de anel)
+    if (!fromSlot) {
+      for (const slot of acceptableSlots(item)) {
+        this.overlay.querySelector<HTMLElement>(`.doll-slot[data-slot="${slot}"]`)?.classList.add('drop-fit');
+      }
+    }
     // cesta de venda logo abaixo do painel do Herói, alinhada à direita
     const sellable = !fromSlot && !item.locked;
     this.basket.className = `sell-basket${sellable ? '' : ' locked'}`;

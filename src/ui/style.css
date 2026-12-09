@@ -77,9 +77,9 @@ html, body {
 
 /* ── mixin pixel: painéis, botões, células ───────────────────────────── */
 
-.px, .hud, .modal-panel, .toast, .inv-tooltip, .loot-results,
-button, select, .doll-slot, .item-cell, .inv-grid, .chest-card, .detail-item,
-.set-section, .welcome-grid > div, .attr-box, .loot-card, .bar, .stat-grid, .inv-card,
+.px, .hud, .modal-panel, .toast, .inv-tooltip,
+button, select, .doll-slot, .item-cell, .inv-grid, .detail-item,
+.set-section, .welcome-grid > div, .attr-box, .bar, .stat-grid, .inv-card,
 .upg-row, .prest-stats > div, .prest-gain, .prest-locked {
   border: none;
   border-radius: 0;
@@ -485,39 +485,7 @@ h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0
 .detail-actions button { padding: 6px 8px; font-size: 8px; }
 .dim { color: var(--muted); }
 
-/* baús */
-.inv-chests { display: flex; flex-direction: column; gap: 12px; }
-.chests-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.chests-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-.chest-card { display: flex; align-items: center; gap: 10px; background: var(--panel2); --hi: var(--sh); --sh: #2e2622; padding: 8px 10px; }
-.chest-card.rare { --ol: var(--r-rare); }
-.chest-name { font-family: var(--title); font-size: 9px; margin-bottom: 4px; }
-.chest-stage { font-size: 17px; color: var(--muted); }
-.chest-card button { margin-left: auto; }
-
-.chest-anim { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 44; }
-.chest-anim-box { animation: shake 0.12s steps(2) infinite; }
-.chest-anim-glow { position: absolute; width: 24px; height: 24px; background: var(--glow, #ffd23f); opacity: 0; }
-.chest-anim-glow.burst { animation: burst 0.42s steps(6) forwards; }
 @keyframes shake { 0% { transform: translate(-3px, 0); } 50% { transform: translate(3px, -3px); } }
-@keyframes burst { 0% { opacity: 0; transform: scale(0.4) rotate(45deg); } 30% { opacity: 0.95; } 100% { opacity: 0; transform: scale(12) rotate(45deg); } }
-
-.loot-results {
-  position: absolute; left: 50%; top: 40%;
-  transform: translate(-50%, -50%);
-  --ol: var(--glow, #08060c);
-  background: var(--panel);
-  padding: 14px 18px;
-  z-index: 45;
-  max-width: 92vw;
-}
-.loot-title { font-family: var(--title); font-size: 9px; color: var(--gold); margin-bottom: 10px; text-align: center; }
-.loot-cards { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-height: 50vh; overflow-y: auto; }
-.loot-card { width: 116px; text-align: center; background: var(--panel2); padding: 8px 6px; animation: pop 0.2s steps(3) backwards; }
-.loot-card:nth-child(2) { animation-delay: 0.08s; }
-.loot-card:nth-child(3) { animation-delay: 0.16s; }
-.loot-name { font-size: 17px; line-height: 1; margin-top: 4px; }
-.loot-sub { font-size: 15px; color: var(--muted); }
 
 /* tooltip */
 .inv-tooltip {
@@ -852,9 +820,7 @@ button.armed { animation: shake 0.2s steps(2) infinite; }
 .inv-card h3 .dim { color: var(--muted); text-transform: none; letter-spacing: 0; }
 .opt { margin-bottom: 10px; }
 .opt:last-child { margin-bottom: 0; }
-.opt.inline { display: flex; align-items: center; gap: 8px; margin: 0; }
 .opt-name { font-family: var(--title); font-size: 8px; color: var(--text); margin-bottom: 4px; }
-.opt.inline .opt-name { margin: 0; }
 .opt-help { font-size: 16px; color: var(--muted); margin-top: 4px; line-height: 1.15; }
 .seg { display: flex; flex-wrap: wrap; gap: 0; }
 .seg button { --hi: #5a4636; --sh: #1f1610; background: #3a2a20; color: var(--muted); padding: 6px 8px; font-size: 7px; }
@@ -988,7 +954,10 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
   filter: drop-shadow(3px 5px 0 rgba(0, 0, 0, 0.55));
 }
 .drag-src { opacity: 0.35; }
-.drop-ok { outline: 2px solid var(--ok); outline-offset: 2px; filter: brightness(1.25); }
+/* arrastando um item: os slots do boneco onde ele encaixa piscam em dourado */
+.drop-fit { outline: 2px dashed var(--gold); outline-offset: 2px; animation: drop-fit 0.6s steps(2) infinite; }
+@keyframes drop-fit { 50% { filter: brightness(1.45); outline-color: #fff0a0; } }
+.drop-ok { outline: 2px solid var(--ok); outline-offset: 2px; filter: brightness(1.25); animation: none; }
 .drop-bad { outline: 2px solid var(--bad); outline-offset: 2px; }
 
 /* cesta de venda: aparece abaixo do painel do Herói durante o arrasto */
