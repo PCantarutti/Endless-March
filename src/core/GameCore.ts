@@ -17,11 +17,13 @@ import { LOOT, sellValue, dismantleValue, expandCost } from '../config/loot';
 import { UPGRADES, UPGRADE_BY_ID, upgradeCost } from '../config/upgrades';
 import { rollChestLoot } from './loot';
 import { DUST_BY_RARITY } from '../config/chests';
-import { itemPower, acceptableSlots } from './items';
+import { itemPower, acceptableSlots, foundKey, killKey } from './items';
 import { getStageDef, isEndless, endlessIndex, STANDARD_TOTAL, type StageDef } from './stageGen';
 import { VFX_LAB_STAGE, VFX_LAB_ROSTER } from './vfxLab';
 import { biomeById } from '../data/biomes';
-import { enemyById } from '../data/enemies';
+import { enemyById, ENEMIES } from '../data/enemies';
+import { MONSTER_DATA, SUMMON_DEFAULT } from '../data/monsterData';
+import { specialCfg, specialMult } from '../data/specials';
 import { ABILITIES } from '../data/abilities';
 import type { CoreEvent, DamageKind } from './events';
 import type { BossSpecial, ResistKind } from './types';
@@ -164,7 +166,11 @@ export class GameCore {
         case 'chest.dropped': this.bump(`chestsDropped_${e.kind}`); break;
         case 'chest.opened':
           this.bump(`chestsOpened_${e.kind}`);
-          for (const it of e.items) { this.bump('itemsFound'); this.bump(`itemsFound_${it.rarity}`); }
+          for (const it of e.items) {
+            this.bump('itemsFound');
+            this.bump(`itemsFound_${it.rarity}`);
+            this.bump(foundKey(it)); // coleção do menu: cada sprite (set + tipo)
+          }
           break;
         case 'stage.completed': this.bump('stagesCleared'); break;
         case 'boss.special': this.bump('bossSpecials'); break;
@@ -407,7 +413,7 @@ export class GameCore {
       typeId: def.id,
       // ranged nascem MAIS atrás (fundo da fila) — estratégia de posicionamento
       // (treino: nasce perto, logo após a borda da tela — não precisa esperar)
-      x: this.world.heroX + (lab ? 330 : BALANCE.hero.spawnAhead)
+      x: next.summonX ?? this.world.heroX + (lab ? 330 : BALANCE.hero.spawnAhead)
         + (def.ranged ? BALANCE.hero.rangedSpawnBack : 0)
         + this.rng.float(0, BALANCE.hero.enemySpacing),
       hp, maxHp: hp,
@@ -419,6 +425,7 @@ export class GameCore {
       isElite: next.isElite,
       effects: [],
       specialTimer: BALANCE.stages.specialEvery,
+      ...(next.summonX !== undefined ? { summoned: true, summonHold: BALANCE.stages.summonHold } : {}),
     };
     this.world.enemies.push(enemy);
     ev.push({ type: 'enemy.spawned', enemy });
@@ -509,7 +516,10 @@ export class GameCore {
 
   private grantKillRewards(e: WorldEnemy, ev: CoreEvent[]): void {
     this.state.meta.totalKills += 1;
-    if (!this.inLab()) { if (e.isBoss) this.bump('bossesKilled'); else if (e.isElite) this.bump('elitesKilled'); }
+    if (!this.inLab()) {
+      if (e.isBoss) this.bump('bossesKilled'); else if (e.isElite) this.bump('elitesKilled');
+      this.bump(killKey(e.typeId)); // coleção do menu: abates por monstro
+    }
 
     // ouro
     const rank = e.isBoss ? 6 : e.isElite ? 3 : 1;
@@ -572,10 +582,12 @@ export class GameCore {
 
     // chefão: fúria abaixo de 50% de HP + ataque especial periódico
     if (e.isBoss && def.specials && !stunned) {
-      if (!e.enraged && def.specials.includes('enrage') && e.hp < e.maxHp * 0.5) {
+      const rage = specialCfg('enrage');
+      if (!e.enraged && def.specials.includes('enrage') && e.hp < e.maxHp * (rage.hpBelow ?? 0.5)) {
         e.enraged = true;
-        e.attackInterval *= 0.7;
-        this.applyStatus(e.effects, { type: 'buffDamage', power: Math.round(e.damage * 0.5), duration: 9999, remaining: 9999, tick: 99, timer: 0 }, `enemy:${e.uid}`, ev);
+        e.attackInterval *= rage.speedMult ?? 0.7;
+        const power = Math.round(e.damage * (rage.buffPct ?? 0.5) * specialMult(e.typeId, 'enrage'));
+        this.applyStatus(e.effects, { type: 'buffDamage', power, duration: 9999, remaining: 9999, tick: 99, timer: 0 }, `enemy:${e.uid}`, ev);
         ev.push({ type: 'boss.special', uid: e.uid, name: 'Fúria' });
       }
       e.specialTimer -= dt;
@@ -585,6 +597,12 @@ export class GameCore {
         this.bossSpecial(e, this.rng.pick(active), ev);
         return;
       }
+    }
+
+    // lacaio recém-invocado: fica parado em cima do círculo até ele terminar
+    if (e.summonHold) {
+      e.summonHold = Math.max(0, e.summonHold - dt);
+      if (e.summonHold > 0) return;
     }
 
     // movimento: aproxima até o alcance de ataque. ranged param no alcance e
@@ -723,59 +741,45 @@ export class GameCore {
       this.damageHero(res.amount, 'crit', ev);
       return res.amount;
     };
-    switch (kind) {
-      case 'slam': hit(2.5, 0.3); break;
-      case 'quake':
-        hit(1.2, 0);
-        this.applyHeroStatus('stun', 0, 2, 99, ev);
-        break;
-      case 'summon': {
-        if (this.inLab()) break; // treino: só nasce o que o painel pediu
-        // no máximo 2 lacaios vivos: invocação sem limite enterrava o herói em
-        // sangramento/veneno (Lich virava parede no fim do jogo)
-        if (this.world.enemies.filter((x) => !x.isBoss && x.hp > 0).length + this.world.spawnQueue.length >= 2) break;
-        const pool = biomeById(this.stageDef.biomeId).enemyPool;
-        for (let i = 0; i < 2; i++) this.world.spawnQueue.unshift({ typeId: this.rng.pick(pool), isBoss: false, isElite: false });
-        this.world.spawnTimer = 0;
-        break;
-      }
-      case 'drain': {
-        const dealt = hit(1.5);
-        e.hp = Math.min(e.maxHp, e.hp + dealt); // cura 1x o dano (2x tornava o Lich uma parede)
-        break;
-      }
-      case 'plague':
-        // praga do chefão: veneno + sangramento fortes, mas com fim (~2.5 + 1.4 golpes)
-        // (30%/20% do dano: 50%/35% faziam do Lich uma parede no fim do jogo)
-        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.3)), 5, 1, ev);
-        this.applyHeroStatus('bleed', Math.max(1, Math.round(dmg * 0.2)), 3.2, 0.8, ev);
-        break;
-      case 'inferno':
-        for (let i = 0; i < 3; i++) hit(0.9, 0.5);
-        this.applyHeroStatus('burn', Math.max(1, Math.round(dmg * 0.3)), 3, 0.5, ev);
-        break;
-      case 'frostNova':
-        hit(1.3, 0.3);
-        this.applyHeroStatus('chill', 50, 4, 99, ev);
-        break;
-      case 'iceRain':
-        for (let i = 0; i < 4; i++) hit(0.55, 0.5);
-        this.applyHeroStatus('chill', 40, 3, 99, ev);
-        break;
-      case 'meteor':
-        hit(2.2, 0.2);
-        this.applyHeroStatus('burn', Math.max(1, Math.round(dmg * 0.4)), 3, 0.5, ev);
-        break;
-      case 'acidRain':
-        for (let i = 0; i < 4; i++) hit(0.45, 0.5);
-        this.applyHeroStatus('poison', Math.max(1, Math.round(dmg * 0.35)), 4, 1, ev);
-        break;
-      case 'lightning':
-        hit(1.6, 0);
-        this.applyHeroStatus('stun', 0, 1.2, 99, ev);
-        break;
-      case 'enrage': break;
+    if (kind === 'summon') { this.summonMinions(e); return; }
+    if (kind === 'enrage') return; // fúria passiva: ver o começo de updateEnemy (abaixo de hpBelow)
+    // dano/status vêm de data/specials.ts (+ aba Especiais da tela de dev);
+    // o multiplicador do monstro escala o dano e a força dos status por dano
+    const cfg = specialCfg(kind);
+    const m = specialMult(e.typeId, kind);
+    let dealt = 0;
+    for (let i = 0; i < cfg.hits; i++) dealt += hit(cfg.hit * m, cfg.dodge);
+    if (cfg.heal) e.hp = Math.min(e.maxHp, e.hp + Math.round(dealt * cfg.heal));
+    for (const st of cfg.status) {
+      const power = st.pct !== undefined ? Math.max(1, Math.round(dmg * st.pct * m)) : st.power ?? 0;
+      this.applyHeroStatus(st.type, power, st.duration, st.tick, ev);
     }
+  }
+
+  /** Invocação: lacaios nascem atrás de quem invocou (quem/quantos/limite: monsterData.summon). */
+  private summonMinions(e: WorldEnemy): void {
+    // treino: só nasce o que o painel pediu (a prévia da tela de dev liga labOpts.summons)
+    if (this.inLab() && !this.labOpts.summons) return;
+    // quem/quantos/limite vêm da tela de dev (monsterData.summon); padrão 2 por vez,
+    // no máximo 2 lacaios vivos: sem limite enterrava o herói em sangramento/veneno
+    const rule = MONSTER_DATA.summon[e.typeId] ?? {};
+    const max = rule.max ?? SUMMON_DEFAULT.max;
+    const alive = this.world.enemies.filter((x) => !x.isBoss && x.hp > 0).length + this.world.spawnQueue.length;
+    if (alive >= max) return;
+    const ids = (rule.ids ?? []).filter((id) => ENEMIES[id]);
+    const pool = ids.length ? ids : biomeById(this.stageDef.biomeId).enemyPool;
+    const n = rule.count ?? SUMMON_DEFAULT.count; // limite só decide SE invoca (igual ao jogo antes)
+    // nascem um pouco atrás do corpo de quem invocou, um ao lado do outro
+    // (x lógico = frente do monstro; o corpo dele ocupa x..x+largura, longe do herói)
+    const picks = Array.from({ length: n }, () => this.rng.pick(pool));
+    let x = e.x + this.bodyWidth(e) + BALANCE.stages.summonGap;
+    const queued = picks.map((typeId) => {
+      const at = x;
+      x += this.typeWidth(typeId) + 8;
+      return { typeId, isBoss: false, isElite: false, summonX: at };
+    });
+    this.world.spawnQueue.unshift(...queued);
+    this.world.spawnTimer = 0;
   }
 
   private tickEffects(target: { effects: StatusEffect[] }, dt: number, ev: CoreEvent[], label: string): void {
@@ -1396,8 +1400,16 @@ export class GameCore {
     return true;
   }
 
+  /** Largura do corpo de um inimigo em campo, em px de tela. O core não conhece
+   *  sprites: a BattleScene troca isto pela largura real da view (usada p/ o
+   *  lacaio invocado nascer ATRÁS do corpo de quem invocou). Padrão: tamanho do
+   *  EnemyDef × 2 (escala dos sprites), p/ testes/simulação offline. */
+  bodyWidth: (e: WorldEnemy) => number = (e) => enemyById(e.typeId).size.w * 2;
+  /** idem, de um tipo que ainda não nasceu (espaçar os lacaios entre si) */
+  typeWidth: (typeId: string) => number = (typeId) => enemyById(typeId).size.w * 2;
+
   /** Opções do laboratório (painel dev). Não persistem. */
-  labOpts = { infiniteHp: true, heroAttacks: false, enemiesAttack: true, heroWalks: false, moveBonus: 0 };
+  labOpts = { infiniteHp: true, heroAttacks: false, enemiesAttack: true, heroWalks: false, moveBonus: 0, summons: false };
 
   /** Treino: bônus de velocidade de movimento (%) para testar o andar. */
   labSetMoveBonus(pct: number): void {
@@ -1409,12 +1421,38 @@ export class GameCore {
     return this.state.progress.stage === VFX_LAB_STAGE;
   }
 
-  /** Lab: enfileira um inimigo (nasce à direita e vem atacar). */
-  labSpawn(typeId: string): boolean {
+  /** Lab: enfileira um inimigo (nasce à direita e vem atacar).
+   *  role: sem nada = mini-chefe (chefão também marca elite, como antes); com role = do jeito da onda. */
+  labSpawn(typeId: string, role?: 'normal' | 'elite' | 'boss'): boolean {
     if (!this.inLab()) return false;
     const def = enemyById(typeId);
-    this.world.spawnQueue.push({ typeId, isBoss: !!def.boss, isElite: true });
+    const isBoss = role ? role === 'boss' : !!def.boss;
+    this.world.spawnQueue.push({ typeId, isBoss, isElite: role ? role === 'elite' : true });
     return true;
+  }
+
+  /** Lab: some com todos os inimigos (sem morte/explosão) — prévia da tela de dev. */
+  labClear(): void {
+    if (!this.inLab()) return;
+    this.world.enemies = [];
+    this.world.spawnQueue = [];
+  }
+
+  /** Lab: faz nascer já tudo da fila e põe cada um onde pararia pra lutar
+   *  (prévia instantânea da tela de dev, sem esperar a caminhada). */
+  labSnap(): void {
+    if (!this.inLab()) return;
+    while (this.world.spawnQueue.length) {
+      this.world.spawnTimer = 0;
+      this.trySpawn(0, this.cmdEvents);
+    }
+    const h = BALANCE.hero;
+    for (const e of this.world.enemies) e.x = this.world.heroX + (e.ranged ? h.enemyRangedRange * 0.85 : h.attackRange + 8);
+  }
+
+  /** Lab: troca o fundo (bioma) do campo de treino. */
+  labSetBiome(biomeId: string): void {
+    if (this.inLab()) this.stageDef = { ...this.stageDef, biomeId };
   }
 
   /** Lab: o roster de referência (um de cada golpe). */
@@ -1429,7 +1467,7 @@ export class GameCore {
     if (!boss) return false;
     if (kind === 'enrage') {
       this.cmdEvents.push({ type: 'boss.special', uid: boss.uid, name: 'Fúria' });
-      this.applyStatus(boss.effects, { type: 'buffDamage', power: Math.round(boss.damage * 0.5), duration: 8, remaining: 8, tick: 99, timer: 0 }, `enemy:${boss.uid}`, this.cmdEvents);
+      this.applyStatus(boss.effects, { type: 'buffDamage', power: Math.round(boss.damage * (specialCfg('enrage').buffPct ?? 0.5) * specialMult(boss.typeId, 'enrage')), duration: 8, remaining: 8, tick: 99, timer: 0 }, `enemy:${boss.uid}`, this.cmdEvents);
       return true;
     }
     this.bossSpecial(boss, kind, this.cmdEvents);

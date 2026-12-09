@@ -123,8 +123,8 @@ function baseVisible(b: ItemBaseDef): boolean {
 }
 
 function filtersHtml(): string {
-  return `<div class="filters">
-    <input id="f-q" type="search" placeholder="buscar (nome do item, set, tipo)" value="${esc(ui.q)}">
+  return `<div class="tabfilters">
+    <input id="f-q" type="search" placeholder="Buscar item, set ou tipo" aria-label="buscar" value="${esc(ui.q)}">
     <select data-f="slot">${opt('all', 'Todos os slots', ui.slot)}${BASE_SLOTS.map((s) => opt(s, SLOT_NAMES[s], ui.slot)).join('')}</select>
     <select data-f="art">${opt('all', 'Todos os tipos', ui.art)}${arts().map((a) => opt(a, artName(a), ui.art)).join('')}</select>
     <select data-f="set">${opt('all', 'Todos os sets', ui.set)}${data.sets.map((s) => opt(s.id, s.name, ui.set)).join('')}</select>
@@ -164,7 +164,7 @@ function spritesHtml(): string {
 }
 
 function detailHtml(): string {
-  if (!ui.sel) return '<p class="dim">Clique num sprite para ajustar tamanho, posição e imagem.</p>';
+  if (!ui.sel) return '<p class="hint empty">Escolha um sprite na grade pra ajustar o tamanho, a posição e a imagem dele.</p>';
   const key = ui.sel;
   const [setId, ...rest] = key.split('_');
   const art = rest.join('_');
@@ -174,18 +174,23 @@ function detailHtml(): string {
   const bases = data.bases.filter((b) => b.art === art);
   const slider = (field: 'scale' | 'x' | 'y' | 'rot', label: string, min: number, max: number, step: number, def: number): string => {
     const v = t[field] ?? def;
-    return `<label class="sl">${label}
+    return `<label class="sl"><span>${label}</span><span class="slrow">
       <input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-art="${field}">
-      <input type="number" min="${min}" max="${max}" step="${step}" value="${v}" data-art="${field}"></label>`;
+      <input type="number" min="${min}" max="${max}" step="${step}" value="${v}" data-art="${field}"></span></label>`;
   };
-  return `<h3>${artName(art)} <span class="dim">·</span> ${esc(s?.name ?? setId)}</h3>
+  return `<header class="ihead">
+      <div class="pv big r-${ui.bg}">${sprite(key, 128)}</div>
+      <div class="ititle">
+        <h3>${esc(data.names[key] ?? artName(art))}</h3>
+        <div class="mid">${esc(artName(art))} do set ${esc(s?.name ?? setId)}</div>
+        <div class="mid mono">${key}.png${t.src ? ` → ${t.src}.png` : ''}</div>
+        <div class="previews">${RARITY_ORDER.map((r) => `<div class="pv r-${r}" title="${RARITY_NAMES[r]}">${sprite(key, 40)}</div>`).join('')}</div>
+      </div>
+    </header>
     <label class="sl">Nome do item
       <input data-name-input value="${esc(data.names[key] ?? '')}" placeholder="${esc(`${artName(art)} ${s?.name ?? ''}`)}"></label>
-    <div class="dim mono">${key}.png${t.src ? ` → ${t.src}.png` : ''}</div>
-    <div class="previews">
-      ${RARITY_ORDER.map((r) => `<div class="pv r-${r}" title="${RARITY_NAMES[r]}">${sprite(key, 48)}</div>`).join('')}
-      <div class="pv big r-${ui.bg}">${sprite(key, 128)}</div>
-    </div>
+    <h4>Ajuste no quadro</h4>
+    <p class="hint">Tamanho, posição e inclinação do desenho dentro do slot.</p>
     ${slider('scale', 'Tamanho', 0.3, 2, 0.01, 1)}
     ${slider('x', 'Posição X (%)', -50, 50, 0.5, 0)}
     ${slider('y', 'Posição Y (%)', -50, 50, 0.5, 0)}
@@ -193,9 +198,9 @@ function detailHtml(): string {
     <label class="sl">Imagem deste set/tipo
       <select data-art="src">${all.map((k) => opt(k, k === key ? `${k} (padrão)` : k, t.src ?? key)).join('')}</select></label>
     <div class="btns">
-      <button data-act="reset-art">Resetar</button>
-      <button data-act="apply-type">Aplicar tamanho/posição/inclinação a todos os sets deste tipo</button>
-      <button data-act="apply-set">… a todos os tipos deste set</button>
+      <button data-act="reset-art">Resetar ajuste</button>
+      <button data-act="apply-type" title="copia tamanho, posição e inclinação">Copiar pra todos os sets deste tipo</button>
+      <button data-act="apply-set" title="copia tamanho, posição e inclinação">Copiar pra todos os tipos deste set</button>
     </div>
     <h4>Set ${esc(s?.name ?? setId)}</h4>
     <div class="dim">Bioma: ${BIOMES.find((b) => b.id === s?.biome)?.name ?? s?.biome} · cai em: ${s?.rarities.map((r) => RARITY_NAMES[r]).join(', ') || 'nenhuma raridade'}</div>
@@ -357,13 +362,17 @@ function render(): void {
   const scroll = root.querySelector('.body')?.scrollTop ?? 0;
   root.innerHTML = `<header class="top">
       <h1>Itens <span class="dim">(dev)</span></h1>
-      <nav>${(['sprites', 'types', 'sets'] as Tab[]).map((t) =>
-        `<button data-tab="${t}" class="${ui.tab === t ? 'on' : ''}">${{ sprites: 'Sprites', types: 'Tipos e atributos', sets: 'Sets' }[t]}</button>`).join('')}</nav>
       <span id="status" class="status">${import.meta.env.DEV ? 'pronto' : 'só funciona no npm run dev'}</span>
-      <a href="./index.html">voltar ao jogo</a>
+      <nav class="links"><a href="./monsters.html">Monstros</a><a href="./index.html">Voltar ao jogo</a></nav>
     </header>
-    ${filtersHtml()}
-    <main class="body">${ui.tab === 'sprites' ? spritesHtml() : ui.tab === 'types' ? typesHtml() : setsHtml()}</main>`;
+    <main class="body">
+      <div class="tabbar">
+        <nav class="tabs" role="tablist">${(['sprites', 'types', 'sets'] as Tab[]).map((t) =>
+          `<button role="tab" aria-selected="${ui.tab === t}" data-tab="${t}" class="${ui.tab === t ? 'on' : ''}">${{ sprites: 'Sprites', types: 'Tipos e atributos', sets: 'Sets' }[t]}</button>`).join('')}</nav>
+        ${filtersHtml()}
+      </div>
+      <div class="tabpanel" role="tabpanel">${ui.tab === 'sprites' ? spritesHtml() : ui.tab === 'types' ? typesHtml() : setsHtml()}</div>
+    </main>`;
   const body = root.querySelector('.body');
   if (body) body.scrollTop = scroll;
 }

@@ -1,0 +1,1932 @@
+{
+  "bases": [
+    {
+      "id": "espada",
+      "name": "Espada",
+      "slot": "weapon",
+      "mainStat": "damage",
+      "art": "espada"
+    },
+    {
+      "id": "machado",
+      "name": "Machado de Duas Mãos",
+      "slot": "weapon",
+      "mainStat": "damage",
+      "art": "machado"
+    },
+    {
+      "id": "adaga",
+      "name": "Adaga",
+      "slot": "weapon",
+      "mainStat": "damage",
+      "art": "adaga"
+    },
+    {
+      "id": "arco",
+      "name": "Arco",
+      "slot": "weapon",
+      "mainStat": "damage",
+      "art": "arco"
+    },
+    {
+      "id": "cajado",
+      "name": "Cajado",
+      "slot": "weapon",
+      "mainStat": "damage",
+      "art": "cajado"
+    },
+    {
+      "id": "escudo",
+      "name": "Escudo",
+      "slot": "offhand",
+      "mainStat": "armor",
+      "art": "escudo"
+    },
+    {
+      "id": "flecha",
+      "name": "Flechas",
+      "slot": "offhand",
+      "mainStat": "attackSpeed",
+      "art": "flecha"
+    },
+    {
+      "id": "canivete",
+      "name": "Canivete",
+      "slot": "offhand",
+      "mainStat": "critChance",
+      "art": "canivete"
+    },
+    {
+      "id": "cinto",
+      "name": "Cinto",
+      "slot": "offhand",
+      "mainStat": "critMult",
+      "art": "cinto"
+    },
+    {
+      "id": "grimorio",
+      "name": "Grimório",
+      "slot": "offhand",
+      "mainStat": "attackSpeed",
+      "art": "grimorio"
+    },
+    {
+      "id": "capuz",
+      "name": "Capuz",
+      "slot": "helm",
+      "mainStat": "lifeSteal",
+      "art": "capuz"
+    },
+    {
+      "id": "elmo",
+      "name": "Capacete",
+      "slot": "helm",
+      "mainStat": "armor",
+      "art": "elmo"
+    },
+    {
+      "id": "diadema",
+      "name": "Diadema",
+      "slot": "helm",
+      "mainStat": "dodge",
+      "art": "diadema"
+    },
+    {
+      "id": "colete",
+      "name": "Colete",
+      "slot": "chest",
+      "mainStat": "hp",
+      "art": "colete"
+    },
+    {
+      "id": "cota",
+      "name": "Cota de Malha",
+      "slot": "chest",
+      "mainStat": "armor",
+      "art": "cota"
+    },
+    {
+      "id": "armadura",
+      "name": "Armadura",
+      "slot": "chest",
+      "mainStat": "armor",
+      "art": "armadura"
+    },
+    {
+      "id": "tunica",
+      "name": "Túnica",
+      "slot": "chest",
+      "mainStat": "dodge",
+      "art": "tunica"
+    },
+    {
+      "id": "luvas",
+      "name": "Luvas",
+      "slot": "gloves",
+      "mainStat": "dodge",
+      "art": "luvas"
+    },
+    {
+      "id": "manoplas",
+      "name": "Manoplas",
+      "slot": "gloves",
+      "mainStat": "armor",
+      "art": "manoplas"
+    },
+    {
+      "id": "grevas",
+      "name": "Grevas",
+      "slot": "gloves",
+      "mainStat": "hp",
+      "art": "grevas"
+    },
+    {
+      "id": "botas",
+      "name": "Botas",
+      "slot": "boots",
+      "mainStat": "moveSpeed",
+      "art": "botas"
+    },
+    {
+      "id": "anel_xp",
+      "name": "Anel do Aprendiz",
+      "slot": "ring",
+      "mainStat": "xpGain",
+      "art": "anel"
+    },
+    {
+      "id": "anel_ouro",
+      "name": "Anel da Riqueza",
+      "slot": "ring",
+      "mainStat": "goldFind",
+      "art": "anel"
+    },
+    {
+      "id": "anel_sorte",
+      "name": "Anel da Fortuna",
+      "slot": "ring",
+      "mainStat": "luck",
+      "art": "anel"
+    },
+    {
+      "id": "amuleto_furia",
+      "name": "Amuleto da Fúria",
+      "slot": "amulet",
+      "mainStat": "critMult",
+      "art": "amuleto"
+    },
+    {
+      "id": "amuleto_olho",
+      "name": "Amuleto do Olho",
+      "slot": "amulet",
+      "mainStat": "critChance",
+      "art": "amuleto"
+    },
+    {
+      "id": "amuleto_vento",
+      "name": "Amuleto do Vento",
+      "slot": "amulet",
+      "mainStat": "moveSpeed",
+      "art": "amuleto"
+    },
+    {
+      "id": "bracelete_vampiro",
+      "name": "Bracelete Vampírico",
+      "slot": "bracelet",
+      "mainStat": "lifeSteal",
+      "art": "bracelete"
+    },
+    {
+      "id": "bracelete_agil",
+      "name": "Bracelete Ágil",
+      "slot": "bracelet",
+      "mainStat": "attackSpeed",
+      "art": "bracelete"
+    }
+  ],
+  "itemStats": {
+    "andarilho_espada": 1,
+    "silvestre_espada": 2,
+    "ferro_espada": 3,
+    "astral_espada": 19,
+    "solar_espada": 4.5,
+    "bronze_espada": 13,
+    "glacial_espada": 15,
+    "real_espada": 4,
+    "magma_espada": 15,
+    "sangue_espada": 13.5,
+    "peste_espada": 15,
+    "coral_espada": 14,
+    "osso_espada": 6,
+    "vazio_espada": 16,
+    "celestial_espada": 17,
+    "tempestade_espada": 15,
+    "andarilho_machado": 3,
+    "silvestre_machado": 6,
+    "ferro_machado": 9,
+    "astral_machado": 57,
+    "solar_machado": 13.5,
+    "bronze_machado": 39,
+    "glacial_machado": 45,
+    "real_machado": 12,
+    "magma_machado": 45,
+    "sangue_machado": 40.5,
+    "peste_machado": 45,
+    "coral_machado": 42,
+    "osso_machado": 18,
+    "vazio_machado": 48,
+    "celestial_machado": 51,
+    "tempestade_machado": 45,
+    "andarilho_adaga": 2,
+    "silvestre_adaga": 4,
+    "ferro_adaga": 6,
+    "astral_adaga": 38,
+    "solar_adaga": 9,
+    "bronze_adaga": 26,
+    "glacial_adaga": 30,
+    "real_adaga": 8,
+    "magma_adaga": 30,
+    "sangue_adaga": 27,
+    "peste_adaga": 30,
+    "coral_adaga": 28,
+    "osso_adaga": 12,
+    "vazio_adaga": 32,
+    "celestial_adaga": 34,
+    "tempestade_adaga": 30,
+    "andarilho_arco": 2,
+    "silvestre_arco": 4,
+    "ferro_arco": 6,
+    "astral_arco": 38,
+    "solar_arco": 9,
+    "bronze_arco": 26,
+    "glacial_arco": 30,
+    "real_arco": 8,
+    "magma_arco": 30,
+    "sangue_arco": 27,
+    "peste_arco": 30,
+    "coral_arco": 28,
+    "osso_arco": 12,
+    "vazio_arco": 32,
+    "celestial_arco": 34,
+    "tempestade_arco": 30,
+    "andarilho_cajado": 1.5,
+    "silvestre_cajado": 3,
+    "ferro_cajado": 4.5,
+    "astral_cajado": 28.5,
+    "solar_cajado": 6.75,
+    "bronze_cajado": 19.5,
+    "glacial_cajado": 22.5,
+    "real_cajado": 6,
+    "magma_cajado": 22.5,
+    "sangue_cajado": 20.25,
+    "peste_cajado": 22.5,
+    "coral_cajado": 21,
+    "osso_cajado": 9,
+    "vazio_cajado": 24,
+    "celestial_cajado": 25.5,
+    "tempestade_cajado": 22.5,
+    "andarilho_escudo": 1,
+    "silvestre_escudo": 2,
+    "ferro_escudo": 3,
+    "astral_escudo": 19,
+    "solar_escudo": 4.5,
+    "bronze_escudo": 13,
+    "glacial_escudo": 15,
+    "real_escudo": 4,
+    "magma_escudo": 15,
+    "sangue_escudo": 13.5,
+    "peste_escudo": 15,
+    "coral_escudo": 14,
+    "osso_escudo": 6,
+    "vazio_escudo": 16,
+    "celestial_escudo": 17,
+    "tempestade_escudo": 15,
+    "andarilho_flecha": 1,
+    "silvestre_flecha": 1.4142,
+    "ferro_flecha": 1.7321,
+    "astral_flecha": 4.3589,
+    "solar_flecha": 2.1213,
+    "bronze_flecha": 3.6056,
+    "glacial_flecha": 3.873,
+    "real_flecha": 2.0,
+    "magma_flecha": 3.873,
+    "sangue_flecha": 3.6742,
+    "peste_flecha": 3.873,
+    "coral_flecha": 3.7417,
+    "osso_flecha": 2.4495,
+    "vazio_flecha": 4.0,
+    "celestial_flecha": 4.1231,
+    "tempestade_flecha": 3.873,
+    "andarilho_canivete": 0.05,
+    "silvestre_canivete": 0.0707,
+    "ferro_canivete": 0.0866,
+    "astral_canivete": 0.2179,
+    "solar_canivete": 0.1061,
+    "bronze_canivete": 0.1803,
+    "glacial_canivete": 0.1936,
+    "real_canivete": 0.1,
+    "magma_canivete": 0.1936,
+    "sangue_canivete": 0.1837,
+    "peste_canivete": 0.1936,
+    "coral_canivete": 0.1871,
+    "osso_canivete": 0.1225,
+    "vazio_canivete": 0.2,
+    "celestial_canivete": 0.2062,
+    "tempestade_canivete": 0.1936,
+    "andarilho_cinto": 0.5,
+    "silvestre_cinto": 0.7071,
+    "ferro_cinto": 0.866,
+    "astral_cinto": 2.1794,
+    "solar_cinto": 1.0607,
+    "bronze_cinto": 1.8028,
+    "glacial_cinto": 1.9365,
+    "real_cinto": 1.0,
+    "magma_cinto": 1.9365,
+    "sangue_cinto": 1.8371,
+    "peste_cinto": 1.9365,
+    "coral_cinto": 1.8708,
+    "osso_cinto": 1.2247,
+    "vazio_cinto": 2.0,
+    "celestial_cinto": 2.0616,
+    "tempestade_cinto": 1.9365,
+    "andarilho_grimorio": 0.5,
+    "silvestre_grimorio": 0.7071,
+    "ferro_grimorio": 0.866,
+    "astral_grimorio": 2.1794,
+    "solar_grimorio": 1.0607,
+    "bronze_grimorio": 1.8028,
+    "glacial_grimorio": 1.9365,
+    "real_grimorio": 1.0,
+    "magma_grimorio": 1.9365,
+    "sangue_grimorio": 1.8371,
+    "peste_grimorio": 1.9365,
+    "coral_grimorio": 1.8708,
+    "osso_grimorio": 1.2247,
+    "vazio_grimorio": 2.0,
+    "celestial_grimorio": 2.0616,
+    "tempestade_grimorio": 1.9365,
+    "andarilho_capuz": 1,
+    "silvestre_capuz": 1.4142,
+    "ferro_capuz": 1.7321,
+    "astral_capuz": 4.3589,
+    "solar_capuz": 2.1213,
+    "bronze_capuz": 3.6056,
+    "glacial_capuz": 3.873,
+    "real_capuz": 2.0,
+    "magma_capuz": 3.873,
+    "sangue_capuz": 3.6742,
+    "peste_capuz": 3.873,
+    "coral_capuz": 3.7417,
+    "osso_capuz": 2.4495,
+    "vazio_capuz": 4.0,
+    "celestial_capuz": 4.1231,
+    "tempestade_capuz": 3.873,
+    "andarilho_elmo": 1,
+    "silvestre_elmo": 2,
+    "ferro_elmo": 3,
+    "astral_elmo": 19,
+    "solar_elmo": 4.5,
+    "bronze_elmo": 13,
+    "glacial_elmo": 15,
+    "real_elmo": 4,
+    "magma_elmo": 15,
+    "sangue_elmo": 13.5,
+    "peste_elmo": 15,
+    "coral_elmo": 14,
+    "osso_elmo": 6,
+    "vazio_elmo": 16,
+    "celestial_elmo": 17,
+    "tempestade_elmo": 15,
+    "andarilho_diadema": 0.5,
+    "silvestre_diadema": 0.7071,
+    "ferro_diadema": 0.866,
+    "astral_diadema": 2.1794,
+    "solar_diadema": 1.0607,
+    "bronze_diadema": 1.8028,
+    "glacial_diadema": 1.9365,
+    "real_diadema": 1.0,
+    "magma_diadema": 1.9365,
+    "sangue_diadema": 1.8371,
+    "peste_diadema": 1.9365,
+    "coral_diadema": 1.8708,
+    "osso_diadema": 1.2247,
+    "vazio_diadema": 2.0,
+    "celestial_diadema": 2.0616,
+    "tempestade_diadema": 1.9365,
+    "andarilho_colete": 2,
+    "silvestre_colete": 4,
+    "ferro_colete": 6,
+    "astral_colete": 38,
+    "solar_colete": 9,
+    "bronze_colete": 26,
+    "glacial_colete": 30,
+    "real_colete": 8,
+    "magma_colete": 30,
+    "sangue_colete": 27,
+    "peste_colete": 30,
+    "coral_colete": 28,
+    "osso_colete": 12,
+    "vazio_colete": 32,
+    "celestial_colete": 34,
+    "tempestade_colete": 30,
+    "andarilho_cota": 1.5,
+    "silvestre_cota": 3,
+    "ferro_cota": 4.5,
+    "astral_cota": 28.5,
+    "solar_cota": 6.75,
+    "bronze_cota": 19.5,
+    "glacial_cota": 22.5,
+    "real_cota": 6,
+    "magma_cota": 22.5,
+    "sangue_cota": 20.25,
+    "peste_cota": 22.5,
+    "coral_cota": 21,
+    "osso_cota": 9,
+    "vazio_cota": 24,
+    "celestial_cota": 25.5,
+    "tempestade_cota": 22.5,
+    "andarilho_armadura": 2,
+    "silvestre_armadura": 4,
+    "ferro_armadura": 6,
+    "astral_armadura": 38,
+    "solar_armadura": 9,
+    "bronze_armadura": 26,
+    "glacial_armadura": 30,
+    "real_armadura": 8,
+    "magma_armadura": 30,
+    "sangue_armadura": 27,
+    "peste_armadura": 30,
+    "coral_armadura": 28,
+    "osso_armadura": 12,
+    "vazio_armadura": 32,
+    "celestial_armadura": 34,
+    "tempestade_armadura": 30,
+    "andarilho_tunica": 1.5,
+    "silvestre_tunica": 2.1213,
+    "ferro_tunica": 2.5981,
+    "astral_tunica": 6.5383,
+    "solar_tunica": 3.182,
+    "bronze_tunica": 5.4083,
+    "glacial_tunica": 5.8095,
+    "real_tunica": 3.0,
+    "magma_tunica": 5.8095,
+    "sangue_tunica": 5.5114,
+    "peste_tunica": 5.8095,
+    "coral_tunica": 5.6125,
+    "osso_tunica": 3.6742,
+    "vazio_tunica": 6.0,
+    "celestial_tunica": 6.1847,
+    "tempestade_tunica": 5.8095,
+    "andarilho_luvas": 1,
+    "silvestre_luvas": 1.4142,
+    "ferro_luvas": 1.7321,
+    "astral_luvas": 4.3589,
+    "solar_luvas": 2.1213,
+    "bronze_luvas": 3.6056,
+    "glacial_luvas": 3.873,
+    "real_luvas": 2.0,
+    "magma_luvas": 3.873,
+    "sangue_luvas": 3.6742,
+    "peste_luvas": 3.873,
+    "coral_luvas": 3.7417,
+    "osso_luvas": 2.4495,
+    "vazio_luvas": 4.0,
+    "celestial_luvas": 4.1231,
+    "tempestade_luvas": 3.873,
+    "andarilho_manoplas": 2.5,
+    "silvestre_manoplas": 5,
+    "ferro_manoplas": 7.5,
+    "astral_manoplas": 47.5,
+    "solar_manoplas": 11.25,
+    "bronze_manoplas": 32.5,
+    "glacial_manoplas": 37.5,
+    "real_manoplas": 10,
+    "magma_manoplas": 37.5,
+    "sangue_manoplas": 33.75,
+    "peste_manoplas": 37.5,
+    "coral_manoplas": 35,
+    "osso_manoplas": 15,
+    "vazio_manoplas": 40,
+    "celestial_manoplas": 42.5,
+    "tempestade_manoplas": 37.5,
+    "andarilho_grevas": 2,
+    "silvestre_grevas": 4,
+    "ferro_grevas": 6,
+    "astral_grevas": 38,
+    "solar_grevas": 9,
+    "bronze_grevas": 26,
+    "glacial_grevas": 30,
+    "real_grevas": 8,
+    "magma_grevas": 30,
+    "sangue_grevas": 27,
+    "peste_grevas": 30,
+    "coral_grevas": 28,
+    "osso_grevas": 12,
+    "vazio_grevas": 32,
+    "celestial_grevas": 34,
+    "tempestade_grevas": 30,
+    "andarilho_botas": 1,
+    "silvestre_botas": 1.4142,
+    "ferro_botas": 1.7321,
+    "astral_botas": 4.3589,
+    "solar_botas": 2.1213,
+    "bronze_botas": 3.6056,
+    "glacial_botas": 3.873,
+    "real_botas": 2.0,
+    "magma_botas": 3.873,
+    "sangue_botas": 3.6742,
+    "peste_botas": 3.873,
+    "coral_botas": 3.7417,
+    "osso_botas": 2.4495,
+    "vazio_botas": 4.0,
+    "celestial_botas": 4.1231,
+    "tempestade_botas": 3.873,
+    "andarilho_anel_xp": 0.5,
+    "silvestre_anel_xp": 0.7071,
+    "ferro_anel_xp": 0.866,
+    "astral_anel_xp": 2.1794,
+    "solar_anel_xp": 1.0607,
+    "bronze_anel_xp": 1.8028,
+    "glacial_anel_xp": 1.9365,
+    "real_anel_xp": 1.0,
+    "magma_anel_xp": 1.9365,
+    "sangue_anel_xp": 1.8371,
+    "peste_anel_xp": 1.9365,
+    "coral_anel_xp": 1.8708,
+    "osso_anel_xp": 1.2247,
+    "vazio_anel_xp": 2.0,
+    "celestial_anel_xp": 2.0616,
+    "tempestade_anel_xp": 1.9365,
+    "andarilho_anel_ouro": 0.5,
+    "silvestre_anel_ouro": 0.7071,
+    "ferro_anel_ouro": 0.866,
+    "astral_anel_ouro": 2.1794,
+    "solar_anel_ouro": 1.0607,
+    "bronze_anel_ouro": 1.8028,
+    "glacial_anel_ouro": 1.9365,
+    "real_anel_ouro": 1.0,
+    "magma_anel_ouro": 1.9365,
+    "sangue_anel_ouro": 1.8371,
+    "peste_anel_ouro": 1.9365,
+    "coral_anel_ouro": 1.8708,
+    "osso_anel_ouro": 1.2247,
+    "vazio_anel_ouro": 2.0,
+    "celestial_anel_ouro": 2.0616,
+    "tempestade_anel_ouro": 1.9365,
+    "andarilho_anel_sorte": 0.5,
+    "silvestre_anel_sorte": 0.7071,
+    "ferro_anel_sorte": 0.866,
+    "astral_anel_sorte": 2.1794,
+    "solar_anel_sorte": 1.0607,
+    "bronze_anel_sorte": 1.8028,
+    "glacial_anel_sorte": 1.9365,
+    "real_anel_sorte": 1.0,
+    "magma_anel_sorte": 1.9365,
+    "sangue_anel_sorte": 1.8371,
+    "peste_anel_sorte": 1.9365,
+    "coral_anel_sorte": 1.8708,
+    "osso_anel_sorte": 1.2247,
+    "vazio_anel_sorte": 2.0,
+    "celestial_anel_sorte": 2.0616,
+    "tempestade_anel_sorte": 1.9365,
+    "andarilho_amuleto_furia": 0.5,
+    "silvestre_amuleto_furia": 0.7071,
+    "ferro_amuleto_furia": 0.866,
+    "astral_amuleto_furia": 2.1794,
+    "solar_amuleto_furia": 1.0607,
+    "bronze_amuleto_furia": 1.8028,
+    "glacial_amuleto_furia": 1.9365,
+    "real_amuleto_furia": 1.0,
+    "magma_amuleto_furia": 1.9365,
+    "sangue_amuleto_furia": 1.8371,
+    "peste_amuleto_furia": 1.9365,
+    "coral_amuleto_furia": 1.8708,
+    "osso_amuleto_furia": 1.2247,
+    "vazio_amuleto_furia": 2.0,
+    "celestial_amuleto_furia": 2.0616,
+    "tempestade_amuleto_furia": 1.9365,
+    "andarilho_amuleto_olho": 0.05,
+    "silvestre_amuleto_olho": 0.0707,
+    "ferro_amuleto_olho": 0.0866,
+    "astral_amuleto_olho": 0.2179,
+    "solar_amuleto_olho": 0.1061,
+    "bronze_amuleto_olho": 0.1803,
+    "glacial_amuleto_olho": 0.1936,
+    "real_amuleto_olho": 0.1,
+    "magma_amuleto_olho": 0.1936,
+    "sangue_amuleto_olho": 0.1837,
+    "peste_amuleto_olho": 0.1936,
+    "coral_amuleto_olho": 0.1871,
+    "osso_amuleto_olho": 0.1225,
+    "vazio_amuleto_olho": 0.2,
+    "celestial_amuleto_olho": 0.2062,
+    "tempestade_amuleto_olho": 0.1936,
+    "andarilho_amuleto_vento": 1,
+    "silvestre_amuleto_vento": 1.4142,
+    "ferro_amuleto_vento": 1.7321,
+    "astral_amuleto_vento": 4.3589,
+    "solar_amuleto_vento": 2.1213,
+    "bronze_amuleto_vento": 3.6056,
+    "glacial_amuleto_vento": 3.873,
+    "real_amuleto_vento": 2.0,
+    "magma_amuleto_vento": 3.873,
+    "sangue_amuleto_vento": 3.6742,
+    "peste_amuleto_vento": 3.873,
+    "coral_amuleto_vento": 3.7417,
+    "osso_amuleto_vento": 2.4495,
+    "vazio_amuleto_vento": 4.0,
+    "celestial_amuleto_vento": 4.1231,
+    "tempestade_amuleto_vento": 3.873,
+    "andarilho_bracelete_vampiro": 0.5,
+    "silvestre_bracelete_vampiro": 0.7071,
+    "ferro_bracelete_vampiro": 0.866,
+    "astral_bracelete_vampiro": 2.1794,
+    "solar_bracelete_vampiro": 1.0607,
+    "bronze_bracelete_vampiro": 1.8028,
+    "glacial_bracelete_vampiro": 1.9365,
+    "real_bracelete_vampiro": 1.0,
+    "magma_bracelete_vampiro": 1.9365,
+    "sangue_bracelete_vampiro": 1.8371,
+    "peste_bracelete_vampiro": 1.9365,
+    "coral_bracelete_vampiro": 1.8708,
+    "osso_bracelete_vampiro": 1.2247,
+    "vazio_bracelete_vampiro": 2.0,
+    "celestial_bracelete_vampiro": 2.0616,
+    "tempestade_bracelete_vampiro": 1.9365,
+    "andarilho_bracelete_agil": 0.5,
+    "silvestre_bracelete_agil": 0.7071,
+    "ferro_bracelete_agil": 0.866,
+    "astral_bracelete_agil": 2.1794,
+    "solar_bracelete_agil": 1.0607,
+    "bronze_bracelete_agil": 1.8028,
+    "glacial_bracelete_agil": 1.9365,
+    "real_bracelete_agil": 1.0,
+    "magma_bracelete_agil": 1.9365,
+    "sangue_bracelete_agil": 1.8371,
+    "peste_bracelete_agil": 1.9365,
+    "coral_bracelete_agil": 1.8708,
+    "osso_bracelete_agil": 1.2247,
+    "vazio_bracelete_agil": 2.0,
+    "celestial_bracelete_agil": 2.0616,
+    "tempestade_bracelete_agil": 1.9365
+  },
+  "level100": 50,
+  "mainScale": {
+    "common": 1,
+    "uncommon": 2,
+    "rare": 3,
+    "epic": 4,
+    "legendary": 5
+  },
+  "pctLevel100": 5,
+  "pctScale": {
+    "common": 1,
+    "uncommon": 1.25,
+    "rare": 1.5,
+    "epic": 1.75,
+    "legendary": 2
+  },
+  "homeBiomeWeight": 3,
+  "sets": [
+    {
+      "id": "andarilho",
+      "name": "Andarilho",
+      "suffix": "do Andarilho",
+      "biome": "forest",
+      "bonuses": [],
+      "rarities": [
+        "common"
+      ]
+    },
+    {
+      "id": "silvestre",
+      "name": "Druídico",
+      "suffix": "Silvestre",
+      "biome": "forest",
+      "bonuses": [],
+      "rarities": [
+        "common",
+        "uncommon"
+      ]
+    },
+    {
+      "id": "ferro",
+      "name": "Soldado",
+      "suffix": "de Ferro",
+      "biome": "cave",
+      "bonuses": [],
+      "rarities": [
+        "common",
+        "uncommon",
+        "rare"
+      ]
+    },
+    {
+      "id": "astral",
+      "name": "Arcano",
+      "suffix": "Astral",
+      "biome": "abyss",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "luck",
+          "value": 5
+        },
+        {
+          "pieces": 4,
+          "stat": "chestChance",
+          "value": 1
+        },
+        {
+          "pieces": 6,
+          "stat": "critChance",
+          "value": 5
+        }
+      ],
+      "rarities": [
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "solar",
+      "name": "Desértico",
+      "suffix": "Solar",
+      "biome": "desert",
+      "bonuses": [],
+      "rarities": [
+        "common",
+        "uncommon",
+        "rare"
+      ]
+    },
+    {
+      "id": "bronze",
+      "name": "Mecânico",
+      "suffix": "de Bronze",
+      "biome": "volcano",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "attackSpeed",
+          "value": 5
+        },
+        {
+          "pieces": 4,
+          "stat": "goldFind",
+          "value": 15
+        },
+        {
+          "pieces": 6,
+          "stat": "attackSpeed",
+          "value": 10
+        }
+      ],
+      "rarities": [
+        "uncommon",
+        "rare",
+        "epic"
+      ]
+    },
+    {
+      "id": "glacial",
+      "name": "Glacial",
+      "suffix": "Glacial",
+      "biome": "ice",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "chillRes",
+          "value": 15
+        },
+        {
+          "pieces": 4,
+          "stat": "dodge",
+          "value": 4
+        },
+        {
+          "pieces": 6,
+          "stat": "attackSpeed",
+          "value": 10
+        }
+      ],
+      "rarities": [
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "real",
+      "name": "Real",
+      "suffix": "Real",
+      "biome": "cave",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "critChance",
+          "value": 3
+        },
+        {
+          "pieces": 4,
+          "stat": "critMult",
+          "value": 15
+        },
+        {
+          "pieces": 6,
+          "stat": "damagePct",
+          "value": 10
+        }
+      ],
+      "rarities": [
+        "uncommon",
+        "rare"
+      ]
+    },
+    {
+      "id": "magma",
+      "name": "Flamejante",
+      "suffix": "de Magma",
+      "biome": "volcano",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "burnRes",
+          "value": 15
+        },
+        {
+          "pieces": 4,
+          "stat": "damagePct",
+          "value": 8
+        },
+        {
+          "pieces": 6,
+          "stat": "critMult",
+          "value": 25
+        }
+      ],
+      "rarities": [
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "sangue",
+      "name": "Vampiresco",
+      "suffix": "de Sangue",
+      "biome": "graveyard",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "lifeSteal",
+          "value": 2
+        },
+        {
+          "pieces": 4,
+          "stat": "bleedRes",
+          "value": 15
+        },
+        {
+          "pieces": 6,
+          "stat": "lifeSteal",
+          "value": 3
+        }
+      ],
+      "rarities": [
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "peste",
+      "name": "Peste",
+      "suffix": "da Peste",
+      "biome": "swamp",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "poisonRes",
+          "value": 20
+        },
+        {
+          "pieces": 4,
+          "stat": "bleedRes",
+          "value": 15
+        },
+        {
+          "pieces": 6,
+          "stat": "damagePct",
+          "value": 10
+        }
+      ],
+      "rarities": [
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "coral",
+      "name": "Oceânico",
+      "suffix": "de Coral",
+      "biome": "swamp",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "poisonRes",
+          "value": 15
+        },
+        {
+          "pieces": 4,
+          "stat": "xpGain",
+          "value": 15
+        },
+        {
+          "pieces": 6,
+          "stat": "luck",
+          "value": 10
+        }
+      ],
+      "rarities": [
+        "uncommon",
+        "rare",
+        "epic"
+      ]
+    },
+    {
+      "id": "osso",
+      "name": "Bárbaro",
+      "suffix": "de Osso",
+      "biome": "desert",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "bleedRes",
+          "value": 15
+        },
+        {
+          "pieces": 4,
+          "stat": "critMult",
+          "value": 15
+        },
+        {
+          "pieces": 6,
+          "stat": "attackSpeed",
+          "value": 8
+        }
+      ],
+      "rarities": [
+        "uncommon",
+        "rare",
+        "epic"
+      ]
+    },
+    {
+      "id": "vazio",
+      "name": "Sombrio",
+      "suffix": "do Vazio",
+      "biome": "graveyard",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "lifeSteal",
+          "value": 2
+        },
+        {
+          "pieces": 4,
+          "stat": "critChance",
+          "value": 4
+        },
+        {
+          "pieces": 6,
+          "stat": "damagePct",
+          "value": 12
+        }
+      ],
+      "rarities": [
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "celestial",
+      "name": "Sagrado",
+      "suffix": "Celestial",
+      "biome": "graveyard",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "xpGain",
+          "value": 10
+        },
+        {
+          "pieces": 4,
+          "stat": "lifeSteal",
+          "value": 3
+        },
+        {
+          "pieces": 6,
+          "stat": "dodge",
+          "value": 5
+        }
+      ],
+      "rarities": [
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    },
+    {
+      "id": "tempestade",
+      "name": "Tempestuoso",
+      "suffix": "da Tempestade",
+      "biome": "abyss",
+      "bonuses": [
+        {
+          "pieces": 2,
+          "stat": "stunRes",
+          "value": 15
+        },
+        {
+          "pieces": 4,
+          "stat": "attackSpeed",
+          "value": 8
+        },
+        {
+          "pieces": 6,
+          "stat": "moveSpeed",
+          "value": 20
+        }
+      ],
+      "rarities": [
+        "rare",
+        "epic",
+        "legendary"
+      ]
+    }
+  ],
+  "art": {
+    "andarilho_espada": {
+      "rot": 14,
+      "scale": 1.2
+    },
+    "silvestre_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "ferro_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "astral_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "solar_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "bronze_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "glacial_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "real_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "magma_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "sangue_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "peste_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "coral_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "osso_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "vazio_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "celestial_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "tempestade_espada": {
+      "scale": 1.2,
+      "rot": 14
+    },
+    "andarilho_machado": {
+      "scale": 1.14,
+      "rot": 14,
+      "x": 3,
+      "y": 3
+    },
+    "silvestre_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "ferro_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "astral_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "solar_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "bronze_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "glacial_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "real_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "magma_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "sangue_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "peste_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "coral_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "osso_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "vazio_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "celestial_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "tempestade_machado": {
+      "scale": 1.14,
+      "x": 3,
+      "y": 3,
+      "rot": 14
+    },
+    "andarilho_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "silvestre_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "ferro_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "astral_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "solar_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "bronze_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "glacial_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "real_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "magma_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "sangue_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "peste_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "coral_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "osso_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "vazio_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "celestial_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "tempestade_arco": {
+      "scale": 1.21,
+      "rot": 18,
+      "x": 2.5
+    },
+    "andarilho_cajado": {
+      "rot": 16,
+      "scale": 1.14
+    },
+    "silvestre_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "ferro_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "astral_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "solar_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "bronze_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "glacial_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "real_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "magma_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "sangue_cajado": {
+      "scale": 1.14,
+      "rot": 16,
+      "y": 4.5,
+      "x": 2
+    },
+    "peste_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "coral_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "osso_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "vazio_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "celestial_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "tempestade_cajado": {
+      "scale": 1.14,
+      "rot": 16
+    },
+    "andarilho_flecha": {
+      "rot": 15,
+      "scale": 1.06
+    },
+    "silvestre_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "ferro_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "astral_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "solar_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "bronze_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "glacial_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "real_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "magma_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "sangue_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "peste_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "coral_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "osso_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "vazio_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "celestial_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "tempestade_flecha": {
+      "scale": 1.06,
+      "rot": 15
+    },
+    "solar_cinto": {
+      "scale": 0.92
+    },
+    "glacial_cinto": {
+      "scale": 0.94
+    },
+    "peste_cinto": {
+      "y": 6
+    },
+    "coral_cinto": {
+      "y": -2
+    },
+    "astral_elmo": {
+      "scale": 1.09
+    },
+    "silvestre_elmo": {
+      "scale": 1.07
+    },
+    "bronze_elmo": {
+      "scale": 0.9
+    },
+    "solar_elmo": {
+      "scale": 1.1
+    },
+    "real_elmo": {
+      "scale": 1.09
+    },
+    "magma_elmo": {
+      "scale": 1.03
+    },
+    "sangue_elmo": {
+      "scale": 1.04,
+      "y": 1
+    },
+    "coral_elmo": {
+      "scale": 1.05
+    },
+    "osso_elmo": {
+      "scale": 1.08
+    },
+    "vazio_elmo": {
+      "scale": 1.05
+    },
+    "celestial_elmo": {
+      "scale": 1.08
+    },
+    "tempestade_elmo": {
+      "scale": 1.06
+    },
+    "solar_diadema": {
+      "x": -0.5
+    },
+    "solar_cota": {
+      "scale": 1.07,
+      "y": 1.5
+    },
+    "bronze_armadura": {
+      "scale": 1.06
+    },
+    "magma_armadura": {
+      "scale": 1.05
+    },
+    "sangue_armadura": {
+      "scale": 1.06
+    },
+    "peste_armadura": {
+      "scale": 1.05
+    },
+    "coral_armadura": {
+      "scale": 1.05
+    },
+    "osso_armadura": {
+      "scale": 1.1
+    },
+    "vazio_armadura": {
+      "scale": 1.09
+    },
+    "celestial_armadura": {
+      "scale": 1.09
+    },
+    "tempestade_armadura": {
+      "scale": 1.07
+    },
+    "real_armadura": {
+      "scale": 1.07
+    },
+    "glacial_armadura": {
+      "scale": 1.08
+    },
+    "solar_armadura": {
+      "scale": 1.07
+    },
+    "astral_armadura": {
+      "scale": 1.08
+    },
+    "ferro_armadura": {
+      "scale": 1.03
+    },
+    "silvestre_armadura": {
+      "scale": 1.08
+    },
+    "andarilho_armadura": {
+      "scale": 1.01
+    }
+  },
+  "names": {
+    "andarilho_espada": "Espada Enferrujada",
+    "andarilho_machado": "Machadinha de Lenhador",
+    "andarilho_adaga": "Adaga Cega",
+    "andarilho_arco": "Arco de Galho",
+    "andarilho_cajado": "Cajado de Peregrino",
+    "andarilho_capuz": "Capuz de Estopa",
+    "andarilho_elmo": "Gorro de Couro",
+    "andarilho_diadema": "Faixa do Andarilho",
+    "andarilho_colete": "Colete de Couro Cru",
+    "andarilho_cota": "Cota Enferrujada",
+    "andarilho_tunica": "Túnica de Camponês",
+    "andarilho_luvas": "Luva de Pano",
+    "andarilho_manoplas": "Manopla Amassada",
+    "andarilho_botas": "Bota Gasta",
+    "andarilho_grevas": "Greva Remendada",
+    "andarilho_anel": "Anel de Madeira",
+    "andarilho_amuleto": "Amuleto Entalhado",
+    "andarilho_bracelete": "Bracelete de Contas",
+    "andarilho_armadura": "Peitoral Curtido",
+    "andarilho_flecha": "Flecha Torta",
+    "andarilho_escudo": "Broquel de Tábuas",
+    "andarilho_grimorio": "Grimório do Aprendiz",
+    "andarilho_cinto": "Cinto Surrado",
+    "andarilho_canivete": "Canivete de Bolso",
+    "ferro_espada": "Espada do Recruta",
+    "ferro_machado": "Machado de Batalha",
+    "ferro_adaga": "Adaga de Guarnição",
+    "ferro_arco": "Arco Longo Militar",
+    "ferro_cajado": "Cajado Ferrado",
+    "ferro_capuz": "Capuz de Patrulha",
+    "ferro_elmo": "Elmo de Sentinela",
+    "ferro_diadema": "Aro de Ferro",
+    "ferro_colete": "Colete Acolchoado",
+    "ferro_cota": "Cota da Infantaria",
+    "ferro_tunica": "Túnica do Quartel",
+    "ferro_luvas": "Luva de Combate",
+    "ferro_manoplas": "Manopla de Aço",
+    "ferro_botas": "Bota de Marcha",
+    "ferro_grevas": "Greva do Batalhão",
+    "ferro_anel": "Anel do Regimento",
+    "ferro_amuleto": "Plaqueta do Soldado",
+    "ferro_bracelete": "Bracelete da Tropa",
+    "ferro_armadura": "Peitoral da Legião",
+    "ferro_flecha": "Flecha Perfurante",
+    "ferro_escudo": "Escudo da Guarda",
+    "ferro_grimorio": "Grimório de Táticas",
+    "ferro_cinto": "Cinto de Campanha",
+    "ferro_canivete": "Canivete do Sargento",
+    "real_espada": "Espada do Juramento",
+    "real_machado": "Machado Real",
+    "real_adaga": "Adaga de Honra",
+    "real_arco": "Arco do Estandarte",
+    "real_cajado": "Cetro do Comandante",
+    "real_capuz": "Capuz Nobre",
+    "real_elmo": "Elmo da Cruz Dourada",
+    "real_diadema": "Diadema da Vigília",
+    "real_colete": "Colete do Escudeiro",
+    "real_cota": "Cota da Vanguarda",
+    "real_tunica": "Tabardo da Ordem",
+    "real_luvas": "Luva do Cavaleiro",
+    "real_manoplas": "Manopla da Bravura",
+    "real_botas": "Bota de Cavalaria",
+    "real_grevas": "Greva da Coragem",
+    "real_anel": "Anel do Brasão",
+    "real_amuleto": "Medalhão do Escudo",
+    "real_bracelete": "Bracelete da Lealdade",
+    "real_armadura": "Armadura Azul-Real",
+    "real_flecha": "Flecha Dourada",
+    "real_escudo": "Escudo da Ordem",
+    "real_grimorio": "Códice Real",
+    "real_cinto": "Cinto de Gala",
+    "real_canivete": "Canivete do Escudeiro",
+    "silvestre_espada": "Espada de Cerne",
+    "silvestre_machado": "Machado de Pedra Viva",
+    "silvestre_adaga": "Adaga de Espinho",
+    "silvestre_arco": "Arco Verdejante",
+    "silvestre_cajado": "Cajado do Bosque",
+    "silvestre_capuz": "Capuz de Folhas",
+    "silvestre_elmo": "Elmo de Galhada",
+    "silvestre_diadema": "Diadema da Primavera",
+    "silvestre_colete": "Colete de Folhagem",
+    "silvestre_cota": "Cota de Casca",
+    "silvestre_tunica": "Túnica Silvestre",
+    "silvestre_luvas": "Luva de Trepadeira",
+    "silvestre_manoplas": "Manopla de Carvalho",
+    "silvestre_botas": "Bota de Raiz",
+    "silvestre_grevas": "Greva de Cipó",
+    "silvestre_anel": "Anel de Vinha",
+    "silvestre_amuleto": "Amuleto do Druida",
+    "silvestre_bracelete": "Bracelete de Ramos",
+    "silvestre_armadura": "Armadura do Guardião",
+    "silvestre_flecha": "Flecha de Graveto",
+    "silvestre_escudo": "Escudo de Galhos",
+    "silvestre_grimorio": "Grimório das Raízes",
+    "silvestre_cinto": "Cinto Trançado",
+    "silvestre_canivete": "Canivete do Guarda-Florestal",
+    "solar_espada": "Cimitarra Solar",
+    "solar_machado": "Machado das Dunas",
+    "solar_adaga": "Adaga Serpenteante",
+    "solar_arco": "Arco do Escorpião",
+    "solar_cajado": "Cajado da Miragem",
+    "solar_capuz": "Véu das Areias",
+    "solar_elmo": "Elmo do Sultão",
+    "solar_diadema": "Diadema de Moedas",
+    "solar_colete": "Colete do Nômade",
+    "solar_cota": "Cota da Caravana",
+    "solar_tunica": "Túnica do Oásis",
+    "solar_luvas": "Luva do Viajante",
+    "solar_manoplas": "Manopla Dourada",
+    "solar_botas": "Bota Escaldante",
+    "solar_grevas": "Greva de Bronze",
+    "solar_anel": "Anel do Escaravelho",
+    "solar_amuleto": "Amuleto do Sol",
+    "solar_bracelete": "Bracelete de Turquesa",
+    "solar_armadura": "Armadura do Faraó",
+    "solar_flecha": "Flecha do Siroco",
+    "solar_escudo": "Escudo do Sol Nascente",
+    "solar_grimorio": "Tomo das Pirâmides",
+    "solar_cinto": "Cinto do Beduíno",
+    "solar_canivete": "Canivete do Mercador",
+    "glacial_espada": "Espada do Inverno Eterno",
+    "glacial_machado": "Machado Congelante",
+    "glacial_adaga": "Adaga Sincelo",
+    "glacial_arco": "Arco do Norte",
+    "glacial_cajado": "Cajado de Cristal Gélido",
+    "glacial_capuz": "Capuz da Nevasca",
+    "glacial_elmo": "Elmo Polar",
+    "glacial_diadema": "Diadema Glacial",
+    "glacial_colete": "Colete do Caçador de Neve",
+    "glacial_cota": "Cota de Gelo",
+    "glacial_tunica": "Túnica da Neve",
+    "glacial_luvas": "Luva Gélida",
+    "glacial_manoplas": "Manopla do Iceberg",
+    "glacial_botas": "Bota da Tundra",
+    "glacial_grevas": "Greva Invernal",
+    "glacial_anel": "Anel Cristalino",
+    "glacial_amuleto": "Amuleto da Aurora Boreal",
+    "glacial_bracelete": "Bracelete de Granizo",
+    "glacial_armadura": "Armadura da Geleira",
+    "glacial_flecha": "Flecha Estilhaço",
+    "glacial_escudo": "Escudo Floco de Neve",
+    "glacial_grimorio": "Grimório da Geada",
+    "glacial_cinto": "Cinto de Pele Branca",
+    "glacial_canivete": "Canivete de Gelo",
+    "magma_espada": "Espada de Magma",
+    "magma_machado": "Machado de Rocha Ígnea",
+    "magma_adaga": "Adaga Brasa",
+    "magma_arco": "Arco da Labareda",
+    "magma_cajado": "Cajado da Chama",
+    "magma_capuz": "Capuz da Fornalha",
+    "magma_elmo": "Elmo Carbonizado",
+    "magma_diadema": "Diadema Incandescente",
+    "magma_colete": "Colete Chamuscado",
+    "magma_cota": "Cota de Brasas",
+    "magma_tunica": "Túnica Ardente",
+    "magma_luvas": "Luva Abrasadora",
+    "magma_manoplas": "Manopla de Lava",
+    "magma_botas": "Bota Flamejante",
+    "magma_grevas": "Greva Derretida",
+    "magma_anel": "Anel de Rubi",
+    "magma_amuleto": "Amuleto Coração de Chama",
+    "magma_bracelete": "Bracelete Rubro",
+    "magma_armadura": "Armadura Vulcânica",
+    "magma_flecha": "Flecha Incendiária",
+    "magma_escudo": "Escudo Fumegante",
+    "magma_grimorio": "Tomo das Cinzas",
+    "magma_cinto": "Cinto da Forja",
+    "magma_canivete": "Canivete em Brasa",
+    "vazio_espada": "Espada das Trevas",
+    "vazio_machado": "Machado Ceifador",
+    "vazio_adaga": "Adaga da Penumbra",
+    "vazio_arco": "Arco Noturno",
+    "vazio_cajado": "Cajado do Necromante",
+    "vazio_capuz": "Capuz Sem Rosto",
+    "vazio_elmo": "Elmo do Pesadelo",
+    "vazio_diadema": "Diadema de Espinhos",
+    "vazio_colete": "Colete do Ladino",
+    "vazio_cota": "Cota das Trevas",
+    "vazio_tunica": "Túnica do Culto",
+    "vazio_luvas": "Luva Sombria",
+    "vazio_manoplas": "Manopla de Garras",
+    "vazio_botas": "Bota Silenciosa",
+    "vazio_grevas": "Greva Rúnica",
+    "vazio_anel": "Anel da Caveira",
+    "vazio_amuleto": "Amuleto Olho do Abismo",
+    "vazio_bracelete": "Bracelete Maldito",
+    "vazio_armadura": "Armadura das Sombras",
+    "vazio_flecha": "Flecha Sombria",
+    "vazio_escudo": "Escudo Espinhento",
+    "vazio_grimorio": "Grimório Proibido",
+    "vazio_cinto": "Cinto do Ocultista",
+    "vazio_canivete": "Canivete Traiçoeiro",
+    "osso_espada": "Cutelo de Osso",
+    "osso_machado": "Machado de Presa",
+    "osso_adaga": "Adaga de Dente",
+    "osso_arco": "Arco de Chifre",
+    "osso_cajado": "Cajado do Carneiro",
+    "osso_capuz": "Capuz de Urso",
+    "osso_elmo": "Elmo de Chifres",
+    "osso_diadema": "Diadema do Chefe",
+    "osso_colete": "Colete de Pelagem",
+    "osso_cota": "Cota do Saqueador",
+    "osso_tunica": "Túnica Tribal",
+    "osso_luvas": "Luva de Pele",
+    "osso_manoplas": "Manopla Esmagadora",
+    "osso_botas": "Bota de Caçada",
+    "osso_grevas": "Greva de Osso",
+    "osso_anel": "Anel do Predador",
+    "osso_amuleto": "Amuleto de Dentes",
+    "osso_bracelete": "Bracelete Selvagem",
+    "osso_armadura": "Armadura do Berserker",
+    "osso_flecha": "Flecha de Caça",
+    "osso_escudo": "Escudo do Clã",
+    "osso_grimorio": "Grimório do Xamã",
+    "osso_cinto": "Cinto de Troféus",
+    "osso_canivete": "Canivete de Osso",
+    "coral_espada": "Espada de Coral",
+    "coral_machado": "Machado de Vieira",
+    "coral_adaga": "Adaga Espiral",
+    "coral_arco": "Arco das Marés",
+    "coral_cajado": "Cajado da Pérola",
+    "coral_capuz": "Capuz do Marujo",
+    "coral_elmo": "Elmo de Búzio",
+    "coral_diadema": "Diadema do Recife",
+    "coral_colete": "Colete do Marinheiro",
+    "coral_cota": "Cota das Profundezas",
+    "coral_tunica": "Túnica das Ondas",
+    "coral_luvas": "Luva do Pescador",
+    "coral_manoplas": "Manopla do Tritão",
+    "coral_botas": "Bota do Náufrago",
+    "coral_grevas": "Greva de Concha",
+    "coral_anel": "Anel de Pérola",
+    "coral_amuleto": "Amuleto da Sereia",
+    "coral_bracelete": "Bracelete de Conchinhas",
+    "coral_armadura": "Armadura do Leviatã",
+    "coral_flecha": "Flecha Arpão",
+    "coral_escudo": "Escudo Concha-Rainha",
+    "coral_grimorio": "Grimório Abissal",
+    "coral_cinto": "Cinto do Corsário",
+    "coral_canivete": "Canivete de Bordo",
+    "celestial_espada": "Espada Celestial",
+    "celestial_machado": "Machado do Serafim",
+    "celestial_adaga": "Adaga da Graça",
+    "celestial_arco": "Arco dos Anjos",
+    "celestial_cajado": "Cajado da Luz",
+    "celestial_capuz": "Capuz do Clérigo",
+    "celestial_elmo": "Elmo Alado",
+    "celestial_diadema": "Diadema Auréola",
+    "celestial_colete": "Colete do Noviço",
+    "celestial_cota": "Cota Bendita",
+    "celestial_tunica": "Túnica do Sacerdote",
+    "celestial_luvas": "Luva Pura",
+    "celestial_manoplas": "Manopla Divina",
+    "celestial_botas": "Bota da Ascensão",
+    "celestial_grevas": "Greva Consagrada",
+    "celestial_anel": "Anel da Aurora",
+    "celestial_amuleto": "Amuleto Seráfico",
+    "celestial_bracelete": "Bracelete Radiante",
+    "celestial_armadura": "Armadura do Arcanjo",
+    "celestial_flecha": "Flecha da Redenção",
+    "celestial_escudo": "Escudo da Fé",
+    "celestial_grimorio": "Grimório das Bênçãos",
+    "celestial_cinto": "Cinto do Paladino",
+    "celestial_canivete": "Canivete Abençoado",
+    "astral_espada": "Espada do Cosmos",
+    "astral_machado": "Machado Meia-Lua",
+    "astral_adaga": "Adaga Astral",
+    "astral_arco": "Arco do Firmamento",
+    "astral_cajado": "Cajado do Arquimago",
+    "astral_capuz": "Capuz Estrelado",
+    "astral_elmo": "Elmo do Astrólogo",
+    "astral_diadema": "Diadema Lunar",
+    "astral_colete": "Colete do Feiticeiro",
+    "astral_cota": "Cota Constelada",
+    "astral_tunica": "Túnica do Mago",
+    "astral_luvas": "Luva Rúnica",
+    "astral_manoplas": "Manopla Encantada",
+    "astral_botas": "Bota do Viajante Estelar",
+    "astral_grevas": "Greva do Oráculo",
+    "astral_anel": "Anel Estelar",
+    "astral_amuleto": "Amuleto da Meia-Noite",
+    "astral_bracelete": "Bracelete dos Astros",
+    "astral_armadura": "Armadura Arcana",
+    "astral_flecha": "Flecha Cometa",
+    "astral_escudo": "Escudo Eclipse",
+    "astral_grimorio": "Grimório das Estrelas",
+    "astral_cinto": "Cinto Místico",
+    "astral_canivete": "Canivete do Alquimista",
+    "peste_espada": "Espada Corrosiva",
+    "peste_machado": "Machado Fúngico",
+    "peste_adaga": "Adaga da Víbora",
+    "peste_arco": "Arco Musgoso",
+    "peste_cajado": "Cajado Pútrido",
+    "peste_capuz": "Capuz Pestilento",
+    "peste_elmo": "Elmo Cogumelo",
+    "peste_diadema": "Diadema de Musgo",
+    "peste_colete": "Colete Lodoso",
+    "peste_cota": "Cota Gosmenta",
+    "peste_tunica": "Túnica da Peste",
+    "peste_luvas": "Luva Tóxica",
+    "peste_manoplas": "Manopla Ácida",
+    "peste_botas": "Bota do Charco",
+    "peste_grevas": "Greva Espinhosa",
+    "peste_anel": "Anel da Toxina",
+    "peste_amuleto": "Amuleto Letal",
+    "peste_bracelete": "Bracelete do Brejo",
+    "peste_armadura": "Armadura da Praga",
+    "peste_flecha": "Flecha Venenosa",
+    "peste_escudo": "Escudo do Esporo",
+    "peste_grimorio": "Grimório do Pântano",
+    "peste_cinto": "Cinto do Envenenador",
+    "peste_canivete": "Canivete Peçonhento",
+    "tempestade_espada": "Espada Fulminante",
+    "tempestade_machado": "Machado do Trovão",
+    "tempestade_adaga": "Adaga Centelha",
+    "tempestade_arco": "Arco do Céu Negro",
+    "tempestade_cajado": "Cajado do Raio",
+    "tempestade_capuz": "Capuz Nublado",
+    "tempestade_elmo": "Elmo Trovejante",
+    "tempestade_diadema": "Diadema Eletrizante",
+    "tempestade_colete": "Colete do Vendaval",
+    "tempestade_cota": "Cota Carregada",
+    "tempestade_tunica": "Túnica da Ventania",
+    "tempestade_luvas": "Luva Estática",
+    "tempestade_manoplas": "Manopla Elétrica",
+    "tempestade_botas": "Bota do Ciclone",
+    "tempestade_grevas": "Greva Fulgurante",
+    "tempestade_anel": "Anel Faiscante",
+    "tempestade_amuleto": "Amuleto do Relâmpago",
+    "tempestade_bracelete": "Bracelete Estrondoso",
+    "tempestade_armadura": "Armadura da Tempestade",
+    "tempestade_flecha": "Flecha do Corisco",
+    "tempestade_escudo": "Escudo Para-Raios",
+    "tempestade_grimorio": "Grimório das Tormentas",
+    "tempestade_cinto": "Cinto de Faíscas",
+    "tempestade_canivete": "Canivete Zigue-Zague",
+    "sangue_espada": "Espada Presa-Rubra",
+    "sangue_machado": "Machado da Asa Rubra",
+    "sangue_adaga": "Adaga Sanguessuga",
+    "sangue_arco": "Arco do Morcego",
+    "sangue_cajado": "Cajado Sanguíneo",
+    "sangue_capuz": "Capuz Carmesim",
+    "sangue_elmo": "Elmo da Meia-Noite",
+    "sangue_diadema": "Diadema Imortal",
+    "sangue_colete": "Colete Aristocrático",
+    "sangue_cota": "Cota Escarlate",
+    "sangue_tunica": "Túnica Imperial",
+    "sangue_luvas": "Luva de Garras",
+    "sangue_manoplas": "Manopla Dilaceradora",
+    "sangue_botas": "Bota do Crepúsculo",
+    "sangue_grevas": "Greva Noturna",
+    "sangue_anel": "Anel de Sangue",
+    "sangue_amuleto": "Amuleto do Pacto",
+    "sangue_bracelete": "Bracelete do Vampiro",
+    "sangue_armadura": "Armadura de Sangue",
+    "sangue_flecha": "Flecha Sedenta",
+    "sangue_escudo": "Escudo das Asas Negras",
+    "sangue_grimorio": "Grimório do Conde",
+    "sangue_cinto": "Cinto da Cripta",
+    "sangue_canivete": "Canivete Mordida",
+    "bronze_espada": "Espada Dentada",
+    "bronze_machado": "Machado Turbinado",
+    "bronze_adaga": "Adaga de Precisão",
+    "bronze_arco": "Arco Mecânico",
+    "bronze_cajado": "Cajado do Núcleo",
+    "bronze_capuz": "Capuz do Aviador",
+    "bronze_elmo": "Elmo do Engenheiro",
+    "bronze_diadema": "Diadema do Relojoeiro",
+    "bronze_colete": "Colete do Artífice",
+    "bronze_cota": "Cota de Cobre",
+    "bronze_tunica": "Túnica da Oficina",
+    "bronze_luvas": "Luva Articulada",
+    "bronze_manoplas": "Manopla Hidráulica",
+    "bronze_botas": "Bota de Pistão",
+    "bronze_grevas": "Greva Rebitada",
+    "bronze_anel": "Anel de Latão",
+    "bronze_amuleto": "Amuleto do Relógio",
+    "bronze_bracelete": "Bracelete de Engrenagens",
+    "bronze_armadura": "Armadura a Vapor",
+    "bronze_flecha": "Flecha Broca",
+    "bronze_escudo": "Escudo Catraca",
+    "bronze_grimorio": "Grimório do Inventor",
+    "bronze_cinto": "Cinto de Ferramentas",
+    "bronze_canivete": "Canivete Multiuso"
+  }
+}

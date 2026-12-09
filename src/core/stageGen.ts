@@ -11,6 +11,8 @@ import type { StageDef, WaveDef } from '../data/stages';
 import { BIOMES, biomeById } from '../data/biomes';
 import { BALANCE } from '../config/balance';
 import { Rng } from './rng';
+import { spawnAllowed, eliteKey, MONSTER_DATA } from '../data/monsterData';
+import { ENEMIES } from '../data/enemies';
 
 export { type StageDef, type WaveDef };
 
@@ -19,8 +21,15 @@ export const STAGES_PER_BIOME = 15;
 /** Total de fases dos mapas padrão (todos os biomas, primeira volta). */
 export const STANDARD_TOTAL = BIOMES.length * STAGES_PER_BIOME;
 
-/** Pool universal do mapa infinito: todo inimigo comum de todos os biomas. */
-const ALL_ENEMIES: string[] = [...new Set(BIOMES.flatMap((b) => b.enemyPool))];
+/** Pool universal do mapa infinito: todo inimigo comum de todos os biomas
+ *  (recalculado: a tela de dev dos monstros muda os pools ao vivo). */
+const allEnemies = (): string[] => [...new Set(BIOMES.flatMap((b) => b.enemyPool))];
+
+/** Pool filtrado pelas regras de fase/onda da tela de dev; vazio → pool inteiro. */
+function poolFor(pool: string[], local: number, wave: number): string[] {
+  const f = pool.filter((id) => spawnAllowed(id, local, wave));
+  return f.length ? f : pool;
+}
 
 /** Fase além dos mapas padrão = mapa infinito (∞). */
 export function isEndless(stage: number): boolean {
@@ -66,6 +75,7 @@ function getEndlessStageDef(stage: number): StageDef {
 
   const waveCount = Math.min(s.maxWaves, 4 + Math.ceil(idx / 4));
   const perWave = Math.min(s.maxPerWave, 3 + Math.floor(idx / 6));
+  const ALL_ENEMIES = allEnemies();
   const waves: WaveDef[] = [];
   for (let w = 0; w < waveCount; w++) {
     const enemies: WaveDef['enemies'] = [];
@@ -95,6 +105,14 @@ export function getStageDef(stage: number): StageDef {
   const { biomeIndex, local, loop } = stageInfo(stage);
   const biome = BIOMES[biomeIndex];
   const isBoss = local === STAGES_PER_BIOME;
+  const key = eliteKey(biome.id, local);
+  // ondas montadas à mão na tela de dev (valem em todas as voltas do ciclo)
+  const manual = MONSTER_DATA.waves[key];
+  if (manual?.length) {
+    const waves = manual.map((w) => ({ enemies: w.enemies.filter((e) => ENEMIES[e.typeId]).map((e) => ({ ...e })) }))
+      .filter((w) => w.enemies.length);
+    if (waves.length) return { stage, biomeId: biome.id, local, waves, isBoss, isElite: !isBoss };
+  }
   const rng = new Rng(`stage-${stage}-v2`);
   const s = BALANCE.stages;
 
@@ -104,15 +122,20 @@ export function getStageDef(stage: number): StageDef {
   for (let w = 0; w < waveCount; w++) {
     const enemies: WaveDef['enemies'] = [];
     const count = perWave + (w === waveCount - 1 ? 1 : 0);
-    for (let i = 0; i < count; i++) enemies.push({ typeId: rng.pick(biome.enemyPool) });
+    const pool = poolFor(biome.enemyPool, local, w + 1);
+    for (let i = 0; i < count; i++) enemies.push({ typeId: rng.pick(pool) });
     waves.push({ enemies });
   }
 
+  // chefe escolhido na tela de dev: qualquer monstro; um chefão vem como chefão (especiais)
+  const chosen = ENEMIES[MONSTER_DATA.elites[key]] ? MONSTER_DATA.elites[key] : undefined;
   if (isBoss) {
-    waves.push({ enemies: [{ typeId: biome.bossId, isBoss: true }] });
+    waves.push({ enemies: [{ typeId: chosen ?? biome.bossId, isBoss: true }] });
   } else {
-    // mini-chefe fecha a última onda
-    waves[waves.length - 1].enemies.push({ typeId: rng.pick(biome.enemyPool), elite: true });
+    // mini-chefe fecha a última onda (o sorteio é a última chamada do rng)
+    const picked = rng.pick(poolFor(biome.enemyPool, local, waveCount));
+    const id = chosen ?? picked;
+    waves[waves.length - 1].enemies.push(ENEMIES[id]?.boss ? { typeId: id, isBoss: true } : { typeId: id, elite: true });
   }
 
   return { stage, biomeId: biome.id, local, waves, isBoss, isElite: !isBoss };

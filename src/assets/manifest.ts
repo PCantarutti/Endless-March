@@ -18,6 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import monsters from './monsters.json';
+import { MONSTER_DATA } from '../data/monsterData';
 
 export type AnimName ='idle' | 'walk' | 'attack' | 'cast' | 'hit' | 'death' | (string & {});
 
@@ -62,7 +63,7 @@ export interface CharacterDef {
   /** ponto de pivotamento; 0.5/1 = centralizado, pé no chão */
   anchor: { x: number; y: number };
   scale?: number;
-  /** offsets em px (posicionamento fino) */
+  /** offsets em px na tela (offsetY: + desce; usado pela CharacterView) */
   offsetX?: number;
   offsetY?: number;
   /** espelha horizontalmente quando a arte vier virada pro lado errado */
@@ -72,6 +73,9 @@ export interface CharacterDef {
   image?: string;
   /** área de hitbox em px (alinhada ao anchor) */
   hitbox: { w: number; h: number };
+  /** corpo ajustado na tela de dev: substitui a hitbox (spritesheet) ou o
+   *  tamanho da textura (arte estática) na barra de vida e na distância */
+  body?: { w: number; h: number };
   animations: Partial<Record<AnimName, AnimDef>>;
 }
 
@@ -368,3 +372,27 @@ for (const id of ENEMY_ART) {
   // quem tem animação (monsters.json) usa a spritesheet; a arte estática é só reserva
   if (def && !(id in monsters)) Object.assign(def, { image: `assets/enemies/${id}.png`, scale: 2 });
 }
+
+/** escala de cada personagem antes dos ajustes da tela de dev */
+export const BASE_SCALE: Record<string, number> =
+  Object.fromEntries(Object.entries(manifest.characters).map(([k, d]) => [k, d.scale ?? 1]));
+
+// escala e ajuste fino feitos na tela de dev dos monstros (monsters.html)
+for (const [id, v] of Object.entries(MONSTER_DATA.scale)) {
+  const def = manifest.characters[`enemy.${id}`];
+  if (def) def.scale = v;
+}
+/** reaplica MONSTER_DATA.sprite (a tela de dev chama a cada edição) */
+export function applySpriteTune(id: string): void {
+  const def = manifest.characters[`enemy.${id}`];
+  if (!def) return;
+  const t = MONSTER_DATA.sprite[id] ?? {};
+  def.offsetY = t.offsetY;
+  def.flipX = t.flipX;
+  def.body = t.bodyW || t.bodyH ? { w: t.bodyW ?? def.hitbox.w, h: t.bodyH ?? def.hitbox.h } : undefined;
+}
+for (const id of Object.keys(MONSTER_DATA.sprite)) applySpriteTune(id);
+
+/** escala do mini-chefe: a da tela de dev ou 30% acima da escala do sprite no manifesto */
+export const eliteScale = (spriteId: string): number =>
+  MONSTER_DATA.eliteScale[spriteId.replace(/^enemy\./, '')] ?? (manifest.characters[spriteId]?.scale ?? 1) * 1.3;

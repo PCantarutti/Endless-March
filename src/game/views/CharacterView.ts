@@ -51,9 +51,14 @@ export class CharacterView {
   private deathFall = 0;
   private hitFlash = 0;
   private bob = 0;
+  /** px abaixo da posição normal (invocação: sobe do chão até 0) */
+  private rise = 0;
+  private groundY: number;
   private spriteW: number;
   private spriteH: number;
   private scaleVal: number;
+  /** arte desenhada olhando p/ o lado errado (manifesto flipX) */
+  private artFlip = false;
   private scene: Phaser.Scene;
   private destroyed = false;
   private impactFired = false;
@@ -101,6 +106,33 @@ export class CharacterView {
     return this.spriteH * this.scaleVal;
   }
 
+  /** Invocação: o sprite nasce enterrado e sobe até a posição, cortado na linha
+   *  do chão (máscara), com brilho roxo que some; barra de vida/nome só no fim. */
+  emerge(delayMs: number, riseMs: number): void {
+    this.rise = this.sprite.displayHeight + 4;
+    const g = this.scene.make.graphics({}, false);
+    g.fillStyle(0xffffff).fillRect(-1e5, -1e5, 2e5, this.groundY + 1e5 + 1); // tudo acima do chão
+    this.sprite.setMask(g.createGeometryMask());
+    this.sprite.setTint(0xc9a2ff);
+    this.sprite.y += this.rise; // já no 1º frame (antes do próximo update)
+    const bars = [this.hpBg, this.hpFill, this.nameTag].filter(Boolean) as Phaser.GameObjects.Components.Alpha[];
+    for (const b of bars) b.setAlpha(0);
+    this.scene.tweens.add({
+      targets: this, rise: 0, delay: delayMs, duration: riseMs, ease: 'Cubic.easeOut',
+      onComplete: () => {
+        if (!this.destroyed) this.sprite.clearMask(true);
+        g.destroy();
+        if (this.destroyed) return;
+        this.sprite.clearTint();
+        this.scene.tweens.add({ targets: bars, alpha: 1, duration: 200 });
+      },
+    });
+  }
+
+  bodyWidth(): number {
+    return this.spriteW * this.scaleVal;
+  }
+
   constructor(
     scene: Phaser.Scene,
     readonly spriteId: string,
@@ -109,6 +141,7 @@ export class CharacterView {
     opts: CharacterOpts = {},
   ) {
     this.scene = scene;
+    this.groundY = groundY;
     this.facing = opts.facing ?? 1;
     this.hitTintOnly = opts.hitTintOnly ?? false;
 
@@ -119,19 +152,19 @@ export class CharacterView {
     this.animated = src?.kind === 'spritesheet' && scene.anims.exists(`${spriteId}:idle`);
     if (this.animated && def) {
       // spritesheet: o frame tem margem p/ golpes; o tamanho do CORPO vem da hitbox
-      this.spriteW = def.hitbox.w;
-      this.spriteH = def.hitbox.h;
+      this.spriteW = def.body?.w ?? def.hitbox.w;
+      this.spriteH = def.body?.h ?? def.hitbox.h;
       this.sprite.play(`${spriteId}:idle`);
     } else {
       // tamanho real da textura (o sprite pixel gerado pode diferir da caixa do manifesto)
-      this.spriteW = this.sprite.width || (src && src.kind === 'placeholder' ? src.w : 24);
-      this.spriteH = this.sprite.height || (src && src.kind === 'placeholder' ? src.h : 24);
+      this.spriteW = def?.body?.w ?? (this.sprite.width || (src && src.kind === 'placeholder' ? src.w : 24));
+      this.spriteH = def?.body?.h ?? (this.sprite.height || (src && src.kind === 'placeholder' ? src.h : 24));
     }
     const s = opts.scale ?? def?.scale ?? 1;
     this.scaleVal = s;
     this.sprite.setScale(s);
-    if (def?.flipX) this.sprite.setFlipX(true);
-    this.baseY = groundY - (def?.anchor ? (1 - def.anchor.y) * this.spriteH * s : 0);
+    this.artFlip = !!def?.flipX;
+    this.baseY = groundY - (def?.anchor ? (1 - def.anchor.y) * this.spriteH * s : 0) + (def?.offsetY ?? 0);
     this.sprite.y = this.baseY;
     this.sprite.setDepth(10);
 
@@ -349,13 +382,13 @@ export class CharacterView {
     if (this.animated) this.sprite.anims.timeScale = this.animSpeed * this.animTs;
 
     this.sprite.x = px;
-    this.sprite.y = py;
+    this.sprite.y = py + this.rise;
     this.sprite.setRotation(this.deathFall * (Math.PI / 180) * (this.state === 'death' ? 1 : 0));
     if (this.state === 'death') {
       this.sprite.x = px;
       this.sprite.y = py + Math.abs(this.deathFall) * 0.2;
     }
-    this.sprite.setFlipX(this.facing < 0);
+    this.sprite.setFlipX((this.facing < 0) !== this.artFlip);
 
     // hit flash decair
     if (this.hitFlash > 0) {

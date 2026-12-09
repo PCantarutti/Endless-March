@@ -17,6 +17,8 @@ import { setMuted, applyVolumes, attachAudioUnlock, attachAudioVisibility, tone,
 import { ChestStage } from './ui/chestStage';
 import { mountTooltips } from './ui/tooltip';
 import { mountLoopButton } from './ui/loopButton';
+import { openCollection } from './ui/collectionModal';
+import { showMainMenu, savedMode, setScreen, backToMenu, type GameMode } from './ui/mainMenu';
 import { telemetry } from './game/telemetry';
 import { showWelcomeModal } from './ui/offlineModal';
 import { SaveManager } from './save/save';
@@ -24,23 +26,73 @@ import { runOfflineSim } from './save/offlineClient';
 import type { OfflineSummary } from './core/offline';
 import type { SaveData } from './save/schema';
 
-// o build não aceita top-level await: o boot inteiro vive numa função async
-async function boot(): Promise<void> {
-// ── boot: save + progresso offline ──────────────────────────────────────────
+// ── início: save carregado uma vez; tela salva decide menu ou jogo ─────────
 const saveManager = new SaveManager();
 const load = saveManager.load();
+mountTooltips(); // balão pixel único pra todo [data-tip]/[title] do jogo
+attachAudioUnlock();
+attachAudioVisibility();
+
+const startMode = savedMode();
+if (startMode) void boot(startMode, false);
+else showMenu();
+
+/** Menu inicial: um core só de leitura (não roda tick) para mostrar progresso
+ *  e alimentar as Opções. Só as OPÇÕES são gravadas daqui: gravar o save
+ *  mexeria no savedAt e apagaria o progresso offline. */
+function showMenu(): void {
+  setScreen('menu');
+  const core = new GameCore(load.ok ? structuredClone(load.data.state) : undefined);
+  core.state.settings = saveManager.loadSettings() ?? core.state.settings;
+  setMuted(core.state.settings.muted);
+  applyVolumes(core.state.settings.volumes);
+  const persist = (): void => saveManager.saveSettings(core.state.settings);
+  const settingsOnly = {
+    save: persist,
+    lastSavedAt: () => saveManager.lastSavedAt(),
+  } as unknown as SaveManager;
+  const settings = new SettingsModal(core, settingsOnly, {
+    onImport: (data: SaveData) => {
+      core.replaceState(data.state);
+      core.state.settings = saveManager.loadSettings() ?? core.state.settings;
+      saveManager.save(core);
+      location.reload();
+    },
+    onReset: () => {
+      saveManager.save(core); // backup antes de apagar
+      saveManager.clear();
+      location.reload();
+    },
+  });
+  const ac = new AbortController();
+  window.addEventListener('beforeunload', persist, { signal: ac.signal });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') settings.close(); }, { signal: ac.signal });
+  showMainMenu(core, (mode) => {
+    persist();
+    ac.abort();
+    settings.close();
+    setScreen(mode.id);
+    void boot(mode, true);
+  }, () => settings.toggle(), () => openCollection(core));
+}
+
+// o build não aceita top-level await: o boot inteiro vive numa função async
+/** Entra no jogo. `fresh`: veio do menu agora (aplica o modo); senão é reload. */
+async function boot(mode: GameMode, fresh: boolean): Promise<void> {
+// ── boot: save + progresso offline ──────────────────────────────────────────
 let corruptMsg: string | null = null;
 let resetMsg: string | null = null;
 let offlineSummary: OfflineSummary | null = null;
 let core: GameCore;
+const opts = saveManager.loadSettings(); // podem ter mudado no menu
 
 const elapsedSec = load.ok ? (Date.now() - load.data.savedAt) / 1000 : 0;
-const capSec = (load.ok ? load.data.state.settings.offlineCapHours : 12) * 3600;
+const capHours = (opts ?? (load.ok ? load.data.state.settings : null))?.offlineCapHours ?? 12;
 
 if (load.ok) {
   if (elapsedSec > 90) {
     // a aba ficou fechada/pausada muito tempo: simula offline no Worker
-    const res = await runOfflineSim(load.data, Math.min(elapsedSec, capSec));
+    const res = await runOfflineSim(load.data, Math.min(elapsedSec, capHours * 3600));
     offlineSummary = res.summary;
     core = new GameCore(res.state);
   } else {
@@ -50,12 +102,12 @@ if (load.ok) {
   if (load.reason === 'corrupt') corruptMsg = load.error ?? 'o save estava corrompido';
   if (load.reason === 'outdated') resetMsg = 'O jogo ganhou um sistema novo de itens e sets, e saves antigos não são compatíveis.';
   core = new GameCore();
-  // jogo novo (sem save, save antigo ou corrompido): as opções do jogador ficam
-  core.state.settings = saveManager.loadSettings() ?? core.state.settings;
 }
+// as opções do jogador ficam (jogo novo, save antigo ou corrompido)
+core.state.settings = opts ?? core.state.settings;
+if (fresh) mode.enter(core);
 
 // ── views ────────────────────────────────────────────────────────────────────
-mountTooltips(); // balão pixel único pra todo [data-tip]/[title] do jogo
 const inv = new InventoryModal(core);
 const settings = new SettingsModal(core, saveManager, {
   onImport: (data: SaveData) => {
@@ -83,6 +135,7 @@ const hud = new Hud(
   () => inv.toggle(), () => settings.toggle(), () => map.toggle(),
   () => prestige.toggle(),
   () => void togglePip(),
+  backToMenu,
 );
 
 // modo compacto "taskbar" (janela estreita): a opção vem do save
@@ -91,8 +144,6 @@ document.body.classList.toggle('compact', core.state.settings.compact);
 // som: mudo vem do save; contexto WebAudio só nasce na 1ª interação (autoplay)
 setMuted(core.state.settings.muted);
 applyVolumes(core.state.settings.volumes);
-attachAudioUnlock();
-attachAudioVisibility();
 
 // fonte pixel precisa estar carregada antes do Phaser desenhar texto no canvas
 await Promise.all([
@@ -132,7 +183,7 @@ document.addEventListener('visibilitychange', () => {
   void (async () => {
     const res = await runOfflineSim(
       { version: 1, savedAt: Date.now() - elapsed * 1000, state: core.serialize() },
-      Math.min(elapsed, capSec),
+      Math.min(elapsed, capHours * 3600),
     );
     // opções mexidas enquanto a simulação rodava (alguns segundos) não se perdem
     res.state.automation = { ...core.state.automation };
@@ -240,4 +291,3 @@ keepScreenOn();
 document.addEventListener('visibilitychange', keepScreenOn);
 }
 
-void boot();

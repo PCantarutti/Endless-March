@@ -32,7 +32,7 @@ export function rollRarity(rng: Rng, weights: Record<Rarity, number>, minRarity:
 export const RARITY_MULT: Record<Rarity, number> = { common: 0.4, uncommon: 0.55, rare: 0.7, epic: 0.85, legendary: 1 };
 
 /** arredonda conforme a magnitude do stat (crítico 1 casa decimal, dano inteiro) */
-function roundStat(stat: StatKey, value: number): number {
+export function roundStat(stat: StatKey, value: number): number {
   return stat === 'critChance' || stat === 'dodge' || stat === 'lifeSteal' || stat === 'chestChance'
     ? Math.round(value * 10) / 10
     : Math.round(value);
@@ -48,6 +48,22 @@ function affixesFor(def: AffixDef): boolean {
   return true;
 }
 
+/** Afixos que podem sair nesta base (respeita os slots de cada afixo). */
+export function affixPoolFor(base: ItemBaseDef): AffixDef[] {
+  const slotKey: Slot | 'ring' = base.slot;
+  return AFFIXES.filter((a) => {
+    if (!affixesFor(a)) return false;
+    if (!a.slots) return true;
+    return a.slots.some((s) => s === slotKey || (s === 'ring' && slotKey.startsWith('ring')));
+  });
+}
+
+/** Faixa [mín, máx] que o afixo pode sortear neste nível e raridade (coleção). */
+export function affixRange(def: AffixDef, ilvl: number, rarity: Rarity): [number, number] {
+  const base = def.min + def.perIlvl * ilvl;
+  return [roundStat(def.stat, base * RARITY_MULT[rarity]), roundStat(def.stat, (base + def.max) * RARITY_MULT[rarity])];
+}
+
 /** Sorteia os afixos de um item (sem stat repetido; respeita slots da base). */
 /** quanto um afixo "favorecido" (resistência do bioma) pesa a mais no sorteio */
 export const FAVORED_WEIGHT = 6;
@@ -56,12 +72,7 @@ export function rollAffixes(
   rng: Rng, base: ItemBaseDef, ilvl: number, count: number, favored: ReadonlySet<StatKey> = new Set(),
   rarity: Rarity = 'legendary',
 ): { stat: StatKey; value: number }[] {
-  const slotKey: Slot | 'ring' = base.slot;
-  const pool = AFFIXES.filter((a) => {
-    if (!affixesFor(a)) return false;
-    if (!a.slots) return true;
-    return a.slots.some((s) => s === slotKey || (s === 'ring' && slotKey.startsWith('ring')));
-  });
+  const pool = affixPoolFor(base);
   const out: { stat: StatKey; value: number }[] = [];
   // nenhum atributo repete no item: nem entre afixos, nem com o principal
   const usedStats = new Set<StatKey>([base.mainStat]);
@@ -148,4 +159,14 @@ export function acceptableSlots(item: ItemInstance): Slot[] {
 export function itemName(item: ItemInstance): string {
   const base = ITEM_BASES.find((b) => b.id === item.base);
   return ITEM_NAMES[`${item.set}_${base?.art ?? item.base}`] ?? `${base ? base.name : item.base} ${setById(item.set).name}`;
+}
+/** Chave em meta.stats do sprite já obtido (set + arte do tipo): coleção do menu. */
+export function foundKey(item: { base: string; set: string }): string {
+  const art = ITEM_BASES.find((b) => b.id === item.base)?.art ?? item.base;
+  return `found_${item.set}_${art}`;
+}
+
+/** Chave em meta.stats com o nº de abates do monstro: coleção do menu. */
+export function killKey(enemyId: string): string {
+  return `kill_${enemyId}`;
 }

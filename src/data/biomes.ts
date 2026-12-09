@@ -3,6 +3,8 @@
 // de inimigos. O id de fundo aponta pro manifesto de assets.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { MONSTER_DATA } from './monsterData';
+
 export interface BiomeDef {
   id: string;
   name: string;
@@ -67,6 +69,23 @@ export const BIOMES: BiomeDef[] = [
     bossId: 'boss_void_demon',
   },
 ];
+
+/** pools/chefes originais (antes dos ajustes da tela de dev) */
+export const BASE_POOLS: Record<string, string[]> = Object.fromEntries(BIOMES.map((b) => [b.id, [...b.enemyPool]]));
+export const BASE_BOSSES: Record<string, string> = Object.fromEntries(BIOMES.map((b) => [b.id, b.bossId]));
+
+/** Reaplica monsterData (spawn.biomes e bosses) sobre os pools originais.
+ *  Sem ajustes → pools idênticos (mesma ordem: a geração de fases não muda). */
+export function applyMonsterSpawns(): void {
+  const spawn = Object.entries(MONSTER_DATA.spawn).filter(([, r]) => r.biomes);
+  for (const b of BIOMES) {
+    let pool = BASE_POOLS[b.id].filter((id) => !spawn.some(([sid, r]) => sid === id && !r.biomes!.includes(b.id)));
+    for (const [id, r] of spawn) if (r.biomes!.includes(b.id) && !pool.includes(id)) pool = [...pool, id];
+    b.enemyPool = pool.length ? pool : [...BASE_POOLS[b.id]]; // bioma vazio quebraria a fase
+    b.bossId = MONSTER_DATA.bosses[b.id] ?? BASE_BOSSES[b.id];
+  }
+}
+applyMonsterSpawns();
 
 export function biomeById(id: string): BiomeDef {
   return BIOMES.find((b) => b.id === id) ?? BIOMES[0];

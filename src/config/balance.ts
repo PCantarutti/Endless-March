@@ -114,6 +114,11 @@ export const BALANCE = {
     /** multiplicadores do chefão (fase 15) e do mini-chefe (fim das outras) */
     boss: { hp: 4.5, dmg: 2 },
     elite: { hp: 4, dmg: 1.5 },
+    /** segundos que o lacaio invocado fica parado no círculo antes de andar/atacar
+     *  (= duração do círculo 'rune' na BattleScene: 3 quadros × 4 voltas a 8 fps) */
+    summonHold: 1.5,
+    /** px entre as costas de quem invoca e o 1º lacaio */
+    summonGap: 16,
     /** segundos entre ataques especiais do chefão */
     specialEvery: 7,
   },

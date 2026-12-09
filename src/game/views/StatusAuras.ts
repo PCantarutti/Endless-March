@@ -4,7 +4,7 @@
 // estrelas, escudo, fúria). A cena chama sync() todo frame com os efeitos ativos.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { CharacterView } from './CharacterView';
 import type { Vfx } from './Vfx';
 
@@ -16,13 +16,17 @@ const AURAS: Record<string, [string, string, number, [number, number][]]> = {
   chill: ['chill', 'ice', 6, [[0.2, 0.3], [0.5, -0.3], [0.8, 0.15]]],
   stun: ['stun', 'stun', 12, [[1.1, 0]]],
   shield: ['shield', 'shield', 1, [[0.5, 0.5]]],
-  buffDamage: ['burn', 'rage', 12, [[0.1, -0.45], [0.1, 0.45], [0.95, 0]]],
 };
+
+/** Fúria (buffDamage): aura = silhueta do próprio monstro, em vermelho/laranja,
+ *  um pouco maior, atrás dele, pulsando — não confunde com o fogo da queimadura. */
+const RAGE_LAYERS: [color: number, scale: number, alpha: number][] = [[0xff2a1a, 1.18, 0.45], [0xff9a3d, 1.08, 0.35]];
 
 interface Aura { sprites: Phaser.GameObjects.Sprite[]; points: [number, number][] }
 
 export class StatusAuras {
   private auras = new Map<string, Map<string, Aura>>();
+  private rage = new Map<string, { layers: Phaser.GameObjects.Sprite[]; nextMote: number }>();
 
   constructor(private scene: Phaser.Scene, private vfx: Vfx) {}
 
@@ -34,6 +38,7 @@ export class StatusAuras {
     for (const [type, a] of byType) {
       if (!want.has(type)) { a.sprites.forEach((s) => s.destroy()); byType.delete(type); }
     }
+    this.syncRage(key, view, want.has('buffDamage'));
     if (!view || want.size === 0) return;
     // escala do VFX acompanha o tamanho do corpo (slime pequeno ≠ chefão)
     const scale = Math.max(0.5, Math.min(1, Math.round(view.bodyHeight() / 45) / 2));
@@ -60,6 +65,37 @@ export class StatusAuras {
         const p = type === 'stun' || type === 'shield' ? view.bodyPoint(fy, fx) : view.bodyPointOnPixels(fy, fx);
         s.setPosition(p.x, p.y).setScale(scale);
       });
+    }
+  }
+
+  private syncRage(key: string, view: CharacterView | undefined, on: boolean): void {
+    let r = this.rage.get(key);
+    if (!on || !view) {
+      if (r) { r.layers.forEach((s) => s.destroy()); this.rage.delete(key); }
+      return;
+    }
+    const src = view.sprite;
+    if (!r) {
+      const layers = RAGE_LAYERS.map(([color]) => this.scene.add.sprite(src.x, src.y, src.texture.key, src.frame.name)
+        .setOrigin(0.5, 1).setTintFill(color).setBlendMode(Phaser.BlendModes.ADD).setDepth(src.depth - 1));
+      r = { layers, nextMote: 0 };
+      this.rage.set(key, r);
+    }
+    const t = this.scene.time.now / 1000;
+    r.layers.forEach((s, i) => {
+      const [, scale, alpha] = RAGE_LAYERS[i];
+      const pulse = Math.sin(t * 6 + i * 1.3);
+      // pés um pouco abaixo: a aura cresce pra fora do corpo, não só pra cima
+      s.setTexture(src.texture.key, src.frame.name).setFlipX(src.flipX).setRotation(src.rotation)
+        .setPosition(src.x, src.y + src.displayHeight * (scale - 1) * 0.3)
+        .setScale(src.scaleX * (scale + pulse * 0.025), src.scaleY * (scale + pulse * 0.025))
+        .setAlpha(alpha + pulse * 0.12).setVisible(src.visible);
+    });
+    // brasas subindo do corpo de tempos em tempos
+    if (this.scene.time.now >= r.nextMote) {
+      r.nextMote = this.scene.time.now + 160;
+      const w = view.bodyWidth();
+      this.vfx.motes(src.x - w / 2, src.x + w / 2, src.y - 4, 0xff5a30, 2, true);
     }
   }
 

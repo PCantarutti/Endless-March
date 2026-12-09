@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { AttackKind, BossSpecial } from '../core/types';
+import { MONSTER_DATA } from './monsterData';
 
 export interface EnemyDef {
   id: string;
@@ -300,6 +301,17 @@ export const ENEMIES: Record<string, EnemyDef> = {
     boss: true, specials: ['inferno', 'lightning', 'drain', 'quake', 'enrage'],
   },
 };
+
+/** campos que a tela de dev dos monstros edita */
+export const EDITABLE_STATS = ['hp', 'damage', 'attackInterval', 'speed', 'armor', 'dodge', 'critChance', 'attack', 'ranged', 'specials'] as const;
+export type EditableStat = (typeof EDITABLE_STATS)[number];
+
+/** valores de enemies.ts antes dos ajustes da tela de dev */
+export const BASE_STATS: Record<string, Pick<EnemyDef, EditableStat>> = Object.fromEntries(Object.values(ENEMIES).map((e) =>
+  [e.id, Object.fromEntries(EDITABLE_STATS.map((k) => [k, Array.isArray(e[k]) ? [...(e[k] as string[])] : e[k]])) as Pick<EnemyDef, EditableStat>]));
+
+// vida/dano ajustados na tela de dev (monsters.html)
+for (const [id, st] of Object.entries(MONSTER_DATA.stats)) if (ENEMIES[id]) Object.assign(ENEMIES[id], st as Partial<EnemyDef>);
 
 export function enemyById(id: string): EnemyDef {
   const e = ENEMIES[id];

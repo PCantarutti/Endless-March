@@ -20,13 +20,13 @@ const SPECIALS: [BossSpecial, string][] = [
 ];
 
 /** Miniatura do inimigo: frame parado da spritesheet, arte estática ou cor. */
-function thumb(spriteId: string, tint: string): string {
+export function thumb(spriteId: string, tint: string, size = THUMB): string {
   const ch = manifest.characters[spriteId];
   const src = ch?.source;
-  if (ch?.image) return `<img src="${ch.image}" alt="" style="max-width:${THUMB}px;max-height:${THUMB}px;image-rendering:pixelated">`;
+  if (ch?.image) return `<img src="${ch.image}" alt="" style="max-width:${size}px;max-height:${size}px;image-rendering:pixelated">`;
   if (src?.kind === 'spritesheet') {
     const f = ch.animations.idle?.frames[0] ?? 0;
-    const k = Math.min(THUMB / src.frameWidth, THUMB / src.frameHeight);
+    const k = Math.min(size / src.frameWidth, size / src.frameHeight);
     // ponytail: assume sheet em 1 linha (verdade p/ monstros e golem)
     return `<div style="width:${src.frameWidth * k}px;height:${src.frameHeight * k}px;overflow:hidden">`
       + `<div style="width:${src.frameWidth}px;height:${src.frameHeight}px;background:url(${src.file}) -${f * src.frameWidth}px 0;`
@@ -75,7 +75,9 @@ export function mountDevLabPanel(core: GameCore): void {
           <span class="devlab-kind${e.ranged ? ' ranged' : ''}">${e.ranged && e.attack !== 'ranged' ? 'ranged·' : ''}${e.attack}</span>
         </button>`).join('')}
     </div>`;
-  document.body.append(btn, panel);
+  // botão LAB só no dev; em produção o campo de treino abre pelo Mapa
+  document.body.append(panel);
+  if (import.meta.env.DEV) document.body.append(btn);
 
   // tela de dev dos itens (items.html): só no npm run dev, que é onde ela grava
   if (import.meta.env.DEV) {
@@ -85,6 +87,13 @@ export function mountDevLabPanel(core: GameCore): void {
     items.title = 'Tela de dev dos itens';
     items.addEventListener('click', () => { location.href = './items.html'; });
     document.body.append(items);
+
+    const mons = document.createElement('button');
+    mons.className = 'devlab-toggle devlab-monsters';
+    mons.textContent = 'MONSTROS';
+    mons.title = 'Tela de dev dos monstros';
+    mons.addEventListener('click', () => { location.href = './monsters.html'; });
+    document.body.append(mons);
 
     // gerar baús (caem na pilha com física): hover no botão mostra a lista em cima
     const wrap = document.createElement('div');
@@ -156,6 +165,17 @@ export function mountDevLabPanel(core: GameCore): void {
     const q = filter.value.trim().toLowerCase();
     for (const b of panel.querySelectorAll<HTMLElement>('.devlab-enemy')) b.hidden = !!q && !b.dataset.q!.includes(q);
   });
+
+  // "testar no jogo" da tela de dev dos monstros: index.html?lab=<id>&role=normal|elite|boss
+  const qs = new URLSearchParams(location.search);
+  const labId = qs.get('lab');
+  if (labId && ENEMIES[labId]) {
+    core.enterDevLab();
+    core.labOpts.heroAttacks = true;
+    const role = qs.get('role');
+    core.labSpawn(labId, role === 'normal' || role === 'elite' || role === 'boss' ? role : undefined);
+    history.replaceState(null, '', location.pathname);
+  }
 
   follow();
 }

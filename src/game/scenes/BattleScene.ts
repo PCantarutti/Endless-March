@@ -7,21 +7,34 @@
 import Phaser from 'phaser';
 import type { GameCore } from '../../core/GameCore';
 import type { CoreEvent, DamageKind } from '../../core/events';
+import type { BossSpecial } from '../../core/types';
 import { enemyById, type EnemyDef } from '../../data/enemies';
 import { CharacterView } from '../views/CharacterView';
 import { ParallaxView } from '../views/ParallaxView';
 import { Vfx } from '../views/Vfx';
+import { projectileArt } from '../vfxArt';
 import { StatusAuras } from '../views/StatusAuras';
 import { StageTransition, fmtTime } from '../views/StageTransition';
 import { stageBiomeName, stageLabel } from '../../core/stageGen';
 import { floatText } from '../views/FloatingText';
 import { preloadManifest, createPlaceholders } from '../AssetLoader';
+import { eliteScale, manifest } from '../../assets/manifest';
 import { gameRef } from '../gameRef';
 import { playSfx } from '../../ui/audio';
 import { BALANCE } from '../../config/balance';
 import { telemetry } from '../telemetry';
 
 const GROUND_Y = 300;
+
+/** Golpes especiais de chefão. O ataque NORMAL também manda abilityId
+ *  ('stun', 'chill', 'poison'…); só estes viram especial na tela. Antes
+ *  qualquer abilityId de chefão contava como especial: o ataque de longe do
+ *  Lich ('stun') não soltava projétil e o golpe do Titã ('chill') não tinha faísca.
+ *  Record força listar todo BossSpecial novo aqui. */
+const BOSS_SPECIAL: Record<BossSpecial, true> = {
+  slam: true, quake: true, summon: true, drain: true, plague: true, inferno: true,
+  frostNova: true, enrage: true, iceRain: true, meteor: true, acidRain: true, lightning: true,
+};
 
 export class BattleScene extends Phaser.Scene {
   private core!: GameCore;
@@ -71,6 +84,17 @@ export class BattleScene extends Phaser.Scene {
 
   create(): void {
     createPlaceholders(this);
+    // largura real do corpo na tela (escala/ajustes do sprite): lacaio invocado nasce atrás dele
+    const fallback = this.core.bodyWidth;
+    this.core.bodyWidth = (e) => this.enemyViews.get(e.uid)?.bodyWidth() ?? fallback(e);
+    // mesma conta da CharacterView: spritesheet → corpo/hitbox; arte estática → largura da textura
+    this.core.typeWidth = (typeId) => {
+      const id = enemyById(typeId).spriteId;
+      const ch = manifest.characters[id];
+      const anim = ch?.source.kind === 'spritesheet';
+      const w = ch?.body?.w ?? (anim ? ch.hitbox.w : this.textures.getFrame(id)?.width ?? enemyById(typeId).size.w);
+      return w * (ch?.scale ?? 1);
+    };
     this.vfx = new Vfx(this);
     this.auras = new StatusAuras(this, this.vfx);
     this.transition = new StageTransition(this, this.scale.width, this.scale.height);
@@ -84,9 +108,9 @@ export class BattleScene extends Phaser.Scene {
 
   private spawnEnemyView(enemy: { uid: number; typeId: string; x: number; isBoss: boolean; isElite: boolean }): void {
     const def = enemyById(enemy.typeId);
-    // mini-chefe: 30% maior e com nome; chefão já é grande no manifesto
+    // mini-chefe: 30% maior que a escala do manifesto (1.3 fixo encolhia os monstros de escala 2) e com nome
     const view = new CharacterView(this, def.spriteId, enemy.x, GROUND_Y,
-      { facing: -1, hitTintOnly: true, scale: enemy.isElite ? 1.3 : undefined });
+      { facing: -1, hitTintOnly: true, scale: enemy.isElite ? eliteScale(def.spriteId) : undefined });
     if (enemy.isBoss || enemy.isElite) view.setNameTag(def.name);
     this.enemyViews.set(enemy.uid, view);
     this.enemyDefs.set(enemy.uid, def);
@@ -238,77 +262,156 @@ export class BattleScene extends Phaser.Scene {
     const hero = this.heroView;
     const hx = hero.sprite.x, chest = hero.bodyPoint(0.55), head = hero.bodyPoint(1.2);
     const cam = this.cameras.main;
+    // golpes em ÁREA cobrem o campo todo: da borda esquerda (atrás do herói — lá
+    // vão ficar os outros personagens do jogador) até o chefão
+    const L = cam.scrollX + 6, R = cam.scrollX + this.scale.width - 6;
+    const bx = boss.sprite.x, field = Math.max(bx, hx + 120);
+    const G = GROUND_Y;
+    playSfx(`sfx.sp.${kind}`); // som próprio de cada especial (receitas em ui/audio.ts)
     switch (kind) {
-      case 'slam':
-        // martelada: clarão no peito, cratera de onda, pedras e poeira subindo
-        this.vfx.impact(chest.x, chest.y, 'crit', 2.5);
-        this.vfx.impact(hx, GROUND_Y - 10, 'stone', 3);
-        this.vfx.fx('wave', 'stone', hx, GROUND_Y - 6, { scale: 4.5, fps: 12 });
-        this.vfx.fx('rubble', 'stone', hx - 18, GROUND_Y - 30, { fps: 9, scale: 2.5 });
-        this.vfx.fx('rubble', 'stone', hx + 22, GROUND_Y - 26, { fps: 10, scale: 2, delay: 60 });
-        cam.shake(220, 0.01);
+      case 'slam': {
+        // martelada única: clarão, cratera, ondas de poeira para os dois lados, pedras voando
+        cam.flash(70, 255, 240, 210);
+        this.vfx.backdrop(0x2a1a0a, 0.35, 450);
+        this.vfx.impact(chest.x, chest.y, 'crit', 3);
+        this.vfx.impact(hx, G - 10, 'stone', 3.5);
+        this.vfx.fx('wave', 'stone', hx, G - 6, { scale: 5.5, fps: 12 });
+        this.vfx.sweep('wave', 'stone', hx, hx - 160, G, 380, 2.5);
+        this.vfx.sweep('wave', 'stone', hx, hx + 160, G, 380, 2.5);
+        for (let i = 0; i < 5; i++) this.vfx.fx('rubble', 'stone', hx + (i - 2) * 22, G - 24 - (i % 2) * 8, { fps: 10, scale: 2.2, delay: i * 40 });
+        this.vfx.crack(hx - 90, hx + 90, G, 0xffa040, 120, 500);
+        this.vfx.ring(hx, G - 10, 0xffe0a0, 14);
+        cam.shake(260, 0.014);
         return 0;
-      case 'quake':
-        for (let i = 0; i < 4; i++) {
-          const x = boss.sprite.x + (hx - boss.sprite.x) * (i / 3);
-          // o chão racha do chefão até o herói: ondas e pedras em sequência
-          this.vfx.fx('wave', 'stone', x, GROUND_Y - 6, { scale: 3 + i * 0.5, fps: 12, delay: i * 110 });
-          this.vfx.fx('rubble', 'stone', x, GROUND_Y - 28, { fps: 10, scale: 2.2, delay: i * 110 });
-        }
-        cam.shake(600, 0.008);
+      }
+      case 'quake': {
+        // o chão se abre do chefão até a borda de trás: rachadura com brilho de lava,
+        // pedras explodindo pelo caminho, poeira caindo do alto e tremor longo
+        this.vfx.backdrop(0x3a2410, 0.4, 1000);
+        this.vfx.crack(bx, L, G, 0xff7a20, 420, 600);
+        this.vfx.along('wave', 'stone', bx, L, G - 6, 70, 30, { scale: 3, fps: 12 });
+        this.vfx.along('rubble', 'stone', bx, L, G - 26, 55, 25, { scale: 2.2, fps: 10 });
+        this.time.delayedCall(120, () => this.vfx.motes(L, R, 40, 0xb89a6a, 30, false));
+        cam.shake(750, 0.01);
         return 330;
+      }
       case 'summon':
-        this.vfx.fx('rune', 'void', boss.sprite.x, GROUND_Y + 2, { scale: 3, fps: 8, repeat: 3, originY: 0.75 });
-        this.vfx.fx('rune', 'void', boss.sprite.x + 90, GROUND_Y + 2, { scale: 2, fps: 8, repeat: 3, originY: 0.75, delay: 150 });
-        this.vfx.play('vfx.levelup', boss.sprite.x, GROUND_Y - 20);
+        // círculos saem embaixo de cada lacaio quando ele nasce (enemy.spawned); aqui o chefão canaliza
+        this.vfx.backdrop(0x1c0a33, 0.4, 900);
+        this.vfx.play('vfx.levelup', bx, G - 20);
+        this.vfx.ring(bx, G - boss.bodyHeight() / 2, 0xb98cff, 16);
+        this.vfx.motes(bx - boss.bodyWidth() / 2, bx + boss.bodyWidth() / 2, G, 0xb98cff, 14, true);
         return 0;
       case 'drain': {
-        this.vfx.impact(chest.x, chest.y, 'blood', 1.5);
+        // a vida sai do herói em fios de sangue que fazem arco até o chefão, que pulsa vermelho
+        this.vfx.backdrop(0x2a0008, 0.4, 900);
+        this.vfx.impact(chest.x, chest.y, 'blood', 2);
         const to = boss.bodyPoint(0.55);
-        for (let i = 0; i < 4; i++) {
-          this.time.delayedCall(i * 90, () => this.vfx.projectile(chest.x, chest.y - 6 + i * 4, to.x, to.y, 'bleed'));
+        for (let i = 0; i < 8; i++) {
+          this.time.delayedCall(i * 70, () => this.vfx.projectile(chest.x, chest.y - 10 + (i % 4) * 6, to.x, to.y, 'bleed'));
         }
+        this.time.delayedCall(560, () => {
+          this.vfx.ring(bx, to.y, 0xe43b44, 12);
+          this.vfx.motes(bx - 20, bx + 20, to.y + 20, 0xff4060, 12, true);
+        });
         return 0;
       }
-      case 'plague':
-        this.vfx.fx('cloud', 'poison', head.x, head.y, { scale: 2.5, fps: 4, repeat: 3 });
-        this.vfx.impact(chest.x, chest.y, 'poison', 1.5);
+      case 'plague': {
+        // golpe num personagem só: nuvem de praga na cabeça do alvo, bolhas subindo
+        // do corpo dele e impacto de veneno (área é a Chuva Ácida)
+        this.vfx.backdrop(0x0c2a0a, 0.3, 900);
+        this.vfx.fx('cloud', 'poison', head.x, head.y, { scale: 3, fps: 4, repeat: 3 });
+        const hw = hero.bodyWidth() / 2;
+        this.vfx.motes(hx - hw, hx + hw, G - 4, 0x7ed957, 14, true);
+        this.vfx.impact(chest.x, chest.y, 'poison', 1.8);
         return 150;
-      case 'inferno':
-      case 'iceRain':
-      case 'acidRain': {
-        const [art, el] = kind === 'inferno' ? ['fire', 'fire'] : kind === 'iceRain' ? ['ice', 'ice'] : ['orb', 'poison'];
-        if (kind === 'acidRain') this.vfx.fx('cloud', 'poison', hx, head.y - 40, { scale: 3, fps: 4, repeat: 4 });
-        for (let i = 0; i < 6; i++) {
-          const tx = hx + ((i * 37) % 70) - 35;
-          this.vfx.fall(art, el, tx, chest.y + ((i * 13) % 30) - 10,
-            { delay: i * 90, height: kind === 'acidRain' ? 110 : 230, duration: kind === 'acidRain' ? 200 : 300 });
-        }
+      }
+      case 'inferno': {
+        // céu em brasa, bolas de fogo pelo campo inteiro, chamas acendendo onde caem
+        this.vfx.backdrop(0x3a0c00, 0.45, 1100);
+        this.vfx.rain('fire', 'fire', L, field, G, 18, 650, {
+          height: 300, duration: 300, scale: 1.3,
+          onLand: (x) => this.vfx.fx('burn', 'fire', x, G - 10, { scale: 1.3, fps: 12, repeat: 2 }),
+        });
+        this.vfx.fall('fire', 'fire', hx, chest.y, { delay: 0, height: 280, duration: 300, scale: 1.6 });
+        this.time.delayedCall(300, () => cam.shake(400, 0.006));
         return 300;
       }
-      case 'frostNova':
-        this.vfx.fx('wave', 'ice', hx, GROUND_Y - 6, { scale: 3.5, fps: 14 });
-        this.vfx.burstOut('ice', 'ice', chest.x, chest.y, 8, 90);
-        this.vfx.impact(chest.x, chest.y, 'ice', 2);
-        cam.shake(150, 0.005);
+      case 'iceRain':
+        // céu gelado, estilhaços pelo campo todo, gelo estourando no chão
+        this.vfx.backdrop(0x06203a, 0.45, 1100);
+        this.vfx.rain('ice', 'ice', L, field, G, 18, 650, {
+          height: 300, duration: 280, scale: 1.2,
+          onLand: (x) => this.vfx.impact(x, G - 6, 'ice', 1.2),
+        });
+        this.vfx.fall('ice', 'ice', hx, chest.y, { delay: 0, height: 280, duration: 300, scale: 1.5 });
+        this.vfx.motes(L, R, 30, 0xdcf0ff, 30, false);
+        return 300;
+      case 'acidRain':
+        // nuvem ácida baixa atravessando a tela, gotas por toda parte, poças borbulhando
+        this.vfx.backdrop(0x0e2410, 0.45, 1200);
+        this.vfx.along('cloud', 'poison', L, field, head.y - 50, 70, 15, { scale: 3, fps: 4, repeat: 4 });
+        this.vfx.rain('orb', 'poison', L, field, G, 22, 700, {
+          height: 120, duration: 200,
+          onLand: (x) => this.vfx.fx('poison', 'poison', x, G - 8, { fps: 8, repeat: 1 }),
+        });
+        this.vfx.fall('orb', 'poison', hx, chest.y, { delay: 0, height: 120, duration: 300 });
+        return 300;
+      case 'frostNova': {
+        // explosão de gelo: clarão azul, anel gigante varrendo o chão do chefão até
+        // a borda de trás, estilhaços em volta do herói e flocos caindo na tela toda
+        cam.flash(110, 200, 235, 255);
+        this.vfx.backdrop(0x0a2a4a, 0.45, 900);
+        this.vfx.sweep('wave', 'ice', bx, L, G, 420, 4);
+        this.vfx.along('chill', 'ice', bx, L, G - 18, 70, 25, { fps: 8, repeat: 1 });
+        this.vfx.burstOut('ice', 'ice', chest.x, chest.y, 12, 120);
+        this.vfx.impact(chest.x, chest.y, 'ice', 2.5);
+        this.vfx.motes(L, R, 20, 0xffffff, 40, false);
+        cam.shake(200, 0.007);
         return 0;
-      case 'meteor':
-        this.vfx.fall('fire', 'fire', chest.x, GROUND_Y - 20, {
-          scale: 2.5, height: 360, duration: 420,
+      }
+      case 'meteor': {
+        // céu escurece vermelho, chuva de meteoros menores pelo campo e o grande no herói:
+        // clarão, explosão, ondas para os dois lados, rachadura e tremor forte
+        this.vfx.backdrop(0x2a0600, 0.55, 1300);
+        this.vfx.rain('fire', 'fire', L, field, G, 6, 300, {
+          height: 360, duration: 380, scale: 1.6,
+          onLand: (x) => { this.vfx.blast(x, G - 20); this.vfx.fx('rubble', 'stone', x, G - 20, { fps: 10, scale: 1.6 }); },
+        });
+        this.vfx.fall('fire', 'fire', chest.x, G - 20, {
+          scale: 3.5, height: 380, duration: 420,
           onHit: () => {
-            this.vfx.blast(hx, GROUND_Y - 30);
-            this.vfx.fx('wave', 'aoe', hx, GROUND_Y - 6, { scale: 3.5, fps: 14 });
-            this.vfx.fx('rubble', 'stone', hx, GROUND_Y - 22, { fps: 10, scale: 2 });
-            cam.shake(260, 0.012);
+            cam.flash(120, 255, 200, 120);
+            this.vfx.blast(hx, G - 30);
+            this.vfx.fx('wave', 'aoe', hx, G - 6, { scale: 5, fps: 14 });
+            this.vfx.sweep('wave', 'aoe', hx, L, G, 360, 3);
+            this.vfx.sweep('wave', 'aoe', hx, hx + 220, G, 360, 3);
+            this.vfx.crack(hx - 120, hx + 120, G, 0xff5a10, 100, 700);
+            for (let i = 0; i < 4; i++) this.vfx.fx('rubble', 'stone', hx + (i - 1.5) * 26, G - 24, { fps: 10, scale: 2.2, delay: i * 50 });
+            cam.shake(380, 0.016);
           },
         });
         return 420;
-      case 'lightning':
-        this.vfx.fx('bolt', 'storm', hx, GROUND_Y, { scale: 4.5, fps: 16, repeat: 2, originY: 1 });
-        this.vfx.impact(chest.x, chest.y, 'storm', 2);
-        cam.flash(120, 200, 230, 255);
-        cam.shake(160, 0.006);
+      }
+      case 'lightning': {
+        // tempestade: tela escura, raios caindo pelo campo todo e o maior no herói
+        this.vfx.backdrop(0x05051a, 0.6, 900);
+        const n = 5;
+        const top = cam.scrollY - 4; // raio nasce acima da borda de cima da tela
+        for (let i = 0; i < n; i++) {
+          const x = L + (field - L) * ((i + Math.random()) / n);
+          this.time.delayedCall(60 + i * 90, () => {
+            this.vfx.lightning(x, top, G, 0.8);
+            this.vfx.impact(x, G - 6, 'storm', 1.5);
+          });
+        }
+        this.vfx.lightning(hx, top, G, 1.3);
+        this.vfx.impact(chest.x, chest.y, 'storm', 2.5);
+        cam.flash(140, 210, 230, 255);
+        this.time.delayedCall(250, () => cam.flash(80, 210, 230, 255));
+        cam.shake(260, 0.008);
         return 0;
+      }
       case 'enrage':
         this.enrageFx(boss);
         return 0;
@@ -318,14 +421,25 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Fúria: chamas vermelhas sobem em volta do chefão + anel. */
+  /** Fúria: tela pulsa vermelha e a silhueta do chefão "explode" em ondas de aura
+   *  vermelha (a aura que fica enquanto durar é do StatusAuras: buffDamage). */
   private enrageFx(boss: CharacterView): void {
-    for (const [fy, fx] of [[0.1, -0.5], [0.4, 0.5], [0.7, -0.4], [0.9, 0.3]] as const) {
-      const p = boss.bodyPoint(fy, fx);
-      this.vfx.fx('burn', 'rage', p.x, p.y, { scale: 1.2, fps: 12, repeat: 2 });
+    this.vfx.backdrop(0x3a0000, 0.4, 700);
+    for (let i = 0; i < 3; i++) {
+      this.time.delayedCall(i * 140, () => {
+        if (boss.isDestroyed()) return;
+        const src = boss.sprite;
+        const s = this.add.sprite(src.x, src.y, src.texture.key, src.frame.name).setOrigin(0.5, 1)
+          .setFlipX(src.flipX).setScale(src.scaleX).setTintFill(i % 2 ? 0xff9a3d : 0xff2a1a)
+          .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.8).setDepth(9);
+        this.tweens.add({ targets: s, scale: src.scaleX * 1.45, alpha: 0, duration: 420, ease: 'Quad.easeOut', onComplete: () => s.destroy() });
+      });
     }
-    this.vfx.ring(boss.sprite.x, GROUND_Y - boss.bodyHeight() / 2, 0xe43b44, 14);
-    this.cameras.main.shake(120, 0.004);
+    const cy = GROUND_Y - boss.bodyHeight() / 2;
+    this.vfx.ring(boss.sprite.x, cy, 0xe43b44, 16);
+    this.time.delayedCall(150, () => this.vfx.ring(boss.sprite.x, cy, 0xff9a3d, 12));
+    this.vfx.motes(boss.sprite.x - boss.bodyWidth() / 2, boss.sprite.x + boss.bodyWidth() / 2, GROUND_Y, 0xff5a30, 20, true);
+    this.cameras.main.shake(180, 0.006);
   }
 
   /** Hitstop curto em impacto direto (não em DoT/cura) com throttle anti-stutter. */
@@ -367,6 +481,20 @@ export class BattleScene extends Phaser.Scene {
       switch (ev.type) {
         case 'enemy.spawned': {
           if (!this.enemyViews.has(ev.enemy.uid)) this.spawnEnemyView(ev.enemy);
+          if (ev.enemy.summoned) {
+            const v = this.enemyViews.get(ev.enemy.uid);
+            // centro do corpo: a view recua meia largura atrás da posição lógica (olha p/ esquerda → +w/2)
+            const w = v?.bodyWidth() ?? 32;
+            const cx = ev.enemy.x + w / 2;
+            const total = BALANCE.stages.summonHold * 1000; // lacaio fica parado esse tempo no core
+            // arte 'rune': anel de 30px de largura centrado em y=18 do quadro de 32. Centro na
+            // linha do chão, 1.2× o corpo (escala em meios: pixel não entorta), atrás do sprite
+            this.vfx.summonCircle(cx, GROUND_Y + 1, Math.max(1, Math.round((w * 1.2) / 30 * 2) / 2), total, w);
+            // o monstro sobe do chão depois do círculo abrir; poeira e um tremor leve quando sai
+            v?.emerge(250, 700);
+            this.time.delayedCall(250, () => this.vfx.fx('rubble', 'stone', cx, GROUND_Y - 8, { fps: 10, scale: Math.max(1.5, w / 30) }));
+            this.time.delayedCall(900, () => this.cameras.main.shake(70, 0.002));
+          }
           break;
         }
         case 'combat.started': {
@@ -375,6 +503,7 @@ export class BattleScene extends Phaser.Scene {
               timeScale: this.core.getStats().attackSpeed,
               onImpact: () => {
                 this.vfx.slash(this.heroView.sprite.x + 34, GROUND_Y - 34);
+                playSfx('sfx.swing');
                 this.vfx.impact(this.heroView.sprite.x + 44, GROUND_Y - 30);
               },
             });
@@ -394,7 +523,7 @@ export class BattleScene extends Phaser.Scene {
               const hit = this.deferHeroHits(events);
               defer = hit;
               const def = ev.actorUid != null ? this.enemyDefs.get(ev.actorUid) : undefined;
-              const special = def?.boss && ev.abilityId ? ev.abilityId : null;
+              const special = def?.boss && ev.abilityId && ev.abilityId in BOSS_SPECIAL ? ev.abilityId : null;
               view.play('attack', {
                 onImpact: () => {
                   if (this.heroView.isDestroyed()) { hit.flush(); return; }
@@ -408,6 +537,7 @@ export class BattleScene extends Phaser.Scene {
                     // monstro (altos atiram de cima), mirando o peito do herói
                     const from = view.bodyPoint(0.6, 0.3);
                     const to = this.heroView.bodyPoint(0.55, 0.2);
+                    playSfx(`sfx.shot.${projectileArt(def.attack).element}`);
                     this.vfx.projectile(from.x, from.y, to.x, to.y, def.attack, hit.flush);
                     return;
                   }
@@ -439,7 +569,7 @@ export class BattleScene extends Phaser.Scene {
                 playSfx('sfx.crit');
                 this.cameras.main.shake(70, 0.0035);
               } else if (ev.kind === 'hit') {
-                playSfx('sfx.hit');
+                playSfx('sfx.hurt'); // herói apanhando tem som próprio
               }
               this.maybeHitstop(ev.kind);
             }
@@ -529,8 +659,8 @@ export class BattleScene extends Phaser.Scene {
             floatText(this, view.sprite.x, GROUND_Y - view.bodyHeight() - 30, ev.name, 'crit', true);
             // o VFX do golpe sai no quadro de impacto (playSpecial); a Fúria
             // automática não tem golpe, então aparece já
-            if (ev.name === 'Fúria') this.enrageFx(view);
-            playSfx('sfx.boss');
+            // o som de cada especial toca junto do VFX (playSpecial); a Fúria toca aqui
+            if (ev.name === 'Fúria') { this.enrageFx(view); playSfx('sfx.sp.enrage'); }
           }
           break;
         }

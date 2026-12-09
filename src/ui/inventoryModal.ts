@@ -64,12 +64,12 @@ export const RARITY_NAMES: Record<Rarity, string> = {
   legendary: 'Lendário',
 };
 
-const SLOT_NAMES: Record<Slot, string> = {
+export const SLOT_NAMES: Record<Slot, string> = {
   weapon: 'Arma principal', offhand: 'Arma secundária', helm: 'Cabeça', chest: 'Peito', gloves: 'Mãos',
   boots: 'Pés', ring1: 'Anel 1', ring2: 'Anel 2', amulet: 'Amuleto', bracelet: 'Bracelete',
 };
 
-const STAT_LABELS: Record<string, string> = {
+export const STAT_LABELS: Record<string, string> = {
   damage: 'Dano', damagePct: 'Dano', hp: 'Vida', armor: 'Armadura', critChance: 'Crítico',
   critMult: 'Dano crítico', dodge: 'Esquiva', attackSpeed: 'Vel. ataque',
   lifeSteal: 'Roubo de vida', goldFind: 'Ouro encontrado', chestChance: 'Chance de baú',
@@ -78,10 +78,10 @@ const STAT_LABELS: Record<string, string> = {
   bleedRes: 'Resist. sangramento', stunRes: 'Resist. atordoamento',
 };
 
-const PERCENT_STATS = new Set(['damagePct', 'critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain',
+export const PERCENT_STATS = new Set(['damagePct', 'critChance', 'critMult', 'dodge', 'attackSpeed', 'lifeSteal', 'goldFind', 'chestChance', 'moveSpeed', 'xpGain',
   'poisonRes', 'burnRes', 'chillRes', 'bleedRes', 'stunRes']);
 
-function statText(stat: string, value: number): string {
+export function statText(stat: string, value: number): string {
   const v = PERCENT_STATS.has(stat) ? `${value}%` : String(value);
   return `${STAT_LABELS[stat] ?? stat} +${v}`;
 }

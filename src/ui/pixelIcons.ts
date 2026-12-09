@@ -148,6 +148,11 @@ export const ICONS: Record<string, string[]> = {
     '............', '.....kk.....', '....ksk.....', '...kskk.....', '..kskkk.....', 'kkkskk.r.r..',
     'kkkskkkrkr..', '..kskk.r.r..', '...kskk.....', '....ksk.....', '.....kk.....', '............',
   ],
+  // casinha (voltar ao menu): telhado vermelho, parede de madeira, porta escura
+  home: [
+    '.....kk.....', '....krrk....', '...kwrrRk...', '..krrrrrRk..', '.krrrrrrrRk.', 'kkkkkkkkkkkk',
+    '.kbbbbbbbBk.', '.kbbkkkkbBk.', '.kbbkddkbBk.', '.kbbkdykbBk.', '.kBBkddkBBk.', '.kkkkkkkkkk.',
+  ],
   // picture-in-picture: janela grande + janelinha dourada no canto inferior direito
   pip: [
     '............', '.kkkkkkkkkk.', '.kswsssssgk.', '.ksssssssgk.', '.kssskkkkkk.', '.kssskyyyok.',

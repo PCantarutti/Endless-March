@@ -25,12 +25,13 @@ input[type='number'] { width: 70px; }
 .top nav { display: flex; gap: 4px; }
 .top nav .on { background: var(--accent); color: var(--bg); }
 .top a { margin-left: auto; color: var(--muted); }
-.status { color: var(--muted); }
+/* status muda de texto a cada gravação: uma linha só, cortada com reticências.
+   Se ele quebrasse linha o cabeçalho crescia e empurrava a tela no meio do arraste de um slider. */
+.top { flex-wrap: nowrap; white-space: nowrap; }
+.status { color: var(--muted); flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status.ok { color: var(--ok); }
 .status.err { color: var(--bad); }
 
-.filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-bottom: 2px solid var(--line); }
-.filters input[type='search'] { width: 240px; }
 .body { flex: 1; overflow: auto; padding: 10px 14px; }
 
 /* quadros com a moldura de raridade do jogo (mesmo 9-slice do inventário) */
@@ -102,3 +103,48 @@ input[type='number'] { width: 70px; }
 .tbl tr.grp td .dim { font: 17px 'VT323', monospace; }
 .tbl input[data-ov] { width: 110px; }
 .scale.pct { padding: 4px 6px; border: 2px dashed var(--line); }
+
+/* ── base comum das telas de dev (itens e monstros): campos, foco, cabeçalho, abas ── */
+:root { --well: #15100d; --hp: #e4566b; --dmg: #ffb347; --spd: #8fc7ff; }
+input, select { background: var(--well); }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 1px;
+}
+.top { gap: 14px; padding: 6px 14px; }
+.top .links { margin-left: auto; display: flex; gap: 14px; }
+.top .links a { margin: 0; color: var(--muted); text-decoration: none; }
+.top .links a:hover { color: var(--text); }
+.btnlink.primary { border-color: var(--accent); color: var(--gold); }
+.hint { margin: 0 0 6px; color: var(--muted); font-size: 17px; }
+.mid { color: var(--muted); font-size: 17px; }
+/* abas da parte de baixo: aba ativa encosta no painel de conteúdo */
+.tabbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 12px; margin-top: 4px; border-bottom: 2px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+.tabs button { border-bottom: 0; background: var(--panel2); color: var(--muted); padding: 4px 12px 3px; font: 8px/1.8 'Press Start 2P', monospace; margin-bottom: -2px; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { background: var(--panel); color: var(--gold); border-color: var(--line); border-bottom: 2px solid var(--panel); }
+.tabfilters { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
+.tabfilters input[type='search'] { width: 220px; }
+.tabpanel { background: var(--panel); border: 2px solid var(--line); border-top: 0; padding: 10px; }
+.tabpanel .row-info { color: var(--muted); }
+
+/* ── tela de itens ── */
+.body > .tabpanel { margin-bottom: 10px; }
+.side { padding: 10px 12px 12px; }
+.ihead { display: flex; gap: 12px; align-items: flex-start; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 2px solid var(--line); }
+.ihead .pv.big { width: 120px; height: 120px; flex: 0 0 auto; }
+.ihead .pv.big .spr { width: 104px; height: 104px; }
+.ititle { min-width: 0; }
+.ititle h3 { margin: 0 0 2px; }
+.ititle .previews { margin: 6px 0 0; gap: 4px; }
+.ititle .pv { width: 36px; height: 36px; }
+.ititle .pv .spr { width: 30px; height: 30px; }
+.ititle .previews { flex-wrap: nowrap; }
+.slrow { display: flex; gap: 6px; align-items: center; }
+.slrow input[type='range'] { flex: 1; min-width: 0; }
+.sl > span:first-child { color: var(--muted); }
+.side h4 { margin: 16px 0 2px; }
+.hint.empty { padding: 24px 4px; text-align: center; }
+.setcard { background: var(--panel2); }
+.bulk, .scale { background: var(--panel2); padding: 6px 8px; border: 2px solid var(--line); }
+.scale.pct { border-style: dashed; }

@@ -200,6 +200,10 @@ export interface WorldEnemy {
   specialTimer: number;
   /** chefão já entrou em fúria (abaixo de 50% de HP) */
   enraged?: boolean;
+  /** lacaio invocado por um chefão (a tela desenha o círculo de invocação embaixo) */
+  summoned?: boolean;
+  /** segundos que o lacaio ainda fica parado saindo do círculo (não anda nem ataca) */
+  summonHold?: number;
 }
 
 export type WorldPhase = 'walking' | 'fighting' | 'wave_pause' | 'stage_pause' | 'respawning' | 'chest';
@@ -213,7 +217,8 @@ export interface WorldState {
   walked: number;
   wave: number;
   totalWaves: number;
-  spawnQueue: { typeId: string; isBoss: boolean; isElite: boolean }[];
+  /** summonX: lacaio invocado nasce nesse x (perto de quem invocou), não na borda da tela */
+  spawnQueue: { typeId: string; isBoss: boolean; isElite: boolean; summonX?: number }[];
   spawnTimer: number;
   enemies: WorldEnemy[];
   /** cooldowns das habilidades do herói */

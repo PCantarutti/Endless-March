@@ -80,7 +80,7 @@ html, body {
 .px, .hud, .modal-panel, .toast, .inv-tooltip,
 button, select, .doll-slot, .item-cell, .inv-grid, .detail-item,
 .set-section, .welcome-grid > div, .attr-box, .bar, .stat-grid, .inv-card,
-.upg-row, .prest-stats > div, .prest-gain, .prest-locked {
+.upg-row, .prest-stats > div, .prest-gain, .prest-locked, .coll-cell, .cd-card {
   border: none;
   border-radius: 0;
   margin: var(--px);
@@ -968,7 +968,8 @@ body.compact .inv-grid { max-height: max(190px, calc(100vh - 430px)); }
 .sell-basket.locked.drop-bad { outline: none; }
 .sell-basket.locked .sb-icon { animation: none; } /* travada fica parada */
 .devlab-items { bottom: 42px; }
-.devlab-chests { position: fixed; left: 8px; bottom: 76px; z-index: 60; }
+.devlab-monsters { bottom: 76px; }
+.devlab-chests { position: fixed; left: 8px; bottom: 110px; z-index: 60; }
 .devlab-chests .devlab-toggle { position: static; }
 /* lista em cima do botão; o padding cobre o vão pro hover não cair no caminho */
 .devlab-chest-menu {
@@ -1040,7 +1041,8 @@ body.small-screen .hud-speed button { padding: 4px; font-size: 7px; }
 body.small-ui #game-container { padding-bottom: 2px; align-items: center; }
 body.small-screen .devlab-toggle { font-size: 7px; padding: 3px 5px; }
 body.small-screen .devlab-items { bottom: 30px; }
-body.small-screen .devlab-chests { bottom: 52px; }
+body.small-screen .devlab-monsters { bottom: 52px; }
+body.small-screen .devlab-chests { bottom: 74px; }
 
 /* botão-baú (tela pequena/compacto): canto de cima à esquerda DENTRO da janela
    de combate (o direito é dos toasts); passar o mouse (ou tocar) abre as opções */
@@ -1082,3 +1084,142 @@ body.small-screen .devlab-chests { bottom: 52px; }
   font-family: var(--title); font-size: 8px; color: #fff; background: var(--r-rare);
   box-shadow: 0 0 0 2px var(--ol); text-align: center;
 }
+
+/* ── Menu inicial (mainMenu.ts): tela de título ────────────────────────
+   Logo grande no centro, herói marchando, barra de botões grandes embaixo. */
+
+.main-menu {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center;
+  z-index: 30; /* abaixo do .modal-overlay (Opções) */
+  overflow: hidden;
+}
+/* fundo animado (menuScene.ts): canvas em escala inteira, colado no canto */
+.mm-scene { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+
+.mm-center { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: max(56px, 15vh); /* espaço p/ baú apoiado no logo */ gap: 18px; width: 100%; }
+
+/* logo: letras em Press Start com contorno grosso e sombra em degrau, quicando em onda */
+.mm-logo {
+  margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  font-family: var(--title); font-weight: normal; line-height: 1;
+  font-size: clamp(34px, 9vw, 84px);
+  color: var(--parch);
+  text-shadow:
+    -4px 0 var(--ol), 4px 0 var(--ol), 0 -4px var(--ol), 0 4px var(--ol),
+    -4px -4px var(--ol), 4px -4px var(--ol), -4px 4px var(--ol), 4px 4px var(--ol),
+    8px 8px 0 var(--ribbon-sh), 10px 10px 0 var(--ol);
+}
+.mm-word { display: flex; }
+.mm-word:last-child { color: var(--gold); font-size: 1.25em; }
+.mm-logo span span { display: inline-block; animation: bob 1.4s steps(2) infinite; }
+/* letra atingida por um baú (menuScene.ts): afunda e volta */
+.mm-logo span span.mm-hit { animation: mm-hit 0.24s steps(3); }
+@keyframes mm-hit { 33% { transform: translateY(5px); } 66% { transform: translateY(-2px); } }
+
+/* painel de modos sobe por cima do herói */
+.mm-modes {
+  position: absolute; left: 50%; bottom: 0;
+  width: min(520px, 94vw);
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.mm-modes[hidden] { display: none; }
+.menu-mode {
+  --hi: #5a4636; --sh: #1f1610;
+  background: #3a2a20;
+  justify-content: flex-start; gap: 14px;
+  padding: 12px 14px;
+  text-transform: none; white-space: normal; text-align: left;
+}
+.menu-mode:hover:not(:disabled) { --ol: var(--accent); background: #4a3628; }
+.menu-mode:hover:not(:disabled) img { animation: bob 0.5s steps(2) infinite; }
+.menu-mode-txt { display: flex; flex-direction: column; gap: 6px; }
+.menu-mode-txt b { font-size: 11px; color: var(--gold); text-shadow: 2px 2px 0 var(--ol); text-transform: uppercase; }
+.menu-mode-txt span { font-family: var(--body); font-size: 18px; color: var(--text); }
+.menu-mode-txt em { font-style: normal; font-size: 7px; color: var(--accent); }
+
+/* barra de baixo: caixa do modo + bandeja de pedra com os botões grandes */
+.mm-bar { position: relative; display: flex; align-items: flex-end; gap: 18px; padding: 0 12px 28px; flex-wrap: wrap; justify-content: center; }
+.mm-box, .mm-tray {
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--ol), 0 0 0 6px var(--stone-hi), 0 0 0 9px var(--stone), 0 0 0 12px var(--ol);
+  margin: 12px;
+}
+.mm-current { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; min-width: 130px; }
+.mm-current span { font-size: 18px; color: var(--muted); }
+.mm-current b { font-family: var(--title); font-size: 9px; color: var(--gold); text-transform: uppercase; }
+.mm-tray { display: flex; gap: 8px; padding: 10px; }
+.mm-btn { font-size: 14px; padding: 20px 26px; text-shadow: 2px 2px 0 var(--ol); }
+.mm-btn:hover { filter: brightness(1.15); }
+.mm-play { --hi: #f5c97a; --sh: #8a5414; background: var(--accent); color: #fff4dc; font-size: 22px; padding: 20px 44px; }
+.mm-play:hover { background: #eaa645; }
+.mm-modes-btn { --hi: #8fd07a; --sh: #1f4a1a; background: #2f7a2a; color: #f4f4f4; }
+.mm-modes-btn:hover { background: #3a8f34; }
+.mm-opts { --hi: #a5503f; --sh: #2e2622; background: #6b2a22; color: #f4f4f4; }
+
+@media (max-width: 720px) {
+  .mm-btn { font-size: 10px; padding: 14px 14px; }
+  .mm-play { font-size: 14px; padding: 14px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-logo span span { animation: none; }
+}
+
+/* ── Coleção (collectionModal.ts): itens por set e monstros abatidos ──── */
+
+.coll { width: min(900px, 96vw); display: flex; flex-direction: column; }
+.coll-body { overflow-y: auto; max-height: calc(92vh - 90px); padding: 4px; }
+.coll-body[hidden] { display: none; }
+.coll-group h3 { font-family: var(--title); font-size: 10px; margin: 14px 0 8px; color: var(--gold); text-shadow: 2px 2px 0 var(--ol); }
+.coll-group h3 small { font-size: 8px; color: var(--muted); margin-left: 8px; }
+.coll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.coll-cell {
+  --hi: #5a4636; --sh: #1f1610;
+  background: #3a2a20;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 4px; min-height: 96px;
+}
+.coll-art { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+.coll-name { font-size: 15px; text-align: center; line-height: 1; color: var(--text); }
+.coll-cell em { font-style: normal; font-family: var(--title); font-size: 6px; color: var(--accent); }
+.coll-cell.c-common { --ol: var(--r-common); background: #2a2624; }
+.coll-cell.c-uncommon { --ol: var(--r-uncommon); background: #1d3a1a; }
+.coll-cell.c-rare { --ol: var(--r-rare); background: #1a2a4a; }
+.coll-cell.c-epic { --ol: var(--r-epic); background: #3a1d4a; }
+.coll-cell.c-legendary { --ol: var(--r-legendary); background: #4a2a10; }
+.coll-cell.c-boss { --ol: var(--ribbon-hi); background: #3a1a18; }
+/* não descoberto: silhueta preta, moldura neutra, nome ??? */
+.coll-cell.unknown { --ol: #0a0706; background: #2b2420; }
+.coll-cell.unknown .coll-art { filter: brightness(0); opacity: 0.85; }
+.coll-cell.unknown .coll-name { color: var(--muted); font-family: var(--title); font-size: 9px; }
+
+.mm-coll { --hi: #c28ae0; --sh: #3a1050; background: #6a2a8a; color: #f4f4f4; }
+.mm-coll:hover { background: #7c369e; }
+
+/* fichas da coleção (item e monstro): o tooltip do inventário em tamanho grande */
+.coll-cell[data-item], .coll-cell[data-monster] { cursor: pointer; }
+.coll-cell[data-item]:hover, .coll-cell[data-monster]:hover { filter: brightness(1.25); }
+.cd-card {
+  width: min(400px, 94vw); max-height: 92vh; overflow-y: auto;
+  background: #15100e; --hi: #2e2622;
+  font-size: 19px; animation: pop 0.15s steps(3);
+}
+.cd-head { position: relative; padding: 10px 40px 9px; font-size: 10px; }
+.cd-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 5px 7px; font-size: 9px; }
+.cd-top { gap: 14px; padding: 12px; }
+.cd-icon.tt-icon { flex: 0 0 112px; height: 112px; }
+.cd-card .tt-mainrow b { font-size: 26px; }
+.cd-dmg { margin-top: 6px; }
+.cd-dmg b { color: #ff8a8a !important; }
+.cd-ctrl { display: flex; flex-direction: column; gap: 8px; }
+.cd-rar { display: flex; flex-wrap: wrap; gap: 4px; }
+.cd-rar button { --hi: #5a4636; --sh: #1f1610; background: #2a201b; font-size: 7px; padding: 7px 8px; }
+.cd-rar button.active { --hi: #fff4dc; --sh: #1f1610; background: var(--rc); } /* --rc = cor da raridade */
+.cd-lvl { display: flex; align-items: center; gap: 10px; font-family: var(--title); font-size: 8px; color: var(--gold); }
+.cd-lvl b { min-width: 30px; font-weight: normal; white-space: nowrap; }
+.cd-lvl input { flex: 1; accent-color: var(--accent); }
+.cd-range { display: flex; justify-content: space-between; gap: 10px; }
+.cd-range span { flex: 1; }
+.cd-range b { font-weight: normal; color: #cfe0ff; white-space: nowrap; }
+.cd-icon img { width: 88px; height: 88px; object-fit: contain; image-rendering: pixelated; }

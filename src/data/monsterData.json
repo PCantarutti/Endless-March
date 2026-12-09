@@ -1,0 +1,293 @@
+{
+  "scale": {
+    "wolf_gray": 2.75,
+    "bandit": 2.25,
+    "poison_mushroom": 2.5,
+    "goblin_scout": 2.25,
+    "skeleton": 2.25,
+    "rock_golem": 1.5,
+    "dark_acolyte": 2.25,
+    "sand_scorpion": 2.75,
+    "mummy": 2.25,
+    "dune_stalker": 2.5,
+    "sand_wizard": 2.25,
+    "cobra": 2.75,
+    "ice_wolf": 2.75,
+    "frost_shard": 3.5,
+    "frost_mage": 2.25,
+    "ice_elemental": 3,
+    "imp": 2.25,
+    "flame_knight": 2.25,
+    "magma_worm": 2.75,
+    "swamp_cobra": 2.75,
+    "rot_mushroom": 2.5,
+    "lizardman": 2.5,
+    "crypt_worm": 3,
+    "void_wolf": 2.75,
+    "star_elemental": 2.5
+  },
+  "stats": {
+    "boss_demon_lord": {
+      "ranged": false
+    },
+    "boss_lich": {
+      "attack": "bleed"
+    },
+    "boss_void_demon": {
+      "specials": [
+        "slam",
+        "quake",
+        "summon",
+        "drain",
+        "plague",
+        "inferno",
+        "frostNova",
+        "enrage",
+        "iceRain",
+        "meteor",
+        "acidRain",
+        "lightning"
+      ]
+    }
+  },
+  "spawn": {},
+  "bosses": {},
+  "elites": {},
+  "eliteScale": {
+    "wolf_gray": 3.25,
+    "slime_green": 3.25,
+    "bandit": 2.5,
+    "goblin_scout": 2.75,
+    "frost_shard": 4
+  },
+  "waves": {
+    "forest:1": [
+      {
+        "enemies": [
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "slime_green"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray"
+          },
+          {
+            "typeId": "slime_green"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray"
+          },
+          {
+            "typeId": "goblin_scout"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "goblin_scout"
+          },
+          {
+            "typeId": "slime_green",
+            "elite": true
+          },
+          {
+            "typeId": "slime_green"
+          }
+        ]
+      }
+    ],
+    "forest:2": [
+      {
+        "enemies": [
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "wolf_gray"
+          },
+          {
+            "typeId": "wolf_gray"
+          },
+          {
+            "typeId": "goblin_scout"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "goblin_scout"
+          },
+          {
+            "typeId": "goblin_scout"
+          },
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "goblin_scout",
+            "elite": true
+          },
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray"
+          }
+        ]
+      }
+    ],
+    "forest:3": [
+      {
+        "enemies": [
+          {
+            "typeId": "goblin_scout"
+          },
+          {
+            "typeId": "bandit"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "wolf_gray"
+          },
+          {
+            "typeId": "bandit"
+          }
+        ]
+      },
+      {
+        "enemies": [
+          {
+            "typeId": "wolf_gray"
+          },
+          {
+            "typeId": "slime_green"
+          },
+          {
+            "typeId": "wolf_gray",
+            "elite": true
+          }
+        ]
+      }
+    ]
+  },
+  "sprite": {
+    "cave_bat": {
+      "offsetY": -47
+    },
+    "cave_spider": {
+      "offsetY": 1
+    },
+    "sand_scorpion": {
+      "offsetY": 3
+    },
+    "boss_sand_wraith": {
+      "offsetY": -15
+    },
+    "ice_wolf": {
+      "offsetY": 6
+    },
+    "ice_elemental": {
+      "offsetY": 6
+    },
+    "boss_frost_titan": {
+      "offsetY": 2
+    },
+    "slime_green": {
+      "offsetY": 4
+    },
+    "lava_slime": {
+      "offsetY": 5
+    },
+    "firebat": {
+      "offsetY": -47
+    },
+    "bog_slime": {
+      "offsetY": 2
+    },
+    "marsh_bat": {
+      "offsetY": -47
+    },
+    "boss_bog_golem": {
+      "offsetY": 3
+    },
+    "ghoul": {
+      "offsetY": 4
+    },
+    "grave_bat": {
+      "offsetY": -47
+    },
+    "bone_spider": {
+      "offsetY": 6
+    },
+    "void_shard": {
+      "offsetY": -44
+    },
+    "void_spider": {
+      "offsetY": 5
+    },
+    "boss_void_demon": {
+      "offsetY": 5
+    },
+    "boss_lich": {
+      "offsetY": 4
+    }
+  },
+  "summon": {
+    "boss_lich": {
+      "count": 3,
+      "ids": [
+        "ghoul"
+      ]
+    }
+  },
+  "specials": {},
+  "specialMult": {}
+}

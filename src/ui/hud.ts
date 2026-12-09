@@ -29,6 +29,7 @@ export class Hud {
     onToggleMap?: () => void,
     onTogglePrestige?: () => void,
     onTogglePip?: () => void,
+    onMenu?: () => void,
   ) {
     root.innerHTML = `
       <div class="hud">
@@ -56,6 +57,7 @@ export class Hud {
           <button class="hud-btn icon-btn" data-act="pip" title="Luta em janela flutuante (picture-in-picture)">${icon('pip', 24)}</button>
           <button class="hud-btn icon-btn" data-act="mute" title="Som liga/desliga">${icon(core.state.settings.muted ? 'mute' : 'sound', 24)}</button>
           <button class="hud-btn icon-btn" data-act="settings" title="Configurações">${icon('gear', 24)}</button>
+          <button class="hud-btn icon-btn" data-act="menu" title="Voltar ao menu inicial">${icon('home', 24)}</button>
           <div class="hud-speed"></div>
         </div>
       </div>
@@ -75,6 +77,7 @@ export class Hud {
         else if (act === 'map') onToggleMap?.();
         else if (act === 'prestige') onTogglePrestige?.();
         else if (act === 'pip') onTogglePip?.();
+        else if (act === 'menu') onMenu?.();
         else onToggleInventory?.();
       });
     });

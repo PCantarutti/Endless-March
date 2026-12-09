@@ -14,8 +14,13 @@ export const audioManifest: Record<string, AudioDef> = {
   'sfx.crit': { volume: 0.7 },
   'sfx.death': { volume: 0.6 },
   'sfx.explode': { volume: 0.8 },
-  'sfx.boss': { volume: 0.9 },
   'sfx.chest': { volume: 0.8 },
   'sfx.levelup': { volume: 0.8 },
   'sfx.heroDeath': { volume: 0.8 },
+  'sfx.hurt': { volume: 0.55 },
+  'sfx.swing': { volume: 0.35 },
+  ...Object.fromEntries(['arcane', 'fire', 'ice', 'poison', 'blood'].map((k) => [`sfx.shot.${k}`, { volume: 0.6 }])),
+  // especiais de chefão (receitas em ui/audio.ts)
+  ...Object.fromEntries(['slam', 'quake', 'summon', 'drain', 'plague', 'inferno', 'frostNova', 'enrage',
+    'iceRain', 'meteor', 'acidRain', 'lightning'].map((k) => [`sfx.sp.${k}`, { volume: 0.85 }])),
 };
