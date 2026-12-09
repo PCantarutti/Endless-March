@@ -23,13 +23,24 @@ export function createGame(container: string, core: GameCore): Phaser.Game {
     roundPixels: true,
     scale: {
       mode: Phaser.Scale.NONE,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
+      // centralizar é do flex do #game-container (style.css); o autoCenter do
+      // Phaser põe margem no canvas e as duas somavam (janela fora do centro)
+      autoCenter: Phaser.Scale.NO_CENTER,
     },
     scene: [BattleScene],
   });
   const parent = document.getElementById(container)!;
-  const fit = () => game.scale.setZoom(fitZoom(parent.clientWidth, parent.clientHeight, devicePixelRatio));
+  // modo compacto: a janela de combate ocupa o máximo possível (zoom fracionário);
+  // fora dele, zoom inteiro em pixels do monitor (arte mais nítida)
+  const fit = () => {
+    const w = parent.clientWidth, h = parent.clientHeight;
+    game.scale.setZoom(document.body.classList.contains('compact')
+      ? Math.min((w - 8) / GAME_WIDTH, (h - 8) / GAME_HEIGHT) // 8 = moldura de 4px dos dois lados
+      : fitZoom(w, h, devicePixelRatio));
+  };
   new ResizeObserver(fit).observe(parent);
+  // ligar/desligar o compacto troca a classe do body sem mudar o tamanho do container
+  new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // dev: inspeção pelo console (como window.core)
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).game = game;
   return game;

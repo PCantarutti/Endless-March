@@ -263,17 +263,17 @@ input[type='checkbox']:checked {
 #game-container canvas { image-rendering: pixelated; box-shadow: 0 0 0 4px var(--ol), 0 0 0 8px var(--panel); }
 
 body.compact #app { max-width: none; }
-body.compact .hud { padding: 4px 8px; }
-body.compact .hud-stage-box { gap: 2px; }
-body.compact .hud-biome { font-size: 14px; line-height: 1; }
-body.compact .hud-waves i { width: 6px; height: 6px; }
+body.compact .hud { padding: 8px 12px; }
+body.compact .hud-stage-box { gap: 3px; }
+body.compact .hud-biome { font-size: 16px; line-height: 1; }
+body.compact .hud-waves i { width: 7px; height: 7px; }
 body.compact #app { padding: 2px; gap: 4px; }
 body.compact #game-container { padding-bottom: 2px; }
 body.compact #game-container canvas { box-shadow: 0 0 0 2px var(--ol), 0 0 0 4px var(--panel); }
 /* compacto: modal grande, mas com margem — nunca ocupa 100vw/100vh
    (100vw somado à margem pixel do mixin estourava a janela) */
 body.compact .modal-panel { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
-body.compact .hud-btn.icon-btn img { width: 18px; height: 18px; }
+body.compact .hud-btn.icon-btn img { width: 22px; height: 22px; }
 
 /* janela estreita sem o toggle: HUD se adapta sozinho */
 @media (max-width: 720px) {
@@ -567,7 +567,6 @@ h3 { font-family: var(--title); font-size: 9px; color: var(--muted); margin: 0 0
 @media (max-width: 780px) {
   .inv-body { flex-direction: column; }
   .inv-left { flex: none; }
-  .hud { grid-template-columns: 1fr; }
 }
 
 /* ── configurações + boas-vindas ─────────────────────────────────────── */
@@ -1056,3 +1055,56 @@ body.chest-hover { cursor: pointer; }
 .stats-grid b.t-rare { color: var(--r-rare); }
 .stats-grid b.t-epic { color: var(--r-epic); }
 .stats-grid b.t-legendary { color: var(--r-legendary); }
+
+/* sliders de volume (Opções → Som) */
+.set-vol { display: grid; grid-template-columns: 110px 1fr 48px; align-items: center; gap: 10px; }
+.set-vol input[type='range'] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+.set-vol-val { font-family: var(--title); font-size: 9px; color: var(--gold); text-align: right; }
+
+/* ── tela pequena / modo compacto ───────────────────────────────────────
+   body.small-ui: ligada pelo ChestStage quando a tela cabe em
+   CHEST_FX.smallScreen (src/config/chests.ts) OU o modo compacto está ligado.
+   Ela troca a pilha de baús pelo botão-baú e põe as animações dentro da janela.
+   body.small-screen: só a tela pequena de verdade — encolhe o HUD. */
+body.small-ui #app { padding: 2px 2px 0; gap: 2px; }
+/* só tela pequena de verdade (não o compacto em tela grande): HUD encolhido */
+/* HUD numa faixa só (quebra em 2 linhas no máximo), tudo menor */
+body.small-screen .hud { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 6px; }
+body.small-screen .hud-left { gap: 6px; }
+body.small-screen .hud-left > .px-icon { width: 18px; height: 18px; }
+body.small-screen .hud-stage { font-size: 9px; }
+body.small-screen .hud-biome { font-size: 13px; line-height: 1; }
+body.small-screen .hud-waves i { width: 5px; height: 5px; }
+body.small-screen .hud-center { flex: 1 1 120px; min-width: 110px; gap: 2px; }
+body.small-screen .bar { height: 11px; margin: 1px; }
+body.small-screen .bar-text { font-size: 6px; }
+body.small-screen .bar-row .px-icon { width: 14px; height: 14px; }
+body.small-screen .hud-right { flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+body.small-screen .hud-money { gap: 7px; }
+body.small-screen .hud-gold { font-size: 8px; min-width: 0; padding: 0 5px 0 3px; }
+body.small-screen .hud-money .px-icon { width: 12px; height: 12px; }
+body.small-screen .hud-level { font-size: 7px; padding: 4px 5px; }
+body.small-screen button.icon-btn { padding: 2px; }
+body.small-screen .hud-btn.icon-btn img { width: 16px; height: 16px; }
+body.small-screen .hud-speed button { padding: 4px; font-size: 7px; }
+/* sem pilha de baús: a janela volta pro centro do espaço livre */
+body.small-ui #game-container { padding-bottom: 2px; align-items: center; }
+body.small-screen .devlab-toggle { font-size: 7px; padding: 3px 5px; }
+body.small-screen .devlab-items { bottom: 30px; }
+body.small-screen .devlab-chests { bottom: 52px; }
+
+/* botão-baú (tela pequena/compacto): canto de cima à esquerda DENTRO da janela
+   de combate (o direito é dos toasts); passar o mouse (ou tocar) abre as opções */
+.chest-fab { position: fixed; z-index: 37; }
+.chest-fab[hidden] { display: none; }
+.chest-fab-btn { position: relative; padding: 4px; }
+.chest-fab-btn .badge { position: absolute; top: -6px; right: -6px; }
+.chest-fab-menu {
+  /* abre ao lado (à direita) do baú: cabe mesmo com a janela baixa */
+  display: none; position: absolute; left: 100%; top: 0; padding-left: 4px;
+  flex-direction: column; align-items: stretch; gap: 3px; white-space: nowrap;
+}
+.chest-fab-menu button { justify-content: flex-start; font-size: 8px; padding: 5px 7px; }
+.chest-fab-menu button[hidden] { display: none; }
+.chest-fab-menu b { font-weight: normal; opacity: 0.8; margin-left: auto; padding-left: 6px; }
+.chest-fab:hover .chest-fab-menu, .chest-fab.open .chest-fab-menu { display: flex; }

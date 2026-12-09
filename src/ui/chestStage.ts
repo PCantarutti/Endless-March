@@ -17,7 +17,6 @@ import { ChestPile } from './chestPile';
 import { CommonAnim, IS, LegendaryAnim, RareAnim, rCol, rIdx, type ChestAnim, type Stage } from './chestAnims';
 import { EsteiraAnim, LevaAnim, type Opened } from './chestMass';
 import { tick, tone } from './audio';
-import { gameRef } from '../game/gameRef';
 
 const PILE = CHEST_FX.pile;
 
@@ -63,6 +62,10 @@ export class ChestStage implements Stage {
   private massEsteira = false;
   private holdTimer = 0;
   private bar = document.createElement('div');
+  /** tela pequena: botão-baú com menu (no lugar da pilha e da barra) */
+  private fab = document.createElement('div');
+  private smallMq = window.matchMedia(CHEST_FX.smallScreen);
+  small = false;
   private flights: Flight[] = [];
   /** baús clicados em sequência, esperando pickWindow pra abrir juntos */
   private picked: string[] = [];
@@ -107,6 +110,29 @@ export class ChestStage implements Stage {
       if (k) this.openMany(k);
     });
     document.body.appendChild(this.bar);
+
+    // tela pequena: um baú-botão dentro da janela de combate; hover (ou toque) abre o menu
+    this.fab.className = 'chest-fab';
+    this.fab.innerHTML = `
+      <button class="chest-fab-btn" aria-label="Baús">${chestIcon('common', 24)}<span class="badge"></span></button>
+      <div class="chest-fab-menu">
+        <button data-k="common">${chestIcon('common', 12)} Comuns <b></b></button>
+        <button data-k="rare">${chestIcon('rare', 12)} Raros <b></b></button>
+        <button data-k="all" class="gold">Todos <b></b></button>
+        <button data-k="legendary">${chestIcon('legendary', 12)} 1 Lendário <b></b></button>
+      </div>`;
+    this.fab.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('button');
+      if (!btn) return;
+      if (btn.classList.contains('chest-fab-btn')) { this.fab.classList.toggle('open'); return; }
+      this.fab.classList.remove('open');
+      const k = btn.dataset.k;
+      if (k === 'legendary') {
+        const leg = this.core.state.closedChests.find((c) => c.kind === 'legendary');
+        if (leg) this.open({ id: leg.id, tier: 'legendary', x: 0, y: 0 });
+      } else if (k) this.openMany(k as 'common' | 'rare' | 'all');
+    });
+    document.body.appendChild(this.fab);
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -117,8 +143,20 @@ export class ChestStage implements Stage {
     if (!game) return false;
     const r = game.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    this.Z = Math.max(1, Math.min(4, Math.floor((r.width * dpr) / CHEST_FX.stageWidth)));
-    this.s = this.Z / dpr;
+    // tela pequena OU modo compacto: visual compacto + botão-baú + palco na janela
+    this.small = this.smallMq.matches || this.core.state.settings.compact;
+    document.body.classList.toggle('small-ui', this.small);
+    document.body.classList.toggle('small-screen', this.smallMq.matches);
+    if (this.small) {
+      // o palco inteiro (320x180) cabe dentro da janela de combate; pixel inteiro
+      // de monitor quando dá, senão fracionário (tela minúscula)
+      const fit = Math.min(r.width / CHEST_FX.stageWidth, r.height / CHEST_FX.stageHeight);
+      const z = Math.floor(fit * dpr);
+      this.s = z >= 1 ? z / dpr : fit;
+    } else {
+      this.s = Math.max(1, Math.min(4, Math.floor((r.width * dpr) / CHEST_FX.stageWidth))) / dpr;
+    }
+    this.Z = this.s * dpr;
     const W = Math.ceil(innerWidth / this.s), H = Math.ceil(innerHeight / this.s);
     if (W !== this.W || H !== this.H) {
       this.W = W; this.H = H;
@@ -128,13 +166,22 @@ export class ChestStage implements Stage {
       this.tx.style.width = this.px.style.width; this.tx.style.height = this.px.style.height;
     }
     const frame = 8; // moldura (box-shadow) da janela de combate
+    this.cx = Math.round((r.left + r.width / 2) / this.s);
+    if (this.small) {
+      // palco centralizado na janela; nada sobe além do topo dela
+      const stageTop = r.top / this.s + (r.height / this.s - CHEST_FX.stageHeight) / 2;
+      this.floor = Math.round(stageTop + CHEST_FX.stageFloor);
+      this.ceiling = Math.round(r.top / this.s);
+      this.fab.style.left = `${r.left + 6}px`; // canto esquerdo: o direito é dos toasts
+      this.fab.style.top = `${r.top + 6}px`;
+      return true;
+    }
     this.floor = Math.round((r.top - frame) / this.s);
     this.ceiling = Math.round((document.getElementById('hud-root')?.getBoundingClientRect().bottom ?? 0) / this.s);
-    this.cx = Math.round((r.left + r.width / 2) / this.s);
     // a janela de combate é sólida (baú para no teto dela); chão na base dela
     this.pile.setBins({
       x0: Math.floor((r.left - frame) / this.s), x1: Math.ceil((r.right + frame) / this.s),
-      top: this.floor, floor: Math.round((r.bottom + frame) / this.s), W,
+      top: this.floor, floor: Math.round((r.bottom + frame) / this.s), W, ceiling: this.ceiling,
     });
     this.bar.style.left = `${r.left + r.width / 2}px`;
     this.bar.style.top = `${Math.min(r.bottom + frame + 6, innerHeight - this.bar.offsetHeight - 4)}px`;
@@ -142,6 +189,7 @@ export class ChestStage implements Stage {
   }
 
   private drawPile(): void {
+    if (this.small) return;
     this.pile.draw(this.c, this.focus, this.picked);
     if (this.pile.extra > 0) {
       const t = this.pile.topLeft();
@@ -152,6 +200,7 @@ export class ChestStage implements Stage {
   // ── cliques ───────────────────────────────────────────────────────────────
 
   private hit(cx: number, cy: number): PileHit | null {
+    if (this.small) return null;
     return this.pile.hit(cx / this.s, cy / this.s);
   }
 
@@ -276,10 +325,9 @@ export class ChestStage implements Stage {
 
   private dimOf(a: ChestAnim): number { return a.noDim ? 0 : a.dim; }
 
-  /** Abertura automática: não pausa o combate e fecha logo depois do fim. */
+  /** Abertura automática: não escurece a tela e fecha logo depois do fim. */
   private tame(a: ChestAnim): ChestAnim {
     if (!this.autoRun) return a;
-    a.pausesIdle = false;
     a.noDim = true;
     a.autoClose = Math.min(a.autoClose, CHEST_TIMING.auto.autoClose);
     return a;
@@ -322,7 +370,6 @@ export class ChestStage implements Stage {
     }
     this.anim = null;
     this.fx.dimTarget = 0;
-    gameRef.paused = false;
     if (chain) this.nextBatch(); // esteiras consecutivas
   }
 
@@ -355,15 +402,25 @@ export class ChestStage implements Stage {
   private updateBar(): void {
     const all = this.core.state.closedChests;
     const nc = all.filter((c) => c.kind === 'common').length, nr = all.filter((c) => c.kind === 'rare').length;
-    const key = `${nc}|${nr}|${!!this.anim}`;
+    const nl = all.length - nc - nr;
+    const key = `${nc}|${nr}|${nl}|${!!this.anim}|${this.small}`;
     if (this.bar.dataset.key === key) return;
     this.bar.dataset.key = key;
+    const [fc, fr, fa, fl] = this.fab.querySelectorAll<HTMLButtonElement>('.chest-fab-menu button');
+    fc.querySelector('b')!.textContent = String(nc);
+    fr.querySelector('b')!.textContent = String(nr);
+    fa.querySelector('b')!.textContent = String(nc + nr);
+    fl.querySelector('b')!.textContent = String(nl);
+    fc.hidden = !nc; fr.hidden = !nr; fa.hidden = nc + nr < 2; fl.hidden = !nl;
+    this.fab.querySelector('.badge')!.textContent = all.length ? String(all.length) : '';
+    this.fab.hidden = !this.small || !all.length || !!this.anim;
+    if (this.fab.hidden) this.fab.classList.remove('open');
     const [bc, br, ba] = this.bar.querySelectorAll('button');
     bc.querySelector('b')!.textContent = String(nc);
     br.querySelector('b')!.textContent = String(nr);
     ba.querySelector('b')!.textContent = String(nc + nr);
     bc.hidden = !nc; br.hidden = !nr;
-    this.bar.hidden = nc + nr < 2 || !!this.anim;
+    this.bar.hidden = this.small || nc + nr < 2 || !!this.anim;
   }
 
   // ── loop ──────────────────────────────────────────────────────────────────
@@ -385,9 +442,11 @@ export class ChestStage implements Stage {
     const dt = Math.min(CHEST_FX.maxDt, this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
     if (!this.layout()) return;
-    this.pile.sync(this.core.state.closedChests);
+    // tela pequena: sem pilha (o botão-baú faz o papel dela)
+    this.pile.sync(this.small ? [] : this.core.state.closedChests, this.core.state.settings.chestsOnScreen);
     const moving = this.pile.step(dt);
     this.parts.update(dt);
+    this.fx.flashScale = this.core.state.settings.flashIntensity;
     this.fx.update(dt);
     const a = this.anim;
     if (a) {
@@ -395,7 +454,6 @@ export class ChestStage implements Stage {
       a.tl.t += adt;
       a.step(this, adt);
       this.fx.dim = this.fx.dimTarget = this.dimOf(a);
-      gameRef.paused = a.pausesIdle;
       if (a.tl.t >= a.end) {
         a.speed = 1;
         this.idleEnd += dt;

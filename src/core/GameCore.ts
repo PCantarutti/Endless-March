@@ -48,7 +48,7 @@ export function createNewGame(seed?: string): GameState {
     collection: [],
     upgrades: {},
     automation: { autoEquip: false, autoSellBelow: 'none', autoOpenChests: false },
-    settings: { speed: 1, muted: false, compact: false, offlineCapHours: BALANCE.save.offlineCapHours },
+    settings: { speed: 1, muted: false, compact: false, offlineCapHours: BALANCE.save.offlineCapHours, volumes: {}, chestsOnScreen: 0, flashIntensity: 1 },
     meta: { createdAt: Date.now(), totalKills: 0, deaths: 0, stats: {} },
   };
 }
@@ -1039,7 +1039,7 @@ export class GameCore {
     // loot derivado de (seed do jogo, id do baú): o MESMO baú solta sempre os
     // mesmos itens, em qualquer sessão — independente do estado do rng global.
     const lootRng = new Rng(`${this.state.seed}|${chest.id}`);
-    const items = rollChestLoot(lootRng, chest.kind, chest.stage);
+    const items = rollChestLoot(lootRng, chest.kind, chest.stage, chest.force);
 
     // simula a colocação antes de aplicar (transacional)
     // auto-equipar tem prioridade: item melhor que o equipado é equipado mesmo
@@ -1113,6 +1113,15 @@ export class GameCore {
     const raw = same ? item.mainStat.value - (eq?.mainStat.value ?? 0) : itemPower(item) - itemPower(eq!);
     const delta = Math.round(raw * 100) / 100;
     return { novo, po, stat: same ? item.mainStat.stat : 'power', delta, melhor: delta > 0 };
+  }
+
+  /** DEV: baú lendário com trinca garantida (70% Épica, 30% Lendária, ver
+   *  LOOT.legendary.debugTrincaEpic). Fase alta: os sets precisam aceitar a raridade. */
+  devTrincaChest(): void {
+    const force = this.rng.next() < LOOT.legendary.debugTrincaEpic ? 'epic' : 'legendary';
+    const stage = Math.max(this.state.progress.stage, LOOT.ilvlCap.fullStage);
+    this.state.closedChests.push({ id: `dev_trinca_${this.rng.int(1, 999_999_999)}`, kind: 'legendary', stage, force });
+    this.cmdEvents.push({ type: 'chest.dropped', kind: 'legendary', stage });
   }
 
   /** Credita o pó adiado (o item chegou na mochila). */

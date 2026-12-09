@@ -75,3 +75,55 @@ describe('rampa da esteira', () => {
     for (let j = 1; j < 800; j++) expect(beltRamp(j, 800)).toBeGreaterThanOrEqual(beltRamp(j - 1, 800));
   });
 });
+
+describe('pilha de baús na tela', () => {
+  it('capacidade automática cresce com a tela e respeita o limite das opções', async () => {
+    const { ChestPile } = await import('../ui/chestPile');
+    const { Particles } = await import('../ui/chestFx');
+    const capFor = (W: number, H: number): number => {
+      const p = new ChestPile(new Particles());
+      // janela de combate 320 de largura no pé da tela, HUD de 30px no topo
+      p.setBins({ x0: W / 2 - 160, x1: W / 2 + 160, top: H - 130, floor: H - 10, W, ceiling: 30 });
+      return p.autoCapacity();
+    };
+    expect(capFor(1000, 600)).toBeGreaterThan(capFor(500, 300));
+    const p = new ChestPile(new Particles());
+    p.setBins({ x0: 340, x1: 660, top: 470, floor: 590, W: 1000, ceiling: 30 });
+    const chests = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, kind: 'common' as const, stage: 1 }));
+    p.sync(chests, 12);
+    expect(p.extra).toBe(38); // 12 na tela, o resto guardado
+  });
+});
+
+describe('trinca no baú lendário', () => {
+  it('3 faixas iguais → 4º item da mesma raridade, nível máximo, base diferente das 3', async () => {
+    const { rollChestLoot, isTrinca } = await import('../core/loot');
+    const { chestIlvlRange } = await import('../config/loot');
+    const { Rng } = await import('../core/rng');
+    const [, ilvlMax] = chestIlvlRange(120);
+    for (const force of ['epic', 'legendary'] as const) {
+      for (let i = 0; i < 20; i++) {
+        const items = rollChestLoot(new Rng(`tri${force}${i}`), 'legendary', 120, force);
+        expect(items).toHaveLength(4);
+        const bonus = items[3];
+        expect(bonus.rarity).toBe(force);
+        expect(bonus.ilvl).toBe(ilvlMax);
+        expect(items.slice(0, 3).map((x) => x.base)).not.toContain(bonus.base);
+      }
+    }
+    // sem trinca: só as 3 faixas
+    for (let i = 0; i < 40; i++) {
+      const items = rollChestLoot(new Rng(`semtri${i}`), 'legendary', 120);
+      expect(items).toHaveLength(isTrinca(items) ? 4 : 3);
+    }
+  });
+
+  it('o bônus passa pelo commit (info) e vai pro inventário junto', () => {
+    const core = new GameCore(createNewGame('trinca'));
+    core.state.closedChests.push({ id: 't1', kind: 'legendary', stage: 120, force: 'epic' });
+    const res = core.openChest('t1');
+    if (!res.ok) throw new Error('não abriu');
+    expect(res.items).toHaveLength(4);
+    expect(res.info).toHaveLength(4);
+  });
+});

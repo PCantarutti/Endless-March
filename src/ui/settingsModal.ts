@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Modal de Configurações: exportar save (.json com data/hora no nome),
 // importar save (upload → validação → preview → confirmação), limite de
-// offline e reset de progresso com confirmação DUPLA.
+// offline, som (mudo + volume por canal), baús na tela e reset de progresso
+// com confirmação DUPLA.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { GameCore } from '../core/GameCore';
@@ -10,7 +11,7 @@ import { SaveManager as SM } from '../save/save';
 import { downloadSave, readSaveFile, summarizeSave } from '../save/io';
 import type { SaveData } from '../save/schema';
 import { icon } from './pixelIcons';
-import { setMuted } from './audio';
+import { AUDIO_CHANNELS, getVolume, playSfx, setMuted, setVolume, tone } from './audio';
 
 export interface SettingsCallbacks {
   onImport(data: SaveData): void;
@@ -18,6 +19,8 @@ export interface SettingsCallbacks {
 }
 
 const CAP_OPTIONS = [4, 8, 12, 24, 48];
+/** máximo de baús na pilha da tela (0 = automático: enche até o HUD) */
+const CHEST_OPTIONS = [0, 10, 20, 40, 60, 80, 120, 160, 200];
 
 export class SettingsModal {
   private overlay: HTMLElement;
@@ -38,6 +41,7 @@ export class SettingsModal {
     document.body.appendChild(this.overlay);
     this.overlay.addEventListener('click', (e) => this.onClick(e));
     this.overlay.addEventListener('change', (e) => this.onChange(e));
+    this.overlay.addEventListener('input', (e) => this.onInput(e));
   }
 
   toggle(): void {
@@ -101,13 +105,48 @@ export class SettingsModal {
               ${this.core.state.settings.compact ? 'Ligado' : 'Desligado'}
             </button>
           </div>
+          <div class="set-note">Espreme o HUD e faz o jogo preencher a janela inteira — bom para janela estreita ou segunda tela.</div>
+        </section>
+
+        <section class="set-section">
+          <h3>Som</h3>
           <div class="set-row">
-            <label>Sons (bips de combate)</label>
+            <label>Som</label>
             <button data-act="sound" class="${this.core.state.settings.muted ? '' : 'active'}" data-tip="${this.core.state.settings.muted ? 'Som desligado' : 'Som ligado'}">
               ${icon(this.core.state.settings.muted ? 'mute' : 'sound', 12)} ${this.core.state.settings.muted ? 'Desligado' : 'Ligado'}
             </button>
           </div>
-          <div class="set-note">Espreme o HUD e faz o jogo preencher a janela inteira — bom para janela estreita ou segunda tela. O som sintetiza bips chiptune (sem arquivos) e silencia com a aba oculta.</div>
+          ${AUDIO_CHANNELS.map(({ id, label }) => {
+            const v = Math.round(getVolume(id) * 100);
+            return `<div class="set-row set-vol">
+              <label for="vol-${id}">${label}</label>
+              <input id="vol-${id}" type="range" min="0" max="100" step="5" value="${v}" data-act="vol" data-ch="${id}">
+              <b class="set-vol-val" data-vol="${id}">${v}%</b>
+            </div>`;
+          }).join('')}
+          <div class="set-note">Bips chiptune sintetizados (sem arquivos); silenciam com a aba oculta.</div>
+        </section>
+
+        <section class="set-section">
+          <h3>Acessibilidade</h3>
+          <div class="set-row set-vol">
+            <label for="flash-int">Flashes</label>
+            <input id="flash-int" type="range" min="0" max="100" step="10" value="${Math.round(this.core.state.settings.flashIntensity * 100)}" data-act="flash">
+            <b class="set-vol-val" data-flash>${Math.round(this.core.state.settings.flashIntensity * 100)}%</b>
+          </div>
+          <div class="set-note">Diminui o brilho das piscadas de tela (abertura de baús). Para fotossensibilidade, use 0% a 30%.</div>
+        </section>
+
+        <section class="set-section">
+          <h3>Baús</h3>
+          <div class="set-row">
+            <label>Baús na tela ao mesmo tempo:
+              <select data-act="chests-cap">
+                ${CHEST_OPTIONS.map((n) => `<option value="${n}" ${this.core.state.settings.chestsOnScreen === n ? 'selected' : ''}>${n ? n : 'Automático'}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <div class="set-note">Automático enche o espaço da sua tela até encostar na barra do topo. Os que não cabem ficam guardados (o "+N") e aparecem conforme você abre.</div>
         </section>
 
         <section class="set-section">
@@ -180,12 +219,39 @@ export class SettingsModal {
     }
   }
 
+  /** Slider de volume: aplica e mostra na hora (sem re-render, que mataria o arrasto). */
+  private onInput(e: Event): void {
+    const el = e.target as HTMLInputElement;
+    if (el.dataset.act === 'flash') {
+      const v = Number(el.value) / 100;
+      this.core.state.settings.flashIntensity = v;
+      const out = this.overlay.querySelector('[data-flash]');
+      if (out) out.textContent = `${Math.round(v * 100)}%`;
+      return;
+    }
+    if (el.dataset.act !== 'vol') return;
+    const ch = el.dataset.ch!, v = Number(el.value) / 100;
+    setVolume(ch, v);
+    this.core.state.settings.volumes = { ...this.core.state.settings.volumes, [ch]: v };
+    const out = this.overlay.querySelector(`[data-vol="${ch}"]`);
+    if (out) out.textContent = `${Math.round(v * 100)}%`;
+    // amostra do canal no volume novo
+    if (ch === 'chests') tone(660, 0.06, 'square', 0.05);
+    else if (ch === 'notify') playSfx('sfx.chest');
+    else playSfx('sfx.hit');
+  }
+
   private async onChange(e: Event): Promise<void> {
     const target = e.target as HTMLElement;
     const act = target.dataset.act;
     if (act === 'cap') {
       this.core.state.settings.offlineCapHours = Number((target as HTMLSelectElement).value);
       this.render();
+    } else if (act === 'chests-cap') {
+      this.core.state.settings.chestsOnScreen = Number((target as HTMLSelectElement).value);
+      this.sm.save(this.core);
+    } else if (act === 'vol' || act === 'flash') {
+      this.sm.save(this.core); // soltou o slider: grava
     } else if (act === 'import-file') {
       const input = target as HTMLInputElement;
       const file = input.files?.[0];

@@ -10,7 +10,7 @@ import { RARITY_ORDER } from '../core/types';
 import { itemName } from '../core/items';
 import { LOOT } from '../config/loot';
 import { CHEST_FX, CHEST_RARITY, CHEST_TIMING } from '../config/chests';
-import { basesForSlot } from '../data/items';
+import { ITEM_BASES, basesForSlot } from '../data/items';
 import { SETS } from '../data/sets';
 import {
   Timeline, beams, clamp01, drawChest, drawItem, easeOutBack, easeOutCubic, glow, rays,
@@ -47,8 +47,6 @@ export interface ChestAnim {
   autoClose: number;
   /** escurecimento desejado neste instante (0..1) */
   dim: number;
-  /** segura a simulação do jogo enquanto toca */
-  pausesIdle: boolean;
   /** ignora `dim` (abertura automática: tela não escurece) */
   noDim?: boolean;
   items: ItemInstance[];
@@ -85,7 +83,6 @@ export class CommonAnim implements ChestAnim {
   end = TC.end;
   autoClose = TC.autoClose;
   dim = 0;
-  pausesIdle = false;
   shown: Shown[] = [];
   items: ItemInstance[];
   info: ChestItemInfo[];
@@ -141,7 +138,7 @@ export class CommonAnim implements ChestAnim {
     const [d, dc] = deltaText(info);
     badge(s, info, s.cx + 24, iy - 8, t);
     s.txt(itemName(it), s.cx, s.floor + 16, 5, col);
-    s.txt(CHEST_RARITY[rIdx(it)].name, s.cx, s.floor + 26, 4, '#9a93b8');
+    s.txt(`${CHEST_RARITY[rIdx(it)].name} NV${it.ilvl}`, s.cx, s.floor + 26, 4, '#9a93b8');
     s.txt(d, s.cx, s.floor + 36, 4, dc);
   }
 }
@@ -156,7 +153,6 @@ export class RareAnim implements ChestAnim {
   end = TR.end;
   autoClose = TR.autoClose;
   dim = 0;
-  pausesIdle = true;
   shown: Shown[] = [];
   items: ItemInstance[];
   info: ChestItemInfo[];
@@ -236,7 +232,7 @@ export class RareAnim implements ChestAnim {
     if (t < TR.info) return;
     const [d, dc] = deltaText(info);
     badge(s, info, s.cx + 30, iy - 14, t);
-    s.txt(CHEST_RARITY[rIdx(it)].name, s.cx, s.floor + 14, 5, real);
+    s.txt(`${CHEST_RARITY[rIdx(it)].name} NV${it.ilvl}`, s.cx, s.floor + 14, 5, real);
     s.txt(itemName(it), s.cx, s.floor + 26, 6, '#ffffff');
     s.txt(d, s.cx, s.floor + 37, 4, dc);
   }
@@ -245,14 +241,25 @@ export class RareAnim implements ChestAnim {
 // ── LENDÁRIO: ~7.5s (inédito ~9s), três faixas de roleta ────────────────────
 
 const TL = CHEST_TIMING.legendary;
+const TT = TL.trinca;
+/** "TRINCA ÉPICA!" — adjetivo no feminino (a trinca) */
+const TRINCA_NAME: Record<Rarity, string> = {
+  common: 'COMUM', uncommon: 'INCOMUM', rare: 'RARA', epic: 'ÉPICA', legendary: 'LENDÁRIA',
+};
 const GOLD = '#ffd050';
 
 /** item de enfeite da roleta: só visual, nunca passa pelo commit */
 interface Cell { base: string; set: string; rarity: Rarity }
 
 interface Reel {
-  slots: readonly string[];
+  /** bases dos itens de enfeite + pesos de raridade deles */
+  bases: readonly string[];
+  weights: readonly number[];
   res: ItemInstance;
+  /** 4ª faixa (bônus da trinca) */
+  bonus: boolean;
+  /** começa a girar / sai do baú (só bônus) / velocidade px/s */
+  ss: number; em: number; v: number;
   cells: Map<number, Cell>;
   off: number;
   x: number;
@@ -265,13 +272,14 @@ interface Reel {
   ci: number;
 }
 
-function filler(slots: readonly string[], weights: readonly number[]): Cell {
-  const bases = slots.flatMap((sl) => basesForSlot(sl as never));
+const basesOf = (slots: readonly string[]): string[] => slots.flatMap((sl) => basesForSlot(sl as never).map((b) => b.id));
+
+function filler(bases: readonly string[], weights: readonly number[]): Cell {
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total, i = 0;
   while (i < weights.length - 1 && (r -= weights[i]) >= 0) i++;
   return {
-    base: bases[(Math.random() * bases.length) | 0].id,
+    base: bases[(Math.random() * bases.length) | 0],
     set: SETS[(Math.random() * SETS.length) | 0].id,
     rarity: RARITY_ORDER[i],
   };
@@ -289,7 +297,6 @@ export class LegendaryAnim implements ChestAnim {
   end: number;
   autoClose = TL.autoClose;
   dim = 0;
-  pausesIdle = true;
   shown: Shown[] = [];
   items: ItemInstance[];
   info: ChestItemInfo[];
@@ -302,23 +309,44 @@ export class LegendaryAnim implements ChestAnim {
   private ring: number | null = null;
   private ring2: number | null = null;
   private stopHum: (() => void) | null = null;
+  /** J: instante em que a faixa 3 para */
+  private J: number;
+  /** as 3 faixas com a mesma raridade (o core já sorteou o 4º item, o bônus) */
+  private trinca: boolean;
+  /** quase-trinca: faixas 1 e 2 iguais (Épico+) e a 3 ainda girando */
+  private pair: boolean;
 
   constructor(items: ItemInstance[], info: ChestItemInfo[]) {
     this.items = items;
     this.info = info;
-    this.reels = items.map((res, i) => ({
-      slots: LOOT.legendary.reels[i]?.slots ?? [res.slot], res, cells: new Map(), off: 0, x: 0,
+    const last = TL.stops[TL.stops.length - 1];
+    this.J = last.at + last.dur;
+    this.trinca = items.length === 4;
+    this.pair = !this.trinca && items[0].rarity === items[1].rarity && rIdx(items[0]) >= 3;
+    const J = this.J;
+    this.reels = items.slice(0, 3).map((res, i) => ({
+      bases: basesOf(LOOT.legendary.reels[i]?.slots ?? [res.slot]), weights: TL.fillerWeights,
+      res, bonus: false, ss: TL.spin, em: 0, v: TL.reelSpeed, cells: new Map(), off: 0, x: 0,
       ds: TL.stops[i].at, dd: TL.stops[i].dur, from: 0, to: 0, land: 0, stop: false, st: 0, ci: 0,
     }));
-    const last = TL.stops[TL.stops.length - 1];
-    this.fin = last.at + last.dur + TL.finalPad;
+    if (this.trinca) {
+      // 4ª faixa: só itens da raridade da trinca, nunca as 3 bases dela
+      const used = items.slice(0, 3).map((x) => x.base);
+      this.reels.push({
+        bases: ITEM_BASES.map((b) => b.id).filter((b) => !used.includes(b)),
+        weights: RARITY_ORDER.map((r) => (r === items[0].rarity ? 1 : 0)),
+        res: items[3], bonus: true, ss: J + TT.spin, em: J + TT.emerge, v: TT.speed, cells: new Map(), off: 0, x: 0,
+        ds: J + TT.brake, dd: TT.brakeDur, from: 0, to: 0, land: 0, stop: false, st: 0, ci: 0,
+      });
+    }
+    this.fin = J + (this.trinca ? TT.finalPad : TL.finalPad);
     this.special = items.some((it, i) => it.rarity === 'legendary' && info[i].novo);
     this.end = this.fin + TL.endPad + (this.special ? TL.specialExtra : 0);
   }
 
   private cellAt(r: Reel, k: number): Cell {
     let c = r.cells.get(k);
-    if (!c) { c = filler(r.slots, TL.fillerWeights); r.cells.set(k, c); }
+    if (!c) { c = filler(r.bases, r.weights); r.cells.set(k, c); }
     return c;
   }
 
@@ -362,30 +390,44 @@ export class LegendaryAnim implements ChestAnim {
     }
 
     this.reels.forEach((r, i) => {
-      if (t >= TL.spin && t < r.ds) r.off += TL.reelSpeed * dt;
+      if (r.bonus) tl.at(r.em, () => {
+        // a 4ª faixa sai do baú
+        s.fx.kick(4);
+        s.fx.flash(GOLD, 0.5);
+        s.parts.spark(s.cx, s.floor - 16, 30, [GOLD, '#ffffff'], 120, 140, 0.9);
+        for (let k = 0; k < 10; k++) s.parts.coin(s.cx, s.floor - 16, s.floor, true);
+        tone(200, 0.4, 'sawtooth', 0.04, 800);
+        noise(0.3, 0.08);
+      }, 'emerge');
+      if (t >= r.ss && t < r.ds) r.off += r.v * dt;
       tl.at(r.ds, () => {
         // frenagem easeOutCubic: distância = v·dur/3, arredondada pra próxima célula;
         // a célula de pouso (ainda fora da janela) recebe o resultado real
         r.from = r.off;
-        r.land = Math.ceil((r.off + (TL.reelSpeed * r.dd) / 3) / TL.cell);
+        r.land = Math.ceil((r.off + (r.v * r.dd) / 3) / TL.cell);
         r.to = r.land * TL.cell;
         r.cells.set(r.land, r.res);
         if (TL.nearMiss && i === 2 && r.res.rarity !== 'legendary') {
-          r.cells.set(r.land + 1, filler(r.slots, [0, 0, 0, 0, 1]));
+          r.cells.set(r.land + 1, filler(r.bases, [0, 0, 0, 0, 1]));
         }
-        if (i === 2 && this.speed === 1) this.stopHum = hum(70, 260, r.dd, 0.05);
+        if (i >= 2 && this.speed === 1) this.stopHum = hum(70, 260, r.dd, 0.05);
       }, `brake${i}`);
       if (t >= r.ds && !r.stop) r.off = r.from + (r.to - r.from) * easeOutCubic(clamp01((t - r.ds) / r.dd));
       const ci = Math.floor(r.off / TL.cell + 0.5);
-      if (ci !== r.ci) { r.ci = ci; if (t >= TL.spin && !r.stop) tick(TL.tickHz[i]); }
+      if (ci !== r.ci) { r.ci = ci; if (t >= r.ss && !r.stop) tick(r.bonus ? TT.bonusTickHz : TL.tickHz[i]); }
       // pista: faixa que vai dar Lendário solta faíscas douradas nas laterais
       if (r.res.rarity === 'legendary' && !r.stop && t >= r.ds + r.dd * TL.hintFrom && Math.random() < 0.35) {
         s.parts.glint(r.x + (Math.random() < 0.5 ? -14 : 14), this.wy(s) + (Math.random() - 0.5) * 16, Math.random() < 0.5 ? GOLD : '#ffffff', -20, 0.4);
       }
       tl.at(r.ds + r.dd, () => {
         r.stop = true; r.off = r.to; r.st = t;
-        if (i === 2 && this.stopHum) { this.stopHum(); this.stopHum = null; }
-        const rr = rIdx(r.res), rc = rCol(r.res), f = TL.stopHz[i];
+        if (i >= 2 && this.stopHum) { this.stopHum(); this.stopHum = null; }
+        if (r.bonus) {
+          for (let k = 0; k < 26; k++) s.parts.coin(r.x, this.wy(s), s.floor, true);
+          for (let k = 0; k < 30; k++) s.parts.confetti(s.W, s.H);
+          arp([523, 659, 784, 1047, 1319, 1568], 0.05, 0.05);
+        }
+        const rr = rIdx(r.res), rc = rCol(r.res), f = r.bonus ? TT.bonusStopHz : TL.stopHz[i];
         s.fx.kick(3 + rr * 0.6);
         s.parts.spark(r.x, this.wy(s), 18 + rr * 6, [rc, '#ffffff'], 90, 120, 0.8);
         s.fx.flash(rc, 0.25 + rr * 0.06);
@@ -394,10 +436,32 @@ export class LegendaryAnim implements ChestAnim {
         if (rr >= 4) { noise(0.25, 0.08); arp([f * 2, f * 2.5, f * 3], 0.05); }
       }, `stop${i}`);
     });
-    // faixa 3: batida de coração durante a frenagem
-    const r3 = this.reels[2];
-    if (r3 && t >= r3.ds && t < r3.ds + r3.dd) {
-      tl.at(0, () => { tone(62, 0.12, 'sine', 0.14); tone(55, 0.1, 'sine', 0.11, 0, 0.13); }, `hb${Math.floor((t - r3.ds) / TL.heartbeat)}`);
+    // faixa 3 (e a do bônus): batida de coração durante a frenagem; na quase-trinca acelera
+    this.reels.forEach((r, i) => {
+      if (i < 2 || t < r.ds || t >= r.ds + r.dd) return;
+      const beat = this.pair && i === 2 ? TL.pairHeartbeat : TL.heartbeat;
+      tl.at(0, () => { tone(62, 0.12, 'sine', 0.14); tone(55, 0.1, 'sine', 0.11, 0, 0.13); }, `hb${i}_${Math.floor((t - r.ds) / beat)}`);
+    });
+    // quase-trinca: plim quando a faixa 2 para igual à 1
+    if (this.pair) {
+      const r1 = this.reels[1];
+      tl.at(r1.ds + r1.dd + 0.15, () => {
+        const f0 = rIdx(this.items[0]) >= 4 ? 659 : 523;
+        tone(f0, 0.1, 'square', 0.04); tone(f0 * 1.5, 0.1, 'square', 0.03, 0, 0.08);
+      }, 'pair');
+    }
+    // TRINCA: 3 pulsos (acorde subindo uma terça), depois o whoosh das faixas abrindo espaço
+    if (this.trinca) {
+      const rc = rCol(this.items[0]);
+      TT.pulses.forEach((d, k) => tl.at(this.J + d, () => {
+        const f0 = 523 * Math.pow(1.26, k);
+        tone(f0, 0.14, 'square', 0.05); tone(f0 * 1.5, 0.14, 'square', 0.04); tone(f0 * 2, 0.14, 'triangle', 0.03);
+        s.fx.kick(3 + k);
+        s.fx.flash(rc, 0.3);
+        if (k === 0) noise(0.25, 0.08);
+        s.parts.spark(this.reels[k].x, this.wy(s), 16, [rc, '#ffffff'], 80, 100, 0.7);
+      }, `pulse${k}`));
+      tl.at(this.J + TT.slideAt, () => tone(260, 0.35, 'sawtooth', 0.03, 500), 'whoosh');
     }
     tl.at(this.fin, () => {
       s.fx.kick(6);
@@ -427,7 +491,7 @@ export class LegendaryAnim implements ChestAnim {
     top = Math.round(top);
     let x = Math.round(r.x);
     if (r.res.rarity === 'legendary' && !r.stop && t >= r.ds + r.dd * TL.hintFrom) x += Math.round((Math.random() - 0.5) * 2);
-    const frame = r.stop ? rCol(r.res) : GOLD;
+    const frame = r.stop ? rCol(r.res) : r.bonus ? '#ffe040' : GOLD;
     const R = (xx: number, yy: number, ww: number, hh: number, col: string): void => { c.fillStyle = col; c.fillRect(Math.round(xx), Math.round(yy), ww, hh); };
     c.globalAlpha = alpha;
     R(x - w / 2 - 1, top - 1, w + 2, h + 2, '#07060e');
@@ -441,7 +505,7 @@ export class LegendaryAnim implements ChestAnim {
     let bounce = 0;
     if (r.stop) { const q = clamp01((t - r.st) / 0.35); bounce = Math.sin(q * Math.PI * 2) * (1 - q) * 4; }
     const off = r.off + bounce;
-    const spd = t >= TL.spin && !r.stop ? (t < r.ds ? 1 : 1 - easeOutCubic(clamp01((t - r.ds) / r.dd))) : 0;
+    const spd = t >= r.ss && !r.stop ? (t < r.ds ? 1 : 1 - easeOutCubic(clamp01((t - r.ds) / r.dd))) : 0;
     const k0 = Math.floor((off - (bot - wy)) / TL.cell) - 1, k1 = Math.ceil((off + (wy - top)) / TL.cell) + 1;
     for (let k = k0; k <= k1; k++) {
       const cy = wy + off - k * TL.cell;
@@ -459,7 +523,7 @@ export class LegendaryAnim implements ChestAnim {
     // setinhas da janela central
     R(x - w / 2 - 4, wy - 2, 2, 5, frame); R(x - w / 2 - 2, wy - 1, 1, 3, frame);
     R(x + w / 2 + 2, wy - 2, 2, 5, frame); R(x + w / 2 + 1, wy - 1, 1, 3, frame);
-    if (r.stop) { const q = clamp01((t - r.st) / 0.4); c.globalAlpha = alpha * (1 - q) * 0.8; R(x - w / 2, top, w, h, '#ffffff'); }
+    if (r.stop) { const q = clamp01((t - r.st) / 0.4); c.globalAlpha = alpha * (1 - q) * 0.8 * s.fx.flashScale; R(x - w / 2, top, w, h, '#ffffff'); }
     c.globalAlpha = 1;
   }
 
@@ -499,11 +563,53 @@ export class LegendaryAnim implements ChestAnim {
       // faixas saem da boca do baú, crescem pra cima e abrem em 3 colunas
       const p = easeOutCubic(clamp01((t - TL.explode) / TL.reelsOut));
       const fade = fin ? clamp01(1 - (t - this.fin) / 0.3) : 1;
+      const J = this.J, trc = rCol(this.items[0]), lblY = s.floor - 121;
+      // trinca: as 3 faixas deslizam pra abrir espaço pra 4ª
+      const sl = this.trinca ? easeOutCubic(clamp01((t - J - TT.slideAt) / TT.slideDur)) : 0;
+      const r1 = this.reels[1], pairOn = this.pair && r1.stop && t < J;
       this.reels.forEach((r, i) => {
-        r.x = s.cx + (i - 1) * TL.reelGap * p;
-        if (fade > 0) this.strip(s, r, s.floor - 18 - 96 * p, s.floor - 18 - 8 * p, fade);
-        if (p >= 1 && !fin) s.txt(TL.labels[i], r.x, s.floor - 121, 3.5, '#d8d4ea');
+        if (r.bonus) r.x = s.cx + TT.xs[3] * easeOutCubic(clamp01((t - r.em) / TT.emergeDur));
+        else r.x = s.cx + ((i - 1) * TL.reelGap + (TT.xs[i] - (i - 1) * TL.reelGap) * sl) * p;
       });
+      // feixes (atrás das faixas): quase-trinca liga 1–2; trinca liga as 3
+      if (pairOn && fade > 0) {
+        c.globalAlpha = 0.45 + 0.35 * Math.sin(t * 14);
+        c.fillStyle = trc; c.fillRect(Math.round(this.reels[0].x), wy - 1, Math.round(r1.x - this.reels[0].x), 2);
+        c.globalAlpha = 1;
+      }
+      if (this.trinca && t >= J + TT.pulses[0] && fade > 0) {
+        const x0 = Math.round(this.reels[0].x), x2 = Math.round(this.reels[2].x);
+        c.globalAlpha = (0.55 + 0.45 * Math.sin(t * 20)) * fade;
+        c.fillStyle = trc; c.fillRect(x0, wy - 2, x2 - x0, 4);
+        c.fillStyle = '#ffffff'; c.fillRect(x0, wy - 1, x2 - x0, 2);
+        c.globalAlpha = 1;
+      }
+      this.reels.forEach((r, i) => {
+        if (r.bonus && t < r.em) return;
+        const pp = r.bonus ? easeOutCubic(clamp01((t - r.em) / TT.emergeDur)) : p;
+        if (fade > 0) this.strip(s, r, s.floor - 18 - 96 * pp, s.floor - 18 - 8 * pp, fade);
+        if (pp < 1 || fin) return;
+        if (r.bonus) s.txt('BÔNUS', r.x, lblY, 3.5, '#ffe040');
+        else if (this.trinca && t >= J + TT.pulses[0]) { /* o título da trinca toma o lugar dos rótulos */ }
+        else if (i === 2 && pairOn) { if (Math.floor(t * 6) % 2) s.txt('FALTA 1!', r.x, lblY, 3.5, trc); }
+        else s.txt(TL.labels[i], r.x, lblY, 3.5, '#d8d4ea');
+      });
+      if (this.trinca && !fin) {
+        // 3 pulsos: as janelas piscam em branco
+        for (const d of TT.pulses) {
+          if (t < J + d || t - J - d >= 0.1) continue;
+          c.globalAlpha = 0.6 * s.fx.flashScale; c.fillStyle = '#ffffff';
+          for (let i = 0; i < 3; i++) c.fillRect(Math.round(this.reels[i].x - 12), wy - 10, 24, 20);
+          c.globalAlpha = 1;
+        }
+        if (t >= J + TT.pulses[0]) {
+          // só "TRINCA!", em dourado, ondulando
+          const word = 'TRINCA!', n = word.length;
+          for (let j = 0; j < n; j++) {
+            s.txt(word[j], s.cx + (j - (n - 1) / 2) * 8, lblY + Math.sin(t * 8 + j * 0.7) * 1.5, 7, GOLD);
+          }
+        }
+      }
     }
     if (!fin) return;
 
@@ -523,8 +629,18 @@ export class LegendaryAnim implements ChestAnim {
     this.shown = [];
     this.reels.forEach((r, i) => {
       const it = r.res, info = this.info[i], rc = rCol(it), p = clamp01(q / 0.35);
-      const x = s.cx + (i - 1) * TL.reelGap, yy = wy - 12 * easeOutCubic(p);
-      const hero = this.special && it.rarity === 'legendary' && info.novo;
+      const x = s.cx + (this.trinca ? TT.xs[i] : (i - 1) * TL.reelGap), yy = wy - 12 * easeOutCubic(p);
+      const hero = (this.special && it.rarity === 'legendary' && info.novo) || r.bonus;
+      if (r.bonus) {
+        // moldura dourada pulsando em volta da coluna do bônus
+        c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 8);
+        c.fillStyle = '#ffe040';
+        const fx = Math.round(x - 32), top = s.floor - 106, h = 83;
+        c.fillRect(fx, top, 64, 1); c.fillRect(fx, top + h - 1, 64, 1);
+        c.fillRect(fx, top, 1, h); c.fillRect(fx + 63, top, 1, h);
+        c.globalAlpha = 1;
+        if (q > 0.25) s.txt('BÔNUS NV MÁX', x, s.floor - 18, 3.5, '#ffe040');
+      }
       if (rIdx(it) >= 3) rays(c, x, yy, 8, hero ? 70 : 50, t * 0.8 * (i % 2 ? 1 : -1), rc, hero ? 0.28 : 0.16);
       glow(c, x, yy, hero ? 30 : 22, rc, 0.5);
       drawItem(c, it, x, yy + Math.sin(t * 3 + i), IS * (q < 0.1 ? 3 : 2), { outline: rc });
@@ -533,18 +649,21 @@ export class LegendaryAnim implements ChestAnim {
       const [d, dc] = deltaText(info);
       const [name, suf] = splitName(it);
       badge(s, info, x, yy - 22, t);
-      s.txt(CHEST_RARITY[rIdx(it)].name, x, s.floor - 54, 4, rc);
+      s.txt(`${CHEST_RARITY[rIdx(it)].name} NV${it.ilvl}`, x, s.floor - 54, 4, rc);
       s.txt(name, x, s.floor - 44, 5, '#ffffff');
       s.txt(suf, x, s.floor - 36, 3.5, '#d8d4ea');
       s.txt(d, x, s.floor - 27, 3.5, dc);
     });
     if (q > 0.15) {
-      const word = this.special ? 'LENDÁRIO INÉDITO!' : 'LENDÁRIO!';
+      // trinca: "TRINCA ÉPICA!"; senão o nome da raridade mais alta que veio ("ÉPICO!")
+      const top = this.items.reduce((m, it) => (rIdx(it) > rIdx(m) ? it : m), this.items[0]);
+      const word = this.special ? 'LENDÁRIO INÉDITO!'
+        : this.trinca ? `TRINCA ${TRINCA_NAME[this.items[0].rarity]}!` : `${CHEST_RARITY[rIdx(top)].name}!`;
       const n = word.length, gap = this.special ? 9 : 10, size = this.special ? 7.5 : 9;
       const hi = Math.floor((t * 12) % (n + 6)); // brilho passando letra por letra
       const ty = Math.max(10, s.floor - 116);
       for (let j = 0; j < n; j++) {
-        const col = this.special ? CF[(j + Math.floor(t * 8)) % CF.length] : j === hi ? '#ffffff' : '#ffb020';
+        const col = this.special ? CF[(j + Math.floor(t * 8)) % CF.length] : j === hi ? '#ffffff' : rCol(top);
         s.txt(word[j], s.cx + (j - (n - 1) / 2) * gap, ty + Math.sin(t * 6 + j * 0.6) * 2, size, j === hi ? '#ffffff' : col);
       }
     }

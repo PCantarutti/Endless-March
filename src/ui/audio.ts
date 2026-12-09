@@ -50,6 +50,31 @@ export const RECIPES: Record<string, Note[]> = {
   ],
 };
 
+/** Canais de volume (slider próprio nas Opções). Efeito novo = um canal aqui
+ *  (e o id dele em SFX_CHANNEL, ou `ch` nas funções de síntese). */
+export const AUDIO_CHANNELS = [
+  { id: 'combat', label: 'Combate' },
+  { id: 'chests', label: 'Baús' },
+  { id: 'notify', label: 'Notificações' },
+] as const;
+export type AudioChannel = (typeof AUDIO_CHANNELS)[number]['id'];
+
+/** canal de cada receita; omitido = combate */
+const SFX_CHANNEL: Partial<Record<string, AudioChannel>> = {
+  // avisos: subiu de nível, caiu baú
+  'sfx.levelup': 'notify',
+  'sfx.chest': 'notify',
+};
+
+const volumes: Partial<Record<string, number>> = {};
+/** Volume de um canal (0..1); sem valor salvo = 1. */
+export function getVolume(ch: string): number { return volumes[ch] ?? 1; }
+export function setVolume(ch: string, v: number): void { volumes[ch] = Math.max(0, Math.min(1, v)); }
+/** Aplica os volumes salvos (settings.volumes). */
+export function applyVolumes(v: Record<string, number>): void {
+  for (const { id } of AUDIO_CHANNELS) setVolume(id, v[id] ?? 1);
+}
+
 /** Intervalo mínimo entre toques do MESMO id (ms): anti-spam de DoT/fila. */
 const MIN_GAP_MS: Record<string, number> = { 'sfx.hit': 70, 'sfx.crit': 60, 'sfx.death': 90 };
 const MASTER = 0.22;
@@ -108,9 +133,11 @@ export function playSfx(id: string): void {
   const gap = MIN_GAP_MS[id] ?? 120;
   if (now - (lastPlay.get(id) ?? -Infinity) < gap) return;
   lastPlay.set(id, now);
+  const chVol = getVolume(SFX_CHANNEL[id] ?? 'combat');
+  if (chVol <= 0) return;
   const ac = ensureCtx();
   if (!ac || ac.state !== 'running') return;
-  const base = (audioManifest[id]?.volume ?? 0.6) * MASTER;
+  const base = (audioManifest[id]?.volume ?? 0.6) * MASTER * chVol;
   const t0 = ac.currentTime;
   for (const n of notes) {
     const t = t0 + (n.delay ?? 0);
@@ -129,12 +156,12 @@ export function playSfx(id: string): void {
   }
 }
 // ── síntese direta p/ a abertura de baús ─────────────────────────────────────
-// Volumes já são absolutos (≈0.05); CHEST_VOL ajusta tudo de uma vez.
-const CHEST_VOL = 1;
+// Volumes já são absolutos (≈0.05) e saem no canal "chests".
 let lastTick = 0;
+const CHEST_VOL = (): number => getVolume('chests');
 
 function live(): AudioContext | null {
-  if (muted) return null;
+  if (muted || CHEST_VOL() <= 0) return null;
   const ac = ensureCtx();
   return ac && ac.state === 'running' ? ac : null;
 }
@@ -149,7 +176,7 @@ export function tone(freq: number, dur = 0.08, type: OscillatorType = 'square', 
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t0);
   if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
-  g.gain.setValueAtTime(vol * CHEST_VOL, t0);
+  g.gain.setValueAtTime(Math.max(0.0001, vol * CHEST_VOL()), t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(g).connect(ac.destination);
   osc.start(t0);
@@ -169,7 +196,7 @@ export function noise(dur = 0.2, vol = 0.08, cutoff = 1200): void {
   const g = ac.createGain();
   lp.type = 'lowpass';
   lp.frequency.value = cutoff;
-  g.gain.value = vol * CHEST_VOL;
+  g.gain.value = vol * CHEST_VOL();
   src.buffer = buf;
   src.connect(lp).connect(g).connect(ac.destination);
   src.start();
@@ -203,7 +230,7 @@ export function hum(f0: number, f1: number, dur: number, vol = 0.05): () => void
   lp.type = 'lowpass';
   lp.frequency.value = 900;
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol * CHEST_VOL, t0 + Math.max(0.05, dur * 0.8));
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol * CHEST_VOL()), t0 + Math.max(0.05, dur * 0.8));
   osc.connect(lp).connect(g).connect(ac.destination);
   osc.start(t0);
   let done = false;

@@ -68,7 +68,13 @@ export function rollChestRarity(
   return rng.weighted(cands, w);
 }
 
-export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number): ItemInstance[] {
+/** Trinca: as 3 faixas do lendário com a mesma raridade (o 4º item é o bônus). */
+export function isTrinca(items: readonly ItemInstance[]): boolean {
+  return items.length >= 3 && items[0].rarity === items[1].rarity && items[1].rarity === items[2].rarity;
+}
+
+/** force: só dev — as 3 faixas do lendário nesta raridade (testar a trinca). */
+export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number, force?: Rarity): ItemInstance[] {
   // faixa por fase: teto em rampa linear até nível 100 na fase 115, piso 10
   // níveis abaixo (config/loot.ts); cada item sorteia o seu
   const [ilvlMin, ilvlMax] = chestIlvlRange(stage);
@@ -79,9 +85,16 @@ export function rollChestLoot(rng: Rng, kind: ChestKind, stage: number): ItemIns
     // 1 item por faixa (armas / armaduras / relíquias), na ordem das faixas
     const L = LOOT.legendary;
     for (const reel of L.reels) {
-      const rarity = rollChestRarity(rng, reel.rarityWeights, null, sets, true);
+      const rarity = force ?? rollChestRarity(rng, reel.rarityWeights, null, sets, true);
       items.push(generateItem(rng, {
         ilvl: rng.int(ilvlMin, ilvlMax), rarity, slot: rng.pick(reel.slots),
+        affixBonus: L.affixBonus, favored, sets, setWeights,
+      }));
+    }
+    // trinca → bônus: mesma raridade, nível máximo, nunca uma das 3 bases da trinca
+    if (L.trincaBonus && isTrinca(items)) {
+      items.push(generateItem(rng, {
+        ilvl: ilvlMax, rarity: items[0].rarity, excludeBases: items.map((i) => i.base),
         affixBonus: L.affixBonus, favored, sets, setWeights,
       }));
     }

@@ -101,9 +101,11 @@ export function mountDevLabPanel(core: GameCore): void {
       ['+1 lendário', [['legendary', 1]]],
       ['+20 mix', [['common', 14], ['rare', 6]]],
     ];
-    menu.innerHTML = PRESETS.map(([label], i) => `<button class="devlab-toggle" data-i="${i}">${label}</button>`).join('');
+    menu.innerHTML = PRESETS.map(([label], i) => `<button class="devlab-toggle" data-i="${i}">${label}</button>`).join('')
+      + '<button class="devlab-toggle" data-trinca="1" title="Baú lendário com as 3 faixas iguais (70% Épica, 30% Lendária)">Trinca (teste)</button>';
     const drop = (core as unknown as { dropChest(k: string, ev: unknown[]): void }).dropChest.bind(core);
     menu.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-trinca]')) { core.devTrincaChest(); return; }
       const i = (e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i;
       if (i === undefined) return;
       for (const [kind, n] of PRESETS[Number(i)][1]) for (let k = 0; k < n; k++) drop(kind, []);

@@ -192,8 +192,12 @@ save no localStorage, sem backend.
 - [x] Clique acelera 5x / fecha; fecha sozinho (idle AFK); raro+ pausa a simulação
       (`gameRef.paused`); itens voam pra mochila (máx. 12), pó entra na chegada,
       badge de itens novos e contador de pó no HUD, botão de mudo no HUD
+- [x] **Trinca** (3 faixas do lendário com a mesma raridade): 4º item bônus da mesma
+      raridade, nível máximo do baú, base diferente das 3 (sorteado no core, antes da
+      animação); quase-trinca (feixe + "FALTA 1!" + coração mais rápido); pulsos, 4ª faixa
+      e final em 4 colunas. Nível do item junto da raridade nas revelações ("ÉPICO NV97")
 - Knobs: `src/config/chests.ts` (timings, cores, pó, pilha, fly) e `LOOT.legendary`
-- Dev: `dropChests(n, kind)`, `chestStage`, `chestSfx`
+- Dev: `dropChests(n, kind)`, `devTrinca()` (ou BAÚS → Trinca), `chestStage`, `chestSfx`
 
 ## 4. Bugs já corrigidos (não repetir)
 
@@ -210,13 +214,17 @@ save no localStorage, sem backend.
   literais se o cast for tupla de literais.
 - PowerShell: `cmd | Select-Object -First N` corta o pipeline e deixa o processo de
   cima travado (vitest/tsc parecem "hanging") — redirecionar para arquivo e ler.
+- **Save descartado por uma opção:** um script de teste gravou `settings.compact = undefined`
+  (variável da página perdida num reload do Vite) e o zod recusou o save INTEIRO. Agora os
+  campos de `settings` têm `.catch(padrão)` no schema: preferência estragada nunca custa o
+  progresso. Ao testar no console, nunca restaure estado a partir de variável de `window`.
 - Build não aceita top-level await → boot inteiro dentro de `async function boot()`.
 - Phaser não passa data para a primeira cena → core compartilhado via `gameRef.ts`.
 
 ## 5. Comandos e estado atual
 
 - `npm run dev` — servidor de desenvolvimento
-- `npm test` — vitest (**157 testes** passando)
+- `npm test` — vitest (**162 testes** passando)
 - `npm run build` — build estático em `dist/`
 - Saves no localStorage: `th_save`, backups `th_save_b1..b3`, órfão `th_save_corrupt`
 - `python tools/pwa/make_icons.py` — regera os ícones PWA (arte em texto no script)

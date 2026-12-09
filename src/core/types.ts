@@ -81,6 +81,8 @@ export type ChestKind = 'common' | 'rare' | 'legendary';
 export interface ChestInstance {
   id: string;
   kind: ChestKind;
+  /** só dev: baú lendário com as 3 faixas forçadas nesta raridade (testar a trinca) */
+  force?: Rarity;
   stage: number;
 }
 
@@ -146,6 +148,12 @@ export interface SettingsState {
   muted: boolean;
   compact: boolean;
   offlineCapHours: number;
+  /** volume por canal de som (0..1): combat, chests… canal ausente = 1 */
+  volumes: Record<string, number>;
+  /** máximo de baús na pilha da tela; 0 = automático (enche até o HUD) */
+  chestsOnScreen: number;
+  /** acessibilidade (fotossensibilidade): força dos flashes de tela, 0..1 */
+  flashIntensity: number;
 }
 
 /** Estado completo do herói+mundo — é o que vira o save. */

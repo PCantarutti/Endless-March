@@ -135,11 +135,13 @@ export class ScreenFx {
   flashColor = '#ffffff';
   dim = 0;
   dimTarget = 0;
+  /** acessibilidade: multiplica todo flash (settings.flashIntensity) */
+  flashScale = 1;
 
   kick(amount: number): void { this.shake = Math.max(this.shake, amount); }
   flash(color: string, alpha: number): void {
     this.flashColor = color;
-    this.flashA = Math.max(this.flashA, alpha);
+    this.flashA = Math.max(this.flashA, alpha * this.flashScale);
   }
 
   update(dt: number): void {

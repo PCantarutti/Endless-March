@@ -32,6 +32,13 @@ export const CHEST_FX = {
   dimSpeed: 2.5,
   /** largura lógica do palco: o pixel do overlay = largura da janela de combate / isto (inteiro, 2..4 px) */
   stageWidth: 320,
+  /** altura lógica do palco (do topo das animações até o fim dos textos embaixo do chão) */
+  stageHeight: 180,
+  /** onde fica o chão dentro do palco (o resto, embaixo, é dos textos) */
+  stageFloor: 132,
+  /** Tela pequena (ou modo compacto): sem pilha com física; botão-baú dentro da
+   *  janela de combate e as animações dentro dela (classe body.small-ui no CSS). */
+  smallScreen: '(max-width: 780px), (max-height: 560px)',
   /** pilha de baús em cima e dos lados da janela de combate (física matter-js) */
   pile: {
     /** gravidade do matter (1 ≈ 1000 px lógicos/s²) */
@@ -51,8 +58,13 @@ export const CHEST_FX = {
     focusDim: 0.35,
     /** tempo da transição do escurecimento (s) */
     focusFade: 0.25,
-    /** baús com corpo físico; o resto vira "+N" */
-    maxBodies: 40,
+    /** teto absoluto de baús com física (desempenho); o resto vira "+N" */
+    maxBodies: 300,
+    /** automático: fração da área livre (HUD → base da janela, fora a janela)
+     *  que os baús ocupam empilhados tortos */
+    packing: 0.7,
+    /** a pilha para de crescer quando um baú parado encosta a isto do HUD (px lógicos) */
+    ceilingGap: 4,
   },
   /** cores dos 3 tiers de baú: b corpo, d sombra, m metal, l tampa, k fechadura, i interior */
   tiers: {
@@ -99,6 +111,21 @@ export const CHEST_TIMING = {
     /** final = última parada + isto; fim = final + endPad (inédito: + specialExtra) */
     finalPad: 0.45, endPad: 0.9, specialExtra: 1.3, secondWave: 0.9,
     autoClose: 6,
+    /** quase-trinca (faixas 1 e 2 iguais, Épico+): batida da faixa 3 acelera pra isto */
+    pairHeartbeat: 0.25,
+    /** TRINCA — tempos relativos a J (parada da faixa 3) */
+    trinca: {
+      pulses: [0.2, 0.35, 0.5],
+      /** as 3 faixas deslizam pra abrir espaço pra 4ª */
+      slideAt: 0.8, slideDur: 0.35,
+      /** a 4ª faixa (bônus) sai do baú, gira, freia e para */
+      emerge: 0.9, emergeDur: 0.45, spin: 1.2, speed: 520, brake: 2.0, brakeDur: 1.5,
+      /** final = J + isto (sem trinca: J + finalPad) */
+      finalPad: 3.95,
+      /** x das 4 colunas em relação ao centro do palco */
+      xs: [-105, -35, 35, 105],
+      bonusTickHz: 1640, bonusStopHz: 784,
+    },
   },
   /** "abrir sozinho" (aba visível): toca a animação sem travar o idle */
   auto: {

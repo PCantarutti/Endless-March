@@ -13,7 +13,7 @@ import { SettingsModal } from './ui/settingsModal';
 import { StageMapModal } from './ui/stageMapModal';
 import { PrestigeModal } from './ui/prestigeModal';
 import { togglePip } from './ui/pictureInPicture';
-import { setMuted, attachAudioUnlock, attachAudioVisibility, tone, noise, arp, tick, hum } from './ui/audio';
+import { setMuted, applyVolumes, attachAudioUnlock, attachAudioVisibility, tone, noise, arp, tick, hum } from './ui/audio';
 import { ChestStage } from './ui/chestStage';
 import { telemetry } from './game/telemetry';
 import { showWelcomeModal } from './ui/offlineModal';
@@ -55,12 +55,14 @@ const inv = new InventoryModal(core);
 const settings = new SettingsModal(core, saveManager, {
   onImport: (data: SaveData) => {
     core.replaceState(data.state);
+    applyVolumes(core.state.settings.volumes);
     saveManager.save(core);
   },
   onReset: () => {
     saveManager.save(core); // preserva como backup antes de apagar
     saveManager.clear();
     core.replaceState(createNewGame());
+    applyVolumes(core.state.settings.volumes);
     saveManager.save(core);
   },
 });
@@ -79,6 +81,7 @@ document.body.classList.toggle('compact', core.state.settings.compact);
 
 // som: mudo vem do save; contexto WebAudio só nasce na 1ª interação (autoplay)
 setMuted(core.state.settings.muted);
+applyVolumes(core.state.settings.volumes);
 attachAudioUnlock();
 attachAudioVisibility();
 
@@ -172,6 +175,8 @@ if (import.meta.env.DEV) {
     for (let i = 0; i < n; i++) (core as unknown as { dropChest(k: string, ev: unknown[]): void }).dropChest(kind, []);
   };
   (window as unknown as Record<string, unknown>).chestSfx = { tone, noise, arp, tick, hum };
+  // trinca garantida no próximo baú lendário (testar a Etapa 6)
+  (window as unknown as Record<string, unknown>).devTrinca = () => core.devTrincaChest();
 }
 
 // painel do campo de treino (botão LAB): spawn de qualquer inimigo + toggles

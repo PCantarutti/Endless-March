@@ -88,6 +88,8 @@ export interface GenerateOpts {
   rarity: Rarity;
   /** restringe o slot (ex.: o baú promete um tipo); null = qualquer */
   slot?: Slot | null;
+  /** bases que NÃO podem sair (bônus da trinca nunca repete as 3 da trinca) */
+  excludeBases?: readonly string[];
   /** afixos extras além do padrão da raridade (bônus de baú raro) */
   affixBonus?: number;
   /** stats com mais chance de sair como afixo (resistências do bioma) */
@@ -101,9 +103,8 @@ export interface GenerateOpts {
 }
 
 export function generateItem(rng: Rng, opts: GenerateOpts): ItemInstance {
-  const bases: ItemBaseDef[] = opts.slot
-    ? basesForSlot(opts.slot)
-    : ITEM_BASES;
+  const bases: ItemBaseDef[] = (opts.slot ? basesForSlot(opts.slot) : ITEM_BASES)
+    .filter((b) => !opts.excludeBases?.includes(b.id));
   const base = rng.pick(bases.length ? bases : ITEM_BASES);
 
   const affixCount = Math.min(4, LOOT.affixesByRarity[opts.rarity] + (opts.affixBonus ?? 0));

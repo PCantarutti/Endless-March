@@ -108,7 +108,6 @@ export class BattleScene extends Phaser.Scene {
       this.hitstop -= dt;
       return;
     }
-    if (gameRef.paused) return; // abertura de baú com suspense
 
     telemetry.enterStage(this.core.state.progress.stage);
     telemetry.tick(dt * speed);

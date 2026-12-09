@@ -41,7 +41,6 @@ export class LevaAnim implements ChestAnim {
   end: number;
   autoClose = TV.autoClose;
   dim = 0;
-  pausesIdle: boolean;
   items: ItemInstance[];
   info: ChestItemInfo[];
   shown: Shown[] = [];
@@ -58,7 +57,6 @@ export class LevaAnim implements ChestAnim {
     this.items = list.map((o) => o.item);
     this.info = list.map((o) => o.info);
     this.hasRare = list.some((o) => o.kind !== 'common');
-    this.pausesIdle = this.hasRare;
     this.halfW = ((n - 1) / 2) * TV.spacing + 40;
     let T = n * TV.dropGap + TV.openDelay;
     this.ch = list.map((o, i) => {
@@ -175,7 +173,6 @@ export class EsteiraAnim implements ChestAnim {
   end: number;
   autoClose = TE.autoClose;
   dim: number = TE.dim;
-  pausesIdle = true;
   items: ItemInstance[];
   info: ChestItemInfo[];
   shown: Shown[] = [];

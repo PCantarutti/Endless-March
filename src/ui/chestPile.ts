@@ -15,10 +15,11 @@ import { tone } from './audio';
 const P = CHEST_FX.pile;
 const { Engine, Bodies, Body, Composite, Events, Query, Sleeping } = Matter;
 
-/** Janela de combate (sólida) e largura da tela, em px lógicos. */
-export interface Bins { x0: number; x1: number; top: number; floor: number; W: number }
+/** Janela de combate (sólida), largura da tela e borda de baixo do HUD, em px lógicos. */
+export interface Bins { x0: number; x1: number; top: number; floor: number; W: number; ceiling: number }
 
-interface PileBody extends Matter.Body { chestId?: string; tier?: ChestTier }
+/** landed: já bateu em algo (não é o baú recém-nascido no topo, antes de cair) */
+interface PileBody extends Matter.Body { chestId?: string; tier?: ChestTier; landed?: boolean }
 
 export class ChestPile {
   private engine = Engine.create({ enableSleeping: true });
@@ -29,7 +30,7 @@ export class ChestPile {
   private lastThud = 0;
   /** baús fechados que não couberam (viram "+N") */
   extra = 0;
-  private bins: Bins = { x0: 0, x1: 0, top: 0, floor: 0, W: 0 };
+  private bins: Bins = { x0: 0, x1: 0, top: 0, floor: 0, W: 0, ceiling: 0 };
 
   constructor(private parts: Particles) {
     this.engine.gravity.y = P.gravity;
@@ -37,6 +38,7 @@ export class ChestPile {
     Events.on(this.engine, 'collisionStart', (ev) => {
       for (const pair of ev.pairs) {
         const a = pair.bodyA as PileBody, b = pair.bodyB as PileBody;
+        a.landed = b.landed = true;
         const speed = Math.max(a.speed, b.speed);
         if (speed < P.thudSpeed) continue;
         const c = pair.collision.supports[0] ?? a.position;
@@ -52,7 +54,7 @@ export class ChestPile {
 
   /** Reposiciona chão e paredes (resize). Baús fora delas caem de novo. */
   setBins(bins: Bins): void {
-    const key = `${bins.x0}|${bins.x1}|${bins.top}|${bins.floor}|${bins.W}`;
+    const key = `${bins.x0}|${bins.x1}|${bins.top}|${bins.floor}|${bins.W}|${bins.ceiling}`;
     if (key === this.binsKey) return;
     this.binsKey = key;
     this.bins = bins;
@@ -68,11 +70,26 @@ export class ChestPile {
     for (const b of this.bodies.values()) Sleeping.set(b, false);
   }
 
-  /** Reconcilia com core.state.closedChests: novos caem, abertos somem. */
-  sync(chests: readonly ChestInstance[]): void {
-    const list = chests.slice(0, P.maxBodies);
-    this.extra = chests.length - list.length;
-    const keep = new Set(list.map((c) => c.id));
+  /** Quantos baús cabem na tela: área livre do HUD até a base da janela
+   *  (fora a própria janela) × packing ÷ área de um baú. */
+  autoCapacity(): number {
+    const b = this.bins;
+    const area = b.W * Math.max(0, b.floor - b.ceiling) - (b.x1 - b.x0) * Math.max(0, b.floor - Math.max(b.top, b.ceiling));
+    return Math.max(1, Math.floor((area * P.packing) / (P.w * P.h)));
+  }
+
+  /** Algum baú PARADO já encosta no HUD: a pilha não cresce mais. */
+  private full(): boolean {
+    const lim = this.bins.ceiling + P.ceilingGap + P.h / 2;
+    for (const b of this.bodies.values()) if (b.landed && b.speed < 0.5 && b.position.y < lim) return true;
+    return false;
+  }
+
+  /** Reconcilia com core.state.closedChests: novos caem, abertos somem.
+   *  limit: máximo pedido nas configurações (0 = automático pela tela). */
+  sync(chests: readonly ChestInstance[], limit = 0): void {
+    const cap = Math.min(P.maxBodies, limit > 0 ? limit : this.autoCapacity());
+    const keep = new Set(chests.map((c) => c.id));
     let removed = false;
     for (const [id, b] of this.bodies) {
       if (keep.has(id)) continue;
@@ -82,8 +99,10 @@ export class ChestPile {
     }
     if (removed) for (const b of this.bodies.values()) Sleeping.set(b, false); // os de cima caem
     let spawned = 0;
-    for (const ch of list) {
+    for (const ch of chests) {
       if (this.bodies.has(ch.id)) continue;
+      // cheio (limite ou pilha encostando no HUD): o resto vira "+N"
+      if (this.bodies.size >= cap || this.full()) break;
       // cai girando de qualquer ponto do topo da tela
       const x = P.w / 2 + Math.random() * Math.max(0, this.bins.W - P.w);
       // na carga do jogo os baús entram em fila (não nascem todos no mesmo ponto)
@@ -98,6 +117,12 @@ export class ChestPile {
       Composite.add(this.engine.world, b);
       this.bodies.set(ch.id, b);
     }
+    // limite diminuiu (configuração/resize): tira os de cima da pilha
+    if (this.bodies.size > cap) {
+      const extra = [...this.bodies.values()].sort((a, b) => a.position.y - b.position.y).slice(0, this.bodies.size - cap);
+      for (const b of extra) { Composite.remove(this.engine.world, b); this.bodies.delete(b.chestId!); }
+    }
+    this.extra = chests.length - this.bodies.size;
     this.synced = true;
   }
 

@@ -193,3 +193,19 @@ describe('Progresso offline', () => {
     expect(Date.now() - t0).toBeLessThan(30_000);
   });
 });
+describe('opções nunca invalidam o save', () => {
+  it('campo de settings faltando ou inválido volta pro padrão e o progresso fica', async () => {
+    const { createNewGame } = await import('../core/GameCore');
+    const { migrateSave, SAVE_VERSION } = await import('../save/migrate');
+    const state = createNewGame('opts') as unknown as Record<string, any>;
+    state.hero.level = 42;
+    delete state.settings.compact; // o caso real: compact = undefined
+    state.settings.speed = 3; // valor fora da lista
+    const res = migrateSave({ version: SAVE_VERSION, savedAt: Date.now(), state });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.state.hero.level).toBe(42);
+    expect(res.data.state.settings.compact).toBe(false);
+    expect(res.data.state.settings.speed).toBe(1);
+  });
+});

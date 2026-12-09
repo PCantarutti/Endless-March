@@ -36,6 +36,7 @@ const ItemInstance = z.object({
 const ChestInstance = z.object({
   id: z.string(),
   kind: z.enum(['common', 'rare', 'legendary']),
+  force: Rarity.optional(),
   stage: z.number().int().min(1),
 });
 
@@ -90,12 +91,18 @@ const GameState = z.object({
     // campo novo: saves antigos entram com false (sem migração)
     autoOpenChests: z.boolean().default(false),
   }),
+  // opções nunca invalidam o save: campo faltando/estragado volta pro padrão
+  // (perder o progresso por causa de uma preferência era o pior caso possível)
   settings: z.object({
-    speed: z.union([z.literal(1), z.literal(2), z.literal(4)]),
-    muted: z.boolean(),
-    compact: z.boolean(),
-    offlineCapHours: z.number().min(1).max(72),
-  }),
+    speed: z.union([z.literal(1), z.literal(2), z.literal(4)]).catch(1),
+    muted: z.boolean().catch(false),
+    compact: z.boolean().catch(false),
+    offlineCapHours: z.number().min(1).max(72).catch(12),
+    // campos novos: saves antigos entram com o padrão (sem migração)
+    volumes: z.record(z.string(), z.number().min(0).max(1)).catch({}),
+    chestsOnScreen: z.number().int().min(0).catch(0),
+    flashIntensity: z.number().min(0).max(1).catch(1),
+  }).catch({ speed: 1, muted: false, compact: false, offlineCapHours: 12, volumes: {}, chestsOnScreen: 0, flashIntensity: 1 }),
   meta: z.object({
     createdAt: z.number(),
     totalKills: z.number().min(0),
