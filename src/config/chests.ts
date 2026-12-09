@@ -111,10 +111,9 @@ export const CHEST_TIMING = {
   },
   /** itens voando até a mochila ao fechar */
   fly: { time: 0.45, stagger: 0.055, max: 12 },
-  /** abertura em massa: até levaMax → LEVA; até esteiraMax → ESTEIRA; acima, esteiras em sequência */
+  /** abertura em massa: até levaMax → LEVA; acima → uma ESTEIRA só, com todos os baús */
   mass: {
     levaMax: 8,
-    esteiraMax: 40,
     /** notas da escala pelo índice do combo */
     notes: [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760],
     /** segurar o clique por isto pula a esteira pro resumo */
@@ -129,14 +128,18 @@ export const CHEST_TIMING = {
   },
   esteira: {
     spacing: 36, startOffset: 6, enter: 0.7,
-    /** intervalo = ivStart - ivDrop·p² (p = índice/(n-1)) */
-    ivStart: 0.15, ivDrop: 0.1, rareMin: 0.13, afterBigMin: 0.2, rareShake: 0.12,
-    bigLock: 0.35, bigPop: 0.3, flyTime: 0.35, tailGap: 0.08,
+    /** intervalo = ivStart - ivDrop·p² (p = índice/(n-1)): acelera até o fim */
+    ivStart: 0.15, ivDrop: 0.12, rareMin: 0.13, afterBigMin: 0.2, rareShake: 0.12,
+    bigLock: 0.35, bigPop: 0.3, flyTime: 0.35, tailGap: 0.06,
+    /** os mínimos de raro/depois de épico e a trava do épico encolhem até (1-relax) no fim */
+    relax: 0.7,
     gridCols: 10, gridCell: 14, gridItem: 12,
+    /** grade: linha de baixo fica a isto acima do teto da janela e cresce pra cima até gridTop */
+    gridBase: 72, gridTop: 6,
+    /** px rolados por "clique" da roda do mouse */
+    wheelStep: 14,
     comboEvery: 10, dim: 0.2, sumDim: 0.55, sumPad: 0.6, endPad: 2.2,
     reorder: 0.45, countStep: 0.035, autoClose: 5,
-    /** com mais esteiras na fila, a seguinte começa este tempo depois do fim */
-    chainClose: 1.2,
   },
 } as const;
 

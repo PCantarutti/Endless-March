@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Regra do projeto: nenhuma barra de rolagem nativa (a branca do navegador)
 // aparece no jogo. Ver o comentário "REGRA" no topo de src/ui/style.css.
 import { describe, it, expect } from 'vitest';

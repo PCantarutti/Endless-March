@@ -46,6 +46,7 @@ export class ChestStage implements Stage {
   H = 0;
   floor = 0;
   cx = 0;
+  ceiling = 0;
   private pile: ChestPile;
   fx = new ScreenFx();
   parts = new Particles();
@@ -88,6 +89,10 @@ export class ChestStage implements Stage {
       this.mouse = { x: e.clientX / this.s, y: e.clientY / this.s };
       document.body.classList.toggle('chest-hover', !!this.hit(e.clientX, e.clientY));
     });
+    // roda do mouse: a grade da esteira rola (a página não)
+    window.addEventListener('wheel', (e) => {
+      if (this.anim?.wheel?.(e.deltaY, e.clientX / this.s, e.clientY / this.s)) e.preventDefault();
+    }, { passive: false });
     const stopHold = (): void => { clearTimeout(this.holdTimer); };
     window.addEventListener('pointerup', stopHold);
     window.addEventListener('pointercancel', stopHold);
@@ -124,6 +129,7 @@ export class ChestStage implements Stage {
     }
     const frame = 8; // moldura (box-shadow) da janela de combate
     this.floor = Math.round((r.top - frame) / this.s);
+    this.ceiling = Math.round((document.getElementById('hud-root')?.getBoundingClientRect().bottom ?? 0) / this.s);
     this.cx = Math.round((r.left + r.width / 2) / this.s);
     // a janela de combate é sólida (baú para no teto dela); chão na base dela
     this.pile.setBins({
@@ -226,7 +232,7 @@ export class ChestStage implements Stage {
   }
 
   /** Botões "abrir todos": comuns primeiro, raros no fim. Até levaMax → LEVA;
-   *  até esteiraMax → ESTEIRA; acima disso, esteiras em sequência. */
+   *  acima disso, uma ESTEIRA só com todos. */
   openMany(which: 'common' | 'rare' | 'all'): void {
     this.autoRun = false;
     const pick = (k: ChestKind): string[] => this.core.state.closedChests.filter((c) => c.kind === k).map((c) => c.id);
@@ -240,8 +246,7 @@ export class ChestStage implements Stage {
     const M = CHEST_TIMING.mass;
     this.queue = [];
     this.massEsteira = ids.length > M.levaMax;
-    if (ids.length <= M.levaMax) this.queue.push(ids);
-    else for (let i = 0; i < ids.length; i += M.esteiraMax) this.queue.push(ids.slice(i, i + M.esteiraMax));
+    this.queue.push(ids);
     this.nextBatch();
   }
 
@@ -394,8 +399,7 @@ export class ChestStage implements Stage {
       if (a.tl.t >= a.end) {
         a.speed = 1;
         this.idleEnd += dt;
-        // com mais lotes na fila, a próxima esteira vem logo
-        if (this.idleEnd >= (this.queue.length ? CHEST_TIMING.esteira.chainClose : a.autoClose)) this.close();
+        if (this.idleEnd >= a.autoClose) this.close();
       }
     }
     this.stepFlights(dt);

@@ -29,6 +29,8 @@ export interface Stage {
   parts: Particles;
   cx: number;
   floor: number;
+  /** borda de baixo do HUD (px lógicos): nada da animação sobe além disso */
+  ceiling: number;
   txt(s: string, x: number, y: number, size: number, color: string, align?: CanvasTextAlign): void;
   /** mouse em px lógicos (tooltip do resumo) */
   mouse: { x: number; y: number } | null;
@@ -57,6 +59,8 @@ export interface ChestAnim {
   halfW?: number;
   /** segurar o clique pula pro resumo (esteira) */
   skipToSummary?(): void;
+  /** roda do mouse (px lógicos); true = consumiu (a página não rola) */
+  wheel?(dy: number, x: number, y: number): boolean;
   step(s: Stage, dt: number): void;
   draw(s: Stage): void;
 }

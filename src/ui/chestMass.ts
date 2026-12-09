@@ -186,6 +186,13 @@ export class EsteiraAnim implements ChestAnim {
   private nw: number;
   private du: number;
   private bt: number;
+  /** grade: rolagem em px (0 = linha de baixo encostada na base; max = topo/mais novos) */
+  private scroll = 0;
+  private scrollTarget = 0;
+  /** acompanha o item mais novo até o jogador rolar pra trás */
+  private follow = true;
+  /** geometria da grade do último frame (pra roda do mouse e barrinha) */
+  private grid = { x0: 0, x1: 0, top: 0, base: 0, max: 0 };
 
   constructor(list: Opened[]) {
     const n = list.length;
@@ -196,14 +203,16 @@ export class EsteiraAnim implements ChestAnim {
     let T = TE.enter, prevBig = false;
     this.ch = list.map((o, j) => {
       const p = n > 1 ? j / (n - 1) : 0;
+      // acelera até o fim: o intervalo cai e as travas/mínimos também afrouxam
+      const k = 1 - TE.relax * p;
       let iv = TE.ivStart - TE.ivDrop * p * p;
-      if (o.kind !== 'common') iv = Math.max(iv, TE.rareMin);
-      if (prevBig) iv = Math.max(iv, TE.afterBigMin);
+      if (o.kind !== 'common') iv = Math.max(iv, TE.rareMin * k);
+      if (prevBig) iv = Math.max(iv, TE.afterBigMin * k);
       if (j > 0) T += iv;
       const big = rIdx(o.item) >= 3;
-      const q: BeltChest = { ...o, j, t: T, big, fly: big ? T + TE.bigPop : T, rank: 0 };
+      const q: BeltChest = { ...o, j, t: T, big, fly: big ? T + TE.bigPop * k : T, rank: 0 };
       this.kp.push([T, j]);
-      if (big) { T += TE.bigLock; this.kp.push([T, j]); } // trava a esteira
+      if (big) { T += TE.bigLock * k; this.kp.push([T, j]); } // trava a esteira
       prevBig = big;
       return q;
     });
@@ -237,9 +246,21 @@ export class EsteiraAnim implements ChestAnim {
     this.speed = 1;
   }
 
-  step(s: Stage): void {
+  wheel(dy: number, x: number, y: number): boolean {
+    const g = this.grid;
+    if (x < g.x0 - 12 || x > g.x1 + 12 || y < g.top - 12 || y > g.base + 12) return false;
+    const steps = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100));
+    // roda pra baixo = mais antigos (embaixo); pra cima = mais novos (em cima)
+    this.scrollTarget = Math.max(0, Math.min(g.max, this.scrollTarget - steps * TE.wheelStep));
+    this.follow = this.scrollTarget >= g.max - 1;
+    return true;
+  }
+
+  step(s: Stage, dt: number): void {
     const tl = this.tl, t = tl.t;
     this.dim = t < this.sumT ? TE.dim : TE.sumDim;
+    if (this.follow) this.scrollTarget = this.grid.max;
+    this.scroll += (this.scrollTarget - this.scroll) * Math.min(1, dt * 14);
     for (const q of this.ch) {
       if (q.kind !== 'common') tl.at(q.t - TE.rareShake, () => { if (!this.skip) tone(300, 0.05, 'square', 0.035, 80); }, `rs${q.j}`);
       tl.at(q.t, () => {
@@ -262,7 +283,10 @@ export class EsteiraAnim implements ChestAnim {
       }, `open${q.j}`);
       tl.at(q.fly + TE.flyTime, () => { if (!this.skip) tone(2000 + rIdx(q.item) * 200, 0.012, 'triangle', 0.018); }, `land${q.j}`);
     }
-    tl.at(this.sumT, () => { arp([523, 659, 784, 1047, 1319], 0.06); s.fx.flash('#ffffff', 0.35); s.fx.kick(2); });
+    tl.at(this.sumT, () => {
+      arp([523, 659, 784, 1047, 1319], 0.06); s.fx.flash('#ffffff', 0.35); s.fx.kick(2);
+      this.follow = false; this.scrollTarget = 0; // resumo: os mais raros (embaixo) à vista
+    });
     tl.at(this.sumT + 0.5, () => {
       const r = rIdx(this.best.item);
       tone(392 + r * 90, 0.2, 'square', 0.05);
@@ -270,9 +294,37 @@ export class EsteiraAnim implements ChestAnim {
     });
   }
 
+  /** posição na grade: linha 0 na base, as próximas crescem pra cima (+ rolagem) */
   private slot(i: number, s: Stage): { x: number; y: number } {
-    const cols = Math.min(TE.gridCols, this.n), top = s.floor - 132;
-    return { x: s.cx + ((i % TE.gridCols) - (cols - 1) / 2) * TE.gridCell, y: top + 12 + Math.floor(i / TE.gridCols) * TE.gridCell };
+    const cols = Math.min(TE.gridCols, this.n);
+    return {
+      x: s.cx + ((i % TE.gridCols) - (cols - 1) / 2) * TE.gridCell,
+      y: s.floor - TE.gridBase - Math.floor(i / TE.gridCols) * TE.gridCell + this.scroll,
+    };
+  }
+
+  /** Atualiza a geometria da grade: até onde rolar com as linhas já ocupadas. */
+  private layoutGrid(s: Stage, t: number): void {
+    const cols = Math.min(TE.gridCols, this.n), half = TE.gridCell / 2;
+    const filled = t >= this.sumT ? this.n : this.ch.filter((q) => t >= q.t).length;
+    const rows = Math.ceil(filled / TE.gridCols);
+    const base = s.floor - TE.gridBase, top = Math.max(TE.gridTop, s.ceiling + TE.gridTop) + half;
+    this.grid = {
+      x0: s.cx - (cols / 2) * TE.gridCell, x1: s.cx + (cols / 2) * TE.gridCell,
+      top, base, max: Math.max(0, (rows - 1) * TE.gridCell - (base - top)),
+    };
+  }
+
+  /** Barrinha de rolagem pixel art (a nativa do navegador não entra no jogo). */
+  private drawScrollBar(s: Stage): void {
+    const g = this.grid, half = TE.gridCell / 2;
+    if (g.max <= 0) return;
+    const x = Math.round(g.x1 + 4), y0 = g.top - half, h = g.base + half - y0;
+    const thumb = Math.max(8, Math.round((h * h) / (h + g.max)));
+    const ty = Math.round(y0 + (1 - this.scroll / g.max) * (h - thumb));
+    s.c.fillStyle = '#07060e'; s.c.fillRect(x - 1, y0 - 1, 4, h + 2);
+    s.c.fillStyle = '#2e2850'; s.c.fillRect(x, y0, 2, h);
+    s.c.fillStyle = '#d8d4ea'; s.c.fillRect(x, ty, 2, thumb);
   }
 
   /** onde o item de q está no instante t (null = ainda no baú) */
@@ -319,6 +371,8 @@ export class EsteiraAnim implements ChestAnim {
       drawChest(c, x + jx, belt, tierOf(q.kind), open, open ? 0.5 : jx ? 0.6 : 0, open ? rCol(q.item) : BLUE, sx, sy);
     }
 
+    this.layoutGrid(s, t);
+    const g = this.grid, half = TE.gridCell / 2;
     this.shown = [];
     for (const q of sum ? this.rankOrder : this.ch) {
       const p = this.itemPos(q, t, s);
@@ -326,9 +380,13 @@ export class EsteiraAnim implements ChestAnim {
       const rc = rCol(q.item);
       if (p.hero) { rays(c, p.x, p.y, 8, 50, t, rc, 0.2); glow(c, p.x, p.y, 20, rc, 0.5); }
       if (p.flying) s.parts.glint(p.x, p.y, rc, 0, 0.2); // rastro
+      const inGrid = !p.flying && !p.hero;
+      // a grade é recortada na janela [top, base]; em voo o item passa livre
+      if (inGrid && (p.y < g.top - half || p.y > g.base + half)) continue;
       drawItem(c, q.item, p.x, p.y, p.size, { outline: rc });
-      if (!p.flying && !p.hero) this.shown.push({ item: q.item, info: q.info, x: p.x, y: p.y });
+      if (inGrid) this.shown.push({ item: q.item, info: q.info, x: p.x, y: p.y });
     }
+    this.drawScrollBar(s);
 
     if (!sum && this.combo > 0) {
       const q = clamp01((t - this.comboT) / 0.12), m = t - this.milestoneT < 0.3;
