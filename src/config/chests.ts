@@ -133,6 +133,10 @@ export const CHEST_TIMING = {
     bigLock: 0.35, bigPop: 0.3, flyTime: 0.35, tailGap: 0.06,
     /** os mínimos de raro/depois de épico e a trava do épico encolhem até (1-relax) no fim */
     relax: 0.7,
+    /** esteira com mais de rampAt baús: no baú rampAt já está a rampSpeed da velocidade
+     *  máxima (1/(ivStart-ivDrop)); depois sobe linear até o máximo no último baú.
+     *  Até rampAt baús a rampa é a normal (ivStart - ivDrop·p²). */
+    rampAt: 100, rampSpeed: 0.7,
     gridCols: 10, gridCell: 14, gridItem: 12,
     /** grade: linha de baixo fica a isto acima do teto da janela e cresce pra cima até gridTop */
     gridBase: 72, gridTop: 6,

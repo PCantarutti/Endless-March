@@ -57,3 +57,21 @@ describe('estatísticas da conta', () => {
     expect(st.playTime).toBeGreaterThan(0);
   });
 });
+
+describe('rampa da esteira', () => {
+  it('até 100 baús é a curva normal; com 800 chega a 70% da velocidade máx. no baú 100', async () => {
+    const { beltRamp } = await import('../ui/chestMass');
+    const { CHEST_TIMING } = await import('../config/chests');
+    const T = CHEST_TIMING.esteira;
+    const iv = (j: number, n: number): number => T.ivStart - T.ivDrop * beltRamp(j, n);
+    // até 100: igual à de antes (p²)
+    expect(beltRamp(30, 61)).toBeCloseTo(0.25);
+    expect(beltRamp(60, 61)).toBe(1);
+    // 800: no baú 100 a velocidade (1/intervalo) é 70% da máxima, e no último é a máxima
+    const vMax = 1 / (T.ivStart - T.ivDrop);
+    expect(1 / iv(100, 800) / vMax).toBeCloseTo(0.7);
+    expect(beltRamp(799, 800)).toBeCloseTo(1);
+    // sempre acelerando
+    for (let j = 1; j < 800; j++) expect(beltRamp(j, 800)).toBeGreaterThanOrEqual(beltRamp(j - 1, 800));
+  });
+});

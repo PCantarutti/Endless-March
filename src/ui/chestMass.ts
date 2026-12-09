@@ -147,6 +147,17 @@ export class LevaAnim implements ChestAnim {
 
 const TE = CHEST_TIMING.esteira;
 
+/** 0..1: quanto da rampa de velocidade o baú j (de n) já percorreu. */
+export function beltRamp(j: number, n: number): number {
+  const K = TE.rampAt;
+  if (n - 1 <= K) { const p = n > 1 ? j / (n - 1) : 0; return p * p; }
+  // ponto da rampa em que a velocidade é rampSpeed da máxima
+  const ivMax = TE.ivStart - TE.ivDrop;
+  const rK = (TE.ivStart - ivMax / TE.rampSpeed) / TE.ivDrop;
+  if (j <= K) return rK * (j / K) ** 2;
+  return rK + (1 - rK) * ((j - K) / (n - 1 - K));
+}
+
 interface BeltChest extends Opened {
   j: number;
   /** instante em que passa pela luz e abre */
@@ -202,10 +213,10 @@ export class EsteiraAnim implements ChestAnim {
     this.kp = [[0, -TE.startOffset]];
     let T = TE.enter, prevBig = false;
     this.ch = list.map((o, j) => {
-      const p = n > 1 ? j / (n - 1) : 0;
+      const r = beltRamp(j, n);
       // acelera até o fim: o intervalo cai e as travas/mínimos também afrouxam
-      const k = 1 - TE.relax * p;
-      let iv = TE.ivStart - TE.ivDrop * p * p;
+      const k = 1 - TE.relax * (n - 1 <= TE.rampAt ? (n > 1 ? j / (n - 1) : 0) : r);
+      let iv = TE.ivStart - TE.ivDrop * r;
       if (o.kind !== 'common') iv = Math.max(iv, TE.rareMin * k);
       if (prevBig) iv = Math.max(iv, TE.afterBigMin * k);
       if (j > 0) T += iv;
